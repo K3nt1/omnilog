@@ -5,6 +5,7 @@ import {
   DEVICES,
   EMULATORS,
   isComputer,
+  isDigitalOnly,
   LAUNCHERS,
   ownershipLabel,
   subscriptionsFor,
@@ -211,16 +212,19 @@ function PlatformEditor({ platform, list, onChange }: { platform: string; list: 
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
-            <button type="button" aria-pressed={Boolean(physical)} onClick={() => setPhysical(!physical)} className={toggle(Boolean(physical))}>
-              Physique
-            </button>
+            {/* Mobile, navigateur, cloud : forcément dématérialisé, un seul choix « Je l'ai ». */}
+            {!isDigitalOnly(platform) && (
+              <button type="button" aria-pressed={Boolean(physical)} onClick={() => setPhysical(!physical)} className={toggle(Boolean(physical))}>
+                Physique
+              </button>
+            )}
             <button
               type="button"
               aria-pressed={digitals.length > 0}
               onClick={() => setDigital(null, digitals.length === 0)}
               className={toggle(digitals.length > 0)}
             >
-              Dématérialisé
+              {isDigitalOnly(platform) ? "Je l'ai" : "Dématérialisé"}
             </button>
           </div>
           {digitals.length > 0 && subscriptionsFor(platform, null).length > 0 && (

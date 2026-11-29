@@ -67,6 +67,13 @@ export const EMULATORS = [
 /** Ordinateur (PC, Mac, Linux) : launchers plutôt que physique / démat seul. */
 export const isComputer = (platform: string) => /^(pc|mac|linux)\b/i.test(platform.trim());
 
+/**
+ * Plateforme sans support physique : mobile (iOS, Android), navigateur, jeu en ligne / cloud (Stadia, Luna), casques VR autonomes.
+ * Un jeu y est forcément dématérialisé.
+ */
+export const isDigitalOnly = (platform: string) =>
+  /\b(ios|iphone|ipad|android|web|browser|navigateur|stadia|luna|quest|oculus)\b/i.test(platform.trim());
+
 /** Abonnements cohérents avec une plateforme (et, sur ordinateur, avec le launcher). */
 export function subscriptionsFor(platform: string, store: string | null): string[] {
   const p = platform.trim().toLowerCase();
@@ -97,6 +104,7 @@ export function parseOwnership(value: unknown): Ownership | string {
   if (!platform) return "Plateforme manquante.";
   const format = o.format;
   if (format !== "physical" && format !== "digital" && format !== "emulated") return "Format invalide.";
+  if (format === "physical" && isDigitalOnly(platform)) return `${platform} : un jeu y est forcément dématérialisé.`;
   if (format === "emulated") {
     return { platform, format, store: null, subscription: null, device: clean(o.device, 40), emulator: clean(o.emulator, 60) };
   }
