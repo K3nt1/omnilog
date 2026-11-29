@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1](https://github.com/K3nt1/omnilog/compare/v0.14.0...v0.14.1) (2026-11-29)
+
+
+### 🐛 Corrections
+
+* **jeux:** mobile, navigateur et cloud forcément dématérialisés ([#141](https://github.com/K3nt1/omnilog/issues/141)) ([00616d8](https://github.com/K3nt1/omnilog/commit/00616d83752e5c0c4d70e47833a1f27d6fdb837b))
+
 ## [0.14.0](https://github.com/K3nt1/omnilog/compare/v0.13.3...v0.14.0) (2026-11-29)
 
 
