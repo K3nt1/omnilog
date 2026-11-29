@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { VIEW_COOKIE, type LibraryCard, type PosterSize, type SortKey, type ViewPrefs } from "@/lib/browse-shared";
 import { sortDetail, STATUS_ORDER, statusLabel } from "@/lib/labels";
 import { statusesFor, type LibraryStatus, type MediaType } from "@/lib/types";
-import { DEVICES, EMULATORS, isComputer, LAUNCHERS, subscriptionsFor, SUBSCRIPTIONS, type Ownership } from "@/lib/ownership-shared";
+import { DEVICES, EMULATORS, isComputer, isDigitalOnly, LAUNCHERS, subscriptionsFor, SUBSCRIPTIONS, type Ownership } from "@/lib/ownership-shared";
 import { MediaCard } from "./MediaCard";
 import { MediaRow } from "./MediaRow";
 import { useAction } from "./useAction";
@@ -252,12 +252,15 @@ function BulkOwnership({
 
   const p = platform.trim();
   const computer = isComputer(p);
-  const subs = format === "digital" ? subscriptionsFor(p, computer ? store : null) : [];
+  // Mobile, navigateur, cloud : forcément dématérialisé.
+  const digitalOnly = isDigitalOnly(p);
+  const effectiveFormat: Ownership["format"] = digitalOnly && format === "physical" ? "digital" : format;
+  const subs = effectiveFormat === "digital" ? subscriptionsFor(p, computer ? store : null) : [];
   const select = "rounded-lg border border-white/15 bg-neutral-900 px-3 py-1.5 text-sm";
   const build = (): Ownership => ({
     platform: p,
-    format,
-    store: computer && format === "digital" ? store : null,
+    format: effectiveFormat,
+    store: computer && effectiveFormat === "digital" ? store : null,
     subscription: subs.includes(subscription) ? subscription : null,
     device: format === "emulated" ? device.trim() || null : null,
     emulator: format === "emulated" ? emulator.trim() || null : null,
@@ -271,12 +274,12 @@ function BulkOwnership({
           <option key={k} value={k} />
         ))}
       </datalist>
-      <select value={format} onChange={(e) => setFormat(e.target.value as Ownership["format"])} aria-label="Format" className={select}>
+      <select value={effectiveFormat} onChange={(e) => setFormat(e.target.value as Ownership["format"])} aria-label="Format" className={select}>
         <option value="digital">{computer ? "Launcher" : "Dématérialisé"}</option>
-        <option value="physical">{computer ? "Boîte" : "Physique"}</option>
+        {!digitalOnly && <option value="physical">{computer ? "Boîte" : "Physique"}</option>}
         <option value="emulated">Émulateur</option>
       </select>
-      {computer && format === "digital" && (
+      {computer && effectiveFormat === "digital" && (
         <select value={store} onChange={(e) => setStore(e.target.value)} aria-label="Launcher" className={select}>
           {Object.entries(LAUNCHERS).map(([key, label]) => (
             <option key={key} value={key}>
@@ -295,7 +298,7 @@ function BulkOwnership({
           ))}
         </select>
       )}
-      {format === "emulated" && (
+      {effectiveFormat === "emulated" && (
         <>
           <input list="omnilog-masse-appareils" value={device} onChange={(e) => setDevice(e.target.value)} placeholder="Appareil" aria-label="Appareil" className={select} />
           <datalist id="omnilog-masse-appareils">
