@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.0](https://github.com/K3nt1/omnilog/compare/v0.13.3...v0.14.0) (2026-11-29)
+
+
+### ✨ Nouveautés
+
+* **jeux:** plateformes possédées, filtre « Possédé sur », tirage et saisie en masse ([#137](https://github.com/K3nt1/omnilog/issues/137)) ([ed1922b](https://github.com/K3nt1/omnilog/commit/ed1922b0e525970e199a846acbdbaf2ca9879cb5))
+
+
+### 🐛 Corrections
+
+* **manuel:** plateformes choisies dans la liste du filtre ([#136](https://github.com/K3nt1/omnilog/issues/136)) ([0da0205](https://github.com/K3nt1/omnilog/commit/0da02050f4846384033844af207bea387dd6dc34))
+
 ## [0.13.3](https://github.com/K3nt1/omnilog/compare/v0.13.2...v0.13.3) (2026-11-28)
 
 
