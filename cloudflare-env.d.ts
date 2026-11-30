@@ -13,6 +13,9 @@ interface __BaseEnv_CloudflareEnv {
 	COMICVINE_API_KEY: string;
 	VAPID_PUBLIC_KEY: string;
 	VAPID_PRIVATE_KEY: string;
+	OWNER_EMAIL: string;
+	ACCESS_TEAM_DOMAIN: string;
+	ACCESS_AUD: string;
 	WORKER_SELF_REFERENCE: Fetcher /* omnilog-staging */ | Service<typeof import("./.open-next/worker").default>;
 }
 declare namespace Cloudflare {
@@ -31,6 +34,12 @@ declare namespace Cloudflare {
 		COMICVINE_API_KEY: string;
 		VAPID_PUBLIC_KEY: string;
 		VAPID_PRIVATE_KEY: string;
+		OWNER_EMAIL: string;
+		ACCESS_TEAM_DOMAIN: string;
+		ACCESS_AUD: string;
+	OWNER_EMAIL: string;
+	ACCESS_TEAM_DOMAIN: string;
+	ACCESS_AUD: string;
 		WORKER_SELF_REFERENCE: Fetcher /* omnilog-staging */;
 	}
 	interface Env extends __BaseEnv_CloudflareEnv {}

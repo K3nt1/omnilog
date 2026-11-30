@@ -29,10 +29,12 @@ interface Props {
   sourceBackdrop: string | null;
   /** Œuvre ajoutée à la main : ses infos, modifiables (à la place de « Rafraîchir » et des images de la source). */
   manual?: ManualValues | null;
+  /** Œuvre ajoutée à la main : modifiable par ce compte (celui qui l'a ajoutée, ou l'administrateur). */
+  canEditManual?: boolean;
 }
 
 /** Actions secondaires de la fiche : rafraîchir, images perso, « Ce n'est pas la bonne œuvre », retirer. */
-export function FicheActions({ type, slug, externalId, title, entry, journalCount, sourcePoster, sourceBackdrop, manual = null }: Props) {
+export function FicheActions({ type, slug, externalId, title, entry, journalCount, sourcePoster, sourceBackdrop, manual = null, canEditManual = false }: Props) {
   const router = useRouter();
   const { run, busy, error } = useAction();
   const [dialog, setDialog] = useState<"images" | "rematch" | "reminder" | "edit" | null>(null);
@@ -41,7 +43,7 @@ export function FicheActions({ type, slug, externalId, title, entry, journalCoun
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         {manual ? (
-          entry && (
+          canEditManual && (
             <button type="button" onClick={() => setDialog("edit")} className={button}>
               ✎ Modifier la fiche
             </button>
@@ -97,7 +99,7 @@ export function FicheActions({ type, slug, externalId, title, entry, journalCoun
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog === "edit" && entry && manual && (
+      {dialog === "edit" && manual && canEditManual && (
         <Modal title="Modifier la fiche" onClose={() => setDialog(null)}>
           <ManualForm
             initialType={type}

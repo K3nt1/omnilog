@@ -3,7 +3,7 @@
 // (push_messages, via /api/push/pending). Seule la signature VAPID (JWT ES256) est nécessaire :
 // pas de chiffrement du contenu à gérer. Fonctionne sur Android, ordinateur et iPhone (iOS 16.4+,
 // app ajoutée à l'écran d'accueil).
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 
 export interface PushEnv {
   DB: D1Database;
@@ -44,22 +44,22 @@ export async function vapidJwt(env: Required<Pick<PushEnv, "VAPID_PUBLIC_KEY" | 
 }
 
 /** Enregistre un message à afficher (titre, texte, page ouverte au toucher). */
-export async function queueMessage(db: D1Database, message: { title: string; body: string; url?: string; tag?: string }): Promise<void> {
+export async function queueMessage(db: D1Database, userId: UserId, message: { title: string; body: string; url?: string; tag?: string }): Promise<void> {
   await db
     .prepare("INSERT INTO push_messages (user_id, title, body, url, tag) VALUES (?, ?, ?, ?, ?)")
-    .bind(CURRENT_USER_ID, message.title.slice(0, 120), message.body.slice(0, 500), message.url ?? "/aujourdhui", message.tag ?? null)
+    .bind(userId, message.title.slice(0, 120), message.body.slice(0, 500), message.url ?? "/aujourdhui", message.tag ?? null)
     .run();
 }
 
 /**
- * Réveille tous les appareils abonnés (une notification vide chacun) ; ils viendront chercher les messages en attente.
+ * Réveille tous les appareils abonnés d'un compte (une notification vide chacun) ; ils viendront chercher les messages en attente.
  * Un abonnement que le service dit expiré (404 / 410) est supprimé. Renvoie le nombre d'appareils réveillés.
  */
-export async function wakeDevices(env: PushEnv): Promise<number> {
+export async function wakeDevices(env: PushEnv, userId: UserId): Promise<number> {
   if (!pushConfigured(env)) return 0;
   const keys = { VAPID_PUBLIC_KEY: env.VAPID_PUBLIC_KEY!, VAPID_PRIVATE_KEY: env.VAPID_PRIVATE_KEY! };
   const { results } = await env.DB.prepare("SELECT id, endpoint FROM push_subscriptions WHERE user_id = ?")
-    .bind(CURRENT_USER_ID)
+    .bind(userId)
     .all<{ id: number; endpoint: string }>();
   let sent = 0;
   const statements: D1PreparedStatement[] = [];
@@ -101,18 +101,22 @@ const LAST_BATCH_MS = 3600_000;
 /** Messages pas encore affichés par cet appareil (24 h au plus, dernier envoi seulement), puis marqués comme affichés. */
 export async function pendingMessages(
   db: D1Database,
+  userId: UserId,
   endpoint: string | null,
 ): Promise<{ id: number; title: string; body: string; url: string; tag: string | null }[]> {
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
   const sub = endpoint
-    ? await db.prepare("SELECT id, last_message_id FROM push_subscriptions WHERE endpoint = ?").bind(endpoint).first<{ id: number; last_message_id: number }>()
+    ? await db
+        .prepare("SELECT id, last_message_id FROM push_subscriptions WHERE endpoint = ? AND user_id = ?")
+        .bind(endpoint, userId)
+        .first<{ id: number; last_message_id: number }>()
     : null;
   const { results } = await db
     .prepare(
       `SELECT id, title, body, url, tag, created_at FROM push_messages
        WHERE user_id = ? AND id > ? AND created_at >= ? ORDER BY id DESC LIMIT 5`,
     )
-    .bind(CURRENT_USER_ID, sub?.last_message_id ?? 0, since)
+    .bind(userId, sub?.last_message_id ?? 0, since)
     .all<{ id: number; title: string; body: string; url: string; tag: string | null; created_at: string }>();
   if (sub && results.length > 0) {
     await db.prepare("UPDATE push_subscriptions SET last_message_id = ? WHERE id = ?").bind(results[0].id, sub.id).run();
@@ -126,18 +130,21 @@ export async function pendingMessages(
   return (sub ? batch : batch.slice(0, 1)).reverse().map((m) => ({ id: m.id, title: m.title, body: m.body, url: m.url, tag: m.tag }));
 }
 
-export async function saveSubscription(db: D1Database, endpoint: string, userAgent: string | null): Promise<void> {
+export async function saveSubscription(db: D1Database, userId: UserId, endpoint: string, userAgent: string | null): Promise<void> {
   // Nouvel appareil : il ne doit pas réafficher les anciens messages.
   await db
     .prepare(
       `INSERT INTO push_subscriptions (user_id, endpoint, user_agent, last_message_id)
        VALUES (?1, ?2, ?3, COALESCE((SELECT MAX(id) FROM push_messages WHERE user_id = ?1), 0))
-       ON CONFLICT (endpoint) DO UPDATE SET user_agent = excluded.user_agent, failures = 0`,
+       ON CONFLICT (endpoint) DO UPDATE SET user_agent = excluded.user_agent, failures = 0,
+         -- Appareil passé à un autre compte : il reçoit désormais ses notifications à lui, sans réafficher les anciennes.
+         last_message_id = CASE WHEN user_id = excluded.user_id THEN last_message_id ELSE excluded.last_message_id END,
+         user_id = excluded.user_id`,
     )
-    .bind(CURRENT_USER_ID, endpoint, userAgent?.slice(0, 300) ?? null)
+    .bind(userId, endpoint, userAgent?.slice(0, 300) ?? null)
     .run();
 }
 
-export async function deleteSubscription(db: D1Database, endpoint: string): Promise<void> {
-  await db.prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?").bind(endpoint, CURRENT_USER_ID).run();
+export async function deleteSubscription(db: D1Database, userId: UserId, endpoint: string): Promise<void> {
+  await db.prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?").bind(endpoint, userId).run();
 }

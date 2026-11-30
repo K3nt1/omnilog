@@ -4,6 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { parseJournalPatch } from "@/lib/journal-input";
 import { deleteSeasonReview, updateSeasonReview } from "@/lib/season-reviews";
+import { requireUser } from "@/lib/auth";
 
 type Context = { params: Promise<{ reviewId: string }> };
 
@@ -13,6 +14,7 @@ async function idOf(context: Context): Promise<number | null> {
 }
 
 export async function PATCH(request: NextRequest, context: Context) {
+  const { id: userId } = await requireUser();
   const id = await idOf(context);
   if (!id) return NextResponse.json({ error: "Critique invalide." }, { status: 400 });
   let body: Record<string, unknown>;
@@ -24,16 +26,17 @@ export async function PATCH(request: NextRequest, context: Context) {
   const patch = parseJournalPatch(body);
   if (typeof patch === "string") return NextResponse.json({ error: patch }, { status: 400 });
   const { env } = getCloudflareContext();
-  const result = await updateSeasonReview(env.DB, id, patch);
+  const result = await updateSeasonReview(env.DB, userId, id, patch);
   if (result === "empty") return NextResponse.json({ error: "Mets une note ou une critique." }, { status: 400 });
   if (result === "not_found") return NextResponse.json({ error: "Critique introuvable." }, { status: 404 });
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function DELETE(_request: NextRequest, context: Context) {
+  const { id: userId } = await requireUser();
   const id = await idOf(context);
   if (!id) return NextResponse.json({ error: "Critique invalide." }, { status: 400 });
   const { env } = getCloudflareContext();
-  if (!(await deleteSeasonReview(env.DB, id))) return NextResponse.json({ error: "Critique introuvable." }, { status: 404 });
+  if (!(await deleteSeasonReview(env.DB, userId, id))) return NextResponse.json({ error: "Critique introuvable." }, { status: 404 });
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -4,6 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { deleteJournalLine, updateJournalLine } from "@/lib/journal";
 import { parseJournalPatch } from "@/lib/journal-input";
+import { requireUser } from "@/lib/auth";
 
 type Context = { params: Promise<{ logId: string }> };
 
@@ -13,6 +14,7 @@ async function logIdOf(context: Context): Promise<number | null> {
 }
 
 export async function PATCH(request: NextRequest, context: Context) {
+  const { id: userId } = await requireUser();
   const logId = await logIdOf(context);
   if (!logId) return NextResponse.json({ error: "Ligne invalide." }, { status: 400 });
   let body: Record<string, unknown>;
@@ -24,16 +26,17 @@ export async function PATCH(request: NextRequest, context: Context) {
   const patch = parseJournalPatch(body);
   if (typeof patch === "string") return NextResponse.json({ error: patch }, { status: 400 });
   const { env } = getCloudflareContext();
-  const updated = await updateJournalLine(env.DB, logId, patch);
+  const updated = await updateJournalLine(env.DB, userId, logId, patch);
   if (!updated) return NextResponse.json({ error: "Ligne introuvable." }, { status: 404 });
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function DELETE(_request: NextRequest, context: Context) {
+  const { id: userId } = await requireUser();
   const logId = await logIdOf(context);
   if (!logId) return NextResponse.json({ error: "Ligne invalide." }, { status: 400 });
   const { env } = getCloudflareContext();
-  const deleted = await deleteJournalLine(env.DB, logId);
+  const deleted = await deleteJournalLine(env.DB, userId, logId);
   if (!deleted) return NextResponse.json({ error: "Ligne introuvable." }, { status: 404 });
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

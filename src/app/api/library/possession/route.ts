@@ -6,17 +6,20 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getVersions } from "@/lib/data-version";
 import { addOwnershipToMany, getOwnedFacets, removePlatformFromMany } from "@/lib/ownership";
 import { parseOwnership } from "@/lib/ownership-shared";
+import { requireUser } from "@/lib/auth";
 
 const MAX = 500;
 
 // GET /api/library/possession → { owned: [{ value: "p:PS5", label: "PS5", count: 42 }, …] } (choix du tirage au sort)
 export async function GET() {
+  const { id: userId } = await requireUser();
   const { env } = getCloudflareContext();
-  const owned = await getOwnedFacets(env.DB, await getVersions(env.DB));
+  const owned = await getOwnedFacets(env.DB, userId, await getVersions(env.DB, userId));
   return NextResponse.json({ owned }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: NextRequest) {
+  const { id: userId } = await requireUser();
   let body: { entryIds?: unknown; add?: unknown; removePlatform?: unknown };
   try {
     body = ((await request.json()) ?? {}) as typeof body;
@@ -29,11 +32,11 @@ export async function POST(request: NextRequest) {
   }
   const { env } = getCloudflareContext();
   if (typeof body.removePlatform === "string" && body.removePlatform.trim()) {
-    const changed = await removePlatformFromMany(env.DB, ids as number[], body.removePlatform.trim().slice(0, 60));
+    const changed = await removePlatformFromMany(env.DB, userId, ids as number[], body.removePlatform.trim().slice(0, 60));
     return NextResponse.json({ changed }, { headers: { "Cache-Control": "no-store" } });
   }
   const o = parseOwnership(body.add);
   if (typeof o === "string") return NextResponse.json({ error: o }, { status: 400 });
-  const changed = await addOwnershipToMany(env.DB, ids as number[], o);
+  const changed = await addOwnershipToMany(env.DB, userId, ids as number[], o);
   return NextResponse.json({ changed }, { headers: { "Cache-Control": "no-store" } });
 }

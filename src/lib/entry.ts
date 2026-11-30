@@ -1,6 +1,7 @@
 // Fiche média côté base : l'œuvre (si elle est en base), ton suivi, ton journal ; et leurs modifications.
+import type { UserId } from "./user";
 import { allIssuesRead, nextUnreadIssue } from "./comic-progress";
-import { CURRENT_USER_ID, statusesByExternalId } from "./library";
+import { statusesByExternalId } from "./library";
 import { parseRelease, type ReleaseInfo } from "./release-shared";
 import { cachedVersioned } from "./data-version";
 import { ownershipStatement, toOwnership, type OwnershipRow } from "./ownership";
@@ -26,6 +27,9 @@ export interface StoredMedia {
   platforms: string[];
   /** « year » : seule l'année de sortie est connue (œuvre ajoutée à la main). */
   releasePrecision: string | null;
+  /** Œuvre ajoutée à la main : compte qui l'a ajoutée (null : compte supprimé) et son pseudo. */
+  addedBy: number | null;
+  addedByName: string | null;
   publisherFr: string | null;
   /** Liens enregistrés à l'import (Letterboxd…), prioritaires sur les liens construits. */
   externalLinks: Record<string, string>;
@@ -102,6 +106,8 @@ export interface StoredFiche {
 /** Ligne renvoyée par la requête œuvre + suivi (colonnes de media, puis celles de library_entries). */
 interface MediaRow {
   id: number;
+  added_by: number | null;
+  added_by_name: string | null;
   title: string;
   original_title: string | null;
   overview: string | null;
@@ -174,8 +180,8 @@ const parseJson = <T,>(value: string | null, fallback: T): T => {
 };
 
 /** Tags du journal, du plus utilisé au moins utilisé, gardés jusqu'au prochain changement de tag. */
-export function getKnownTags(db: D1Database, tagsVersion: number): Promise<string[]> {
-  return cachedVersioned(db, "tags", [tagsVersion], async () => {
+export function getKnownTags(db: D1Database, userId: UserId, tagsVersion: number): Promise<string[]> {
+  return cachedVersioned(db, userId, "tags", [tagsVersion], async () => {
     const { results } = await db
       .prepare(
         `SELECT t.value AS tag, COUNT(*) AS n
@@ -183,19 +189,19 @@ export function getKnownTags(db: D1Database, tagsVersion: number): Promise<strin
          WHERE p.tags_json IS NOT NULL AND +l.user_id = ?
          GROUP BY t.value ORDER BY n DESC, t.value LIMIT 500`,
       )
-      .bind(CURRENT_USER_ID)
+      .bind(userId)
       .all<{ tag: string }>();
     return results.map((r) => String(r.tag));
   });
 }
 
 /** Tout ce que la base sait d'une œuvre, en un seul aller-retour (3 requêtes). */
-export async function getStoredFiche(db: D1Database, type: MediaType, externalId: string): Promise<StoredFiche> {
+export async function getStoredFiche(db: D1Database, userId: UserId, type: MediaType, externalId: string): Promise<StoredFiche> {
   const source = sourceOf(type, externalId);
   const [mediaRows, journalRows, userRows, extraRows] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `SELECT m.*, l.id AS entry_id, l.list_status AS status, l.mastered, EXISTS (SELECT 1 FROM focus f WHERE f.entry_id = l.id) AS is_focus, l.is_favorite, l.rating, l.review,
+        `SELECT m.*, (SELECT u.username FROM users u WHERE u.id = m.added_by) AS added_by_name, l.id AS entry_id, l.list_status AS status, l.mastered, EXISTS (SELECT 1 FROM focus f WHERE f.entry_id = l.id) AS is_focus, l.is_favorite, l.rating, l.review,
                 l.started_at, l.completed_at, l.created_at AS added_at, l.custom_poster_url, l.custom_backdrop_url,
                 l.backdrop_position, l.current_season, l.current_episode, l.current_chapter, l.current_volume, l.pause_seconds, l.pause_page,
                 l.game_checkpoint, l.sessions_count, l.playtime_minutes, l.drawn_at, l.follows_series,
@@ -205,7 +211,7 @@ export async function getStoredFiche(db: D1Database, type: MediaType, externalId
          FROM media m LEFT JOIN library_entries l ON l.media_id = m.id AND l.user_id = ?
          WHERE m.type = ? AND m.source = ? AND m.external_id = ?`,
       )
-      .bind(CURRENT_USER_ID, type, source, externalId),
+      .bind(userId, type, source, externalId),
     db
       .prepare(
         `SELECT p.id, p.kind, p.logged_at, p.season, p.episode, p.chapter, p.volume, p.duration_minutes, p.rating, p.review,
@@ -215,15 +221,15 @@ export async function getStoredFiche(db: D1Database, type: MediaType, externalId
          WHERE l.user_id = ? AND m.type = ? AND m.source = ? AND m.external_id = ? AND p.kind <> 'pause'
          ORDER BY p.logged_at DESC, p.id DESC LIMIT 200`,
       )
-      .bind(CURRENT_USER_ID, type, source, externalId),
-    db.prepare("SELECT watch_region, tags_version FROM users WHERE id = ?").bind(CURRENT_USER_ID),
+      .bind(userId, type, source, externalId),
+    db.prepare("SELECT watch_region, tags_version FROM users WHERE id = ?").bind(userId),
     // Séries seulement : les autres types n'ont pas de critiques de saison (pas de lecture inutile).
-    ...(type === "tv" ? [seasonReviewsStatement(db, source, externalId)] : []),
-    ...(type === "game" ? [ownershipStatement(db, source, externalId)] : []),
+    ...(type === "tv" ? [seasonReviewsStatement(db, userId, source, externalId)] : []),
+    ...(type === "game" ? [ownershipStatement(db, userId, source, externalId)] : []),
   ]);
   // Tags déjà utilisés (suggestions) : relus seulement quand un tag change (migration 0019).
   const tagsVersion = Number((userRows.results[0] as { tags_version?: number } | undefined)?.tags_version ?? 0);
-  const knownTags = await getKnownTags(db, tagsVersion);
+  const knownTags = await getKnownTags(db, userId, tagsVersion);
 
   const row = mediaRows.results[0] as unknown as MediaRow | undefined;
   const media: StoredMedia | null = row
@@ -242,6 +248,8 @@ export async function getStoredFiche(db: D1Database, type: MediaType, externalId
         isOngoing: row.is_ongoing === 1,
         genres: parseJson<{ genres?: string[] }>(row.extra_json, {}).genres ?? [],
         platforms: stringList(parseJson<{ platforms?: unknown }>(row.extra_json, {}).platforms),
+        addedBy: row.added_by ?? null,
+        addedByName: row.added_by_name ?? null,
         releasePrecision: parseJson<{ releasePrecision?: string | null }>(row.extra_json, {}).releasePrecision ?? null,
         publisherFr: row.publisher_fr ?? null,
         externalLinks: parseJson<Record<string, string>>(row.external_links_json, {}),
@@ -306,11 +314,12 @@ export async function getStoredFiche(db: D1Database, type: MediaType, externalId
 /** Statut dans ta bibliothèque des œuvres liées affichées sur la fiche (« Vu », « À voir »…). */
 export async function getLibraryStatuses(
   db: D1Database,
+  userId: UserId,
   works: { type: MediaType; externalId: string }[],
 ): Promise<Map<string, LibraryStatus>> {
   const statuses = new Map<string, LibraryStatus>();
   const rows = await statusesByExternalId(
-    db,
+    db, userId,
     works.slice(0, 90).map((w) => ({ type: w.type, source: SOURCE_FOR_TYPE[w.type], externalId: w.externalId })),
   );
   for (const r of rows) statuses.set(`${r.type}:${r.external_id}`, r.status);
@@ -371,14 +380,14 @@ const gameOnly = (patch: EntryPatch) => (patch.status !== undefined && GAME_ONLY
  *  - série suivie : lue si tous ses numéros (série terminée) le sont, sinon en cours au prochain numéro non lu.
  * null si l'entrée n'existe pas ou n'est pas un comic.
  */
-async function comicFollowParts(db: D1Database, entryId: number, follows: boolean): Promise<[string, unknown[]][] | null> {
+async function comicFollowParts(db: D1Database, userId: UserId, entryId: number, follows: boolean): Promise<[string, unknown[]][] | null> {
   const [entryRows, readRows] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT l.status, l.media_type, m.total_chapters, m.is_ongoing FROM library_entries l JOIN media m ON m.id = l.media_id
          WHERE l.id = ? AND l.user_id = ?`,
       )
-      .bind(entryId, CURRENT_USER_ID),
+      .bind(entryId, userId),
     db
       .prepare("SELECT DISTINCT chapter FROM progress_log WHERE entry_id = ? AND kind = 'chapter' AND chapter IS NOT NULL")
       .bind(entryId),
@@ -405,7 +414,7 @@ async function comicFollowParts(db: D1Database, entryId: number, follows: boolea
 }
 
 /** Applique les modifications ; renvoie false si l'entrée n'existe pas. */
-export async function updateEntry(db: D1Database, entryId: number, patch: EntryPatch): Promise<boolean> {
+export async function updateEntry(db: D1Database, userId: UserId, entryId: number, patch: EntryPatch): Promise<boolean> {
   // Chaque morceau du SET avec ses paramètres, dans l'ordre des « ? ».
   const parts = statusParts(patch);
   if (patch.isFavorite !== undefined) parts.push(["is_favorite = ?", [patch.isFavorite ? 1 : 0]]);
@@ -418,7 +427,7 @@ export async function updateEntry(db: D1Database, entryId: number, patch: EntryP
   if (patch.backdropPosition !== undefined) parts.push(["backdrop_position = ?", [patch.backdropPosition]]);
   if (patch.mastered !== undefined) parts.push(["mastered = ?", [patch.mastered ? 1 : 0]]);
   if (patch.followsSeries !== undefined) {
-    const follow = await comicFollowParts(db, entryId, patch.followsSeries);
+    const follow = await comicFollowParts(db, userId, entryId, patch.followsSeries);
     if (!follow) return false;
     parts.push(...follow);
   }
@@ -428,7 +437,7 @@ export async function updateEntry(db: D1Database, entryId: number, patch: EntryP
     .prepare(
       `UPDATE library_entries SET ${parts.map(([sql]) => sql).join(", ")} WHERE id = ? AND user_id = ?${gameOnly(patch) ? " AND media_type = 'game'" : ""}`,
     )
-    .bind(...parts.flatMap(([, params]) => params), entryId, CURRENT_USER_ID);
+    .bind(...parts.flatMap(([, params]) => params), entryId, userId);
   const [result] = await db.batch(
     // Numéros isolés : plus de « prochain numéro », donc plus de focus.
     leavesFocus(patch.status) || patch.followsSeries === false ? [update, db.prepare("DELETE FROM focus WHERE entry_id = ?").bind(entryId)] : [update],
@@ -446,6 +455,7 @@ export const BULK_MAX = 500;
  */
 export async function bulkUpdateEntries(
   db: D1Database,
+  userId: UserId,
   entryIds: number[],
   patch: Pick<EntryPatch, "status" | "isFavorite">,
 ): Promise<number> {
@@ -458,20 +468,24 @@ export async function bulkUpdateEntries(
       `UPDATE library_entries SET ${parts.map(([sql]) => sql).join(", ")}
        WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))${gameOnly(patch) ? " AND media_type = 'game'" : ""}`,
     )
-    .bind(...parts.flatMap(([, params]) => params), CURRENT_USER_ID, ids);
+    .bind(...parts.flatMap(([, params]) => params), userId, ids);
   const statements = [update];
   if (leavesFocus(patch.status)) {
-    statements.push(db.prepare("DELETE FROM focus WHERE user_id = ? AND entry_id IN (SELECT value FROM json_each(?))").bind(CURRENT_USER_ID, ids));
+    statements.push(db.prepare("DELETE FROM focus WHERE user_id = ? AND entry_id IN (SELECT value FROM json_each(?))").bind(userId, ids));
   }
   const [result] = await db.batch(statements);
   return result.meta.changes ?? 0;
 }
 
 /** Éditeur français d'un manga, saisi à la main (null pour l'effacer). */
-export async function setPublisherFr(db: D1Database, mediaId: number, publisher: string | null): Promise<boolean> {
+/** Éditeur français d'un manga (commun à tous) : seulement pour un manga de ta bibliothèque. */
+export async function setPublisherFr(db: D1Database, userId: UserId, mediaId: number, publisher: string | null): Promise<boolean> {
   const result = await db
-    .prepare("UPDATE media SET publisher_fr = ? WHERE id = ? AND type = 'manga'")
-    .bind(publisher, mediaId)
+    .prepare(
+      `UPDATE media SET publisher_fr = ? WHERE id = ? AND type = 'manga'
+         AND EXISTS (SELECT 1 FROM library_entries l WHERE l.media_id = media.id AND l.user_id = ?)`,
+    )
+    .bind(publisher, mediaId, userId)
     .run();
   return (result.meta.changes ?? 0) > 0;
 }
@@ -491,6 +505,7 @@ export interface EpisodeLog {
 /** Visionnages d'épisodes d'une série (pour cocher les épisodes vus dans la liste d'une saison). */
 export async function getEpisodeLogs(
   db: D1Database,
+  userId: UserId,
   externalId: string,
 ): Promise<{ titles: (string | null)[]; logs: EpisodeLog[] }> {
   const [media, logs] = await db.batch<Record<string, unknown>>([
@@ -502,7 +517,7 @@ export async function getEpisodeLogs(
          WHERE l.user_id = ? AND m.type = 'tv' AND m.source = 'tmdb' AND m.external_id = ? AND p.kind = 'episode'
          ORDER BY p.logged_at DESC`,
       )
-      .bind(CURRENT_USER_ID, externalId),
+      .bind(userId, externalId),
   ]);
   const m = media.results[0] as { title: string; original_title: string | null } | undefined;
   return { titles: m ? [m.title, m.original_title] : [], logs: logs.results as unknown as EpisodeLog[] };
@@ -511,6 +526,7 @@ export async function getEpisodeLogs(
 /** Lectures des numéros d'un comic (journal, kind « chapter »), de la plus récente à la plus ancienne. */
 export async function getIssueLogs(
   db: D1Database,
+  userId: UserId,
   externalId: string,
 ): Promise<{ id: number; chapter: number; at: string; rating: number | null; review: string | null; undated: number }[]> {
   const { results } = await db
@@ -521,7 +537,7 @@ export async function getIssueLogs(
          AND p.kind = 'chapter' AND p.chapter IS NOT NULL
        ORDER BY p.logged_at DESC, p.id DESC`,
     )
-    .bind(CURRENT_USER_ID, externalId)
+    .bind(userId, externalId)
     .all<{ id: number; chapter: number; at: string; rating: number | null; review: string | null; undated: number }>();
   return results;
 }

@@ -16,7 +16,7 @@ import {
 } from "./calendar-shared";
 import { cachedVersioned, getVersions } from "./data-version";
 import { ficheHref } from "./labels";
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 import { localNow } from "./local-time";
 import { parseRelease, type ReleasePrecision } from "./release-shared";
 import { MEDIA_TYPES, type MediaType } from "./types";
@@ -77,6 +77,7 @@ interface ReleaseRow {
  */
 async function getReleases(
   db: D1Database,
+  userId: UserId,
   month: string,
   next: string,
   options: { timeZone: string; types: MediaType[]; today: string },
@@ -96,7 +97,7 @@ async function getReleases(
            AND json_extract(m.release_json, '$.at') >= ? AND json_extract(m.release_json, '$.at') < ?
            AND +l.user_id = ? AND l.media_type IN ('tv', 'anime', 'comic') AND l.status <> 'dropped' AND l.follows_series = 1 ${types.sql}`,
       )
-      .bind(from, to, CURRENT_USER_ID, ...types.params),
+      .bind(from, to, userId, ...types.params),
     db
       .prepare(
         `SELECT l.id AS entry_id, ${WORK_COLUMNS}, NULL AS release_json, m.release_date,
@@ -105,7 +106,7 @@ async function getReleases(
          WHERE m.release_date >= ? AND m.release_date < ?
            AND +l.user_id = ? AND l.media_type IN ('movie', 'game') AND l.status = 'planned' ${types.sql}`,
       )
-      .bind(`${month}-01`, next, CURRENT_USER_ID, ...types.params),
+      .bind(`${month}-01`, next, userId, ...types.params),
   ]);
   const base = (row: ReleaseRow) => ({ entryId: row.entry_id, type: row.media_type, title: row.title, posterUrl: row.poster_url });
   const push = (row: ReleaseRow, day: string, label: string, time: string | null) => {
@@ -154,6 +155,7 @@ export interface MonthData {
 /** Activités du mois `month` (« 2026-11 ») rangées par jour local, et sorties à venir. */
 export async function getMonth(
   db: D1Database,
+  userId: UserId,
   month: string,
   options: { timeZone: string; types: MediaType[]; action: CalendarAction; today?: string },
 ): Promise<MonthData> {
@@ -175,7 +177,7 @@ export async function getMonth(
            WHERE +l.user_id = ? AND p.undated = 0 AND p.kind <> 'pause' AND p.logged_at >= ? AND p.logged_at < ? ${types.sql}
            ORDER BY p.logged_at, p.id`,
         )
-        .bind(CURRENT_USER_ID, from, to, ...types.params),
+        .bind(userId, from, to, ...types.params),
       // Date de fin saisie sur la fiche, sans visionnage ni « Terminé » au journal ce jour-là.
       db
         .prepare(
@@ -188,7 +190,7 @@ export async function getMonth(
              AND NOT EXISTS (SELECT 1 FROM progress_log p WHERE p.entry_id = l.id AND p.kind IN ('complete', 'movie')
                              AND substr(p.logged_at, 1, 10) = substr(l.completed_at, 1, 10))`,
         )
-        .bind(CURRENT_USER_ID, first, next, ...types.params),
+        .bind(userId, first, next, ...types.params),
     );
   }
   if (options.action === "tout" || options.action === "ajouts") {
@@ -205,7 +207,7 @@ export async function getMonth(
            WHERE +l.user_id = ? AND l.created_at >= ? AND l.created_at < ? ${types.sql}
            ORDER BY l.created_at`,
         )
-        .bind(CURRENT_USER_ID, from, to, ...types.params),
+        .bind(userId, from, to, ...types.params),
     );
   }
 
@@ -213,7 +215,7 @@ export async function getMonth(
   const [results, releases] = await Promise.all([
     statements.length > 0 ? db.batch<LogRow>(statements) : Promise.resolve([]),
     options.action === "tout" || options.action === "sorties"
-      ? getReleases(db, month, next, { timeZone: options.timeZone, types: options.types, today })
+      ? getReleases(db, userId, month, next, { timeZone: options.timeZone, types: options.types, today })
       : Promise.resolve({ activities: [], vague: [] }),
   ]);
   const activities: CalendarActivity[] = [];
@@ -250,13 +252,13 @@ export async function getMonth(
 }
 
 /** Vue Année : activités vu / lu / joué par jour (sans les ajouts), totaux par type, jours actifs, plus longue série. */
-export async function getYear(db: D1Database, year: number, options: { timeZone: string; types: MediaType[] }): Promise<YearStats> {
+export async function getYear(db: D1Database, userId: UserId, year: number, options: { timeZone: string; types: MediaType[] }): Promise<YearStats> {
   // Gardée jusqu'au prochain changement du journal ou de la bibliothèque (le compte des activités sans date relit tout).
-  const v = await getVersions(db);
-  return cachedVersioned(db, `annee:${year}:${options.timeZone}:${options.types.join(",")}`, [v.journal, v.library], () => computeYear(db, year, options));
+  const v = await getVersions(db, userId);
+  return cachedVersioned(db, userId, `annee:${year}:${options.timeZone}:${options.types.join(",")}`, [v.journal, v.library], () => computeYear(db, userId, year, options));
 }
 
-async function computeYear(db: D1Database, year: number, options: { timeZone: string; types: MediaType[] }): Promise<YearStats> {
+async function computeYear(db: D1Database, userId: UserId, year: number, options: { timeZone: string; types: MediaType[] }): Promise<YearStats> {
   const first = `${year}-01-01`;
   const next = `${year + 1}-01-01`;
   const { from, to } = widen(first, next);
@@ -267,7 +269,7 @@ async function computeYear(db: D1Database, year: number, options: { timeZone: st
         `SELECT p.logged_at AS at, l.media_type FROM progress_log p JOIN library_entries l ON l.id = p.entry_id
          WHERE +l.user_id = ? AND p.undated = 0 AND p.kind <> 'pause' AND p.logged_at >= ? AND p.logged_at < ? ${types.sql}`,
       )
-      .bind(CURRENT_USER_ID, from, to, ...types.params),
+      .bind(userId, from, to, ...types.params),
     db
       .prepare(
         `SELECT l.completed_at AS at, l.media_type FROM library_entries l
@@ -277,13 +279,13 @@ async function computeYear(db: D1Database, year: number, options: { timeZone: st
              AND NOT EXISTS (SELECT 1 FROM progress_log p WHERE p.entry_id = l.id AND p.kind IN ('complete', 'movie')
                            AND substr(p.logged_at, 1, 10) = substr(l.completed_at, 1, 10))`,
       )
-      .bind(CURRENT_USER_ID, first, next, ...types.params),
+      .bind(userId, first, next, ...types.params),
     db
       .prepare(
         `SELECT '' AS at, '' AS media_type, COUNT(*) AS n FROM progress_log p JOIN library_entries l ON l.id = p.entry_id
          WHERE l.user_id = ? AND p.undated = 1 AND p.kind <> 'pause' ${types.sql}`,
       )
-      .bind(CURRENT_USER_ID, ...types.params),
+      .bind(userId, ...types.params),
   ]);
   const counts: Record<string, number> = {};
   const byType = Object.fromEntries(MEDIA_TYPES.map((t) => [t, 0])) as Record<MediaType, number>;

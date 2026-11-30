@@ -5,6 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { updateEntry, type EntryPatch } from "@/lib/entry";
 import { removeEntry } from "@/lib/fiche-actions";
 import { isLibraryStatus } from "@/lib/types";
+import { requireUser } from "@/lib/auth";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isDate = (v: unknown) => v === null || (typeof v === "string" && DATE.test(v));
@@ -62,6 +63,7 @@ function parsePatch(body: Record<string, unknown>): EntryPatch | string {
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ entryId: string }> }) {
+  const { id: userId } = await requireUser();
   const entryId = Number((await params).entryId);
   if (!Number.isInteger(entryId) || entryId <= 0) return NextResponse.json({ error: "Entrée invalide." }, { status: 400 });
 
@@ -75,17 +77,18 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (typeof patch === "string") return NextResponse.json({ error: patch }, { status: 400 });
 
   const { env } = getCloudflareContext();
-  const updated = await updateEntry(env.DB, entryId, patch);
+  const updated = await updateEntry(env.DB, userId, entryId, patch);
   if (!updated) return NextResponse.json({ error: "Œuvre absente de ta bibliothèque." }, { status: 404 });
   return NextResponse.json({ updated: true }, { headers: { "Cache-Control": "no-store" } });
 }
 
 // DELETE /api/library/12 : retire l'œuvre de la bibliothèque (suivi et journal supprimés).
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ entryId: string }> }) {
+  const { id: userId } = await requireUser();
   const entryId = Number((await params).entryId);
   if (!Number.isInteger(entryId) || entryId <= 0) return NextResponse.json({ error: "Entrée invalide." }, { status: 400 });
   const { env } = getCloudflareContext();
-  const removed = await removeEntry(env.DB, entryId);
+  const removed = await removeEntry(env.DB, userId, entryId);
   if (!removed) return NextResponse.json({ error: "Œuvre absente de ta bibliothèque." }, { status: 404 });
   return NextResponse.json({ removed: true }, { headers: { "Cache-Control": "no-store" } });
 }

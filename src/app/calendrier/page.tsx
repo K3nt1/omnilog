@@ -10,6 +10,7 @@ import { TYPE_LABELS } from "@/lib/labels";
 import { localNow } from "@/lib/local-time";
 import { getSettings } from "@/lib/settings";
 import { MEDIA_TYPES } from "@/lib/types";
+import { requireUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Calendrier" };
@@ -26,9 +27,10 @@ const ACTIONS: [CalendarAction, string][] = [
 
 /** Calendrier : vue Mois (par défaut) avec le détail d'un jour, et vue Année façon GitHub. */
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const { id: userId } = await requireUser();
   const params = await searchParams;
   const { env } = getCloudflareContext();
-  const { timezone } = await getSettings(env.DB);
+  const { timezone } = await getSettings(env.DB, userId);
   const today = localNow(timezone).date;
   const monthParam = first(params.mois);
   const month = isMonth(monthParam) ? monthParam : today.slice(0, 7);
@@ -110,9 +112,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       </div>
 
       {state.view === "mois" ? (
-        <CalendarMonth state={state} {...await getMonth(env.DB, state.month, { timeZone: timezone, types: state.types, action: state.action, today })} today={today} />
+        <CalendarMonth state={state} {...await getMonth(env.DB, userId, state.month, { timeZone: timezone, types: state.types, action: state.action, today })} today={today} />
       ) : (
-        <CalendarYear state={state} stats={await getYear(env.DB, state.year, { timeZone: timezone, types: state.types })} today={today} />
+        <CalendarYear state={state} stats={await getYear(env.DB, userId, state.year, { timeZone: timezone, types: state.types })} today={today} />
       )}
     </main>
   );

@@ -3,7 +3,8 @@
 // - anime : la saison suivante (relation « suite » chez MyAnimeList), pas encore vue.
 // Séries : rien à faire, le focus avance déjà d'épisode en épisode et de saison en saison.
 // Mangas et jeux : pas de passage automatique.
-import { addToLibrary, CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
+import { addToLibrary } from "./library";
 import { setFocus } from "./progress";
 import { getDetails } from "./sources";
 import { malGet } from "./sources/mal";
@@ -13,7 +14,7 @@ import { SOURCE_FOR_TYPE, type LibraryStatus, type MediaType } from "./types";
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Statut dans la bibliothèque de quelques œuvres d'un type (identifiant de la source → statut). */
-async function statusesOf(db: D1Database, type: MediaType, ids: string[]): Promise<Map<string, LibraryStatus>> {
+async function statusesOf(db: D1Database, userId: UserId, type: MediaType, ids: string[]): Promise<Map<string, LibraryStatus>> {
   const map = new Map<string, LibraryStatus>();
   if (ids.length === 0) return map;
   const { results } = await db
@@ -21,7 +22,7 @@ async function statusesOf(db: D1Database, type: MediaType, ids: string[]): Promi
       `SELECT m.external_id, l.list_status AS status FROM media m JOIN library_entries l ON l.media_id = m.id
        WHERE +l.user_id = ? AND m.type = ? AND m.source = ? AND m.external_id IN (${ids.map(() => "?").join(", ")})`,
     )
-    .bind(CURRENT_USER_ID, type, SOURCE_FOR_TYPE[type], ...ids.slice(0, 90))
+    .bind(userId, type, SOURCE_FOR_TYPE[type], ...ids.slice(0, 90))
     .all<{ external_id: string; status: LibraryStatus }>();
   for (const r of results) map.set(r.external_id, r.status);
   return map;
@@ -67,17 +68,17 @@ async function nextAnimes(env: CloudflareEnv, id: string): Promise<string[]> {
  * Met en focus la suite d'une œuvre qu'on vient de terminer (en l'ajoutant à la watchlist si besoin).
  * Renvoie le titre de la suite, ou null s'il n'y en a pas. Une erreur de la source n'empêche rien.
  */
-export async function focusNextInSeries(env: CloudflareEnv, type: MediaType, externalId: string): Promise<string | null> {
+export async function focusNextInSeries(env: CloudflareEnv, userId: UserId, type: MediaType, externalId: string): Promise<string | null> {
   if (type !== "movie" && type !== "anime") return null;
   try {
     // Toute la suite de la saga / de l'anime, puis la première œuvre pas encore vue.
     const candidates = type === "movie" ? await nextMovies(env, externalId) : await nextAnimes(env, externalId);
-    const statuses = await statusesOf(env.DB, type, candidates);
+    const statuses = await statusesOf(env.DB, userId, type, candidates);
     const next = candidates.find((c) => statuses.get(c) !== "completed");
     if (!next) return null;
     const details = await getDetails(env, type, next);
-    const added = await addToLibrary(env.DB, details, "planned"); // déjà présente : rien ne change
-    await setFocus(env.DB, added.entryId, true);
+    const added = await addToLibrary(env.DB, userId, details, "planned"); // déjà présente : rien ne change
+    await setFocus(env.DB, userId, added.entryId, true);
     return details.title;
   } catch (error) {
     console.error("Passage à la suite impossible", type, externalId, error);

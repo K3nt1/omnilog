@@ -4,8 +4,10 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { BULK_MAX, bulkUpdateEntries } from "@/lib/entry";
 import { isLibraryStatus, type LibraryStatus } from "@/lib/types";
+import { requireUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
+  const { id: userId } = await requireUser();
   let body: Record<string, unknown>;
   try {
     body = ((await request.json()) ?? {}) as Record<string, unknown>;
@@ -29,6 +31,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Rien à modifier." }, { status: 400 });
   }
   const { env } = getCloudflareContext();
-  const updated = await bulkUpdateEntries(env.DB, [...new Set(ids as number[])], patch);
+  const updated = await bulkUpdateEntries(env.DB, userId, [...new Set(ids as number[])], patch);
   return NextResponse.json({ updated }, { headers: { "Cache-Control": "no-store" } });
 }

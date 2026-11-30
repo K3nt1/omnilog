@@ -1,7 +1,7 @@
 // Réglages : fuseau horaire (automatique d'après le navigateur, ou fixé), pays pour « Où regarder »,
 // contenu pour adultes dans la recherche, tri par défaut de chaque page.
 import { SORT_KEYS, sortsFor, type DefaultSorts, type SortKey } from "./browse-shared";
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 import { MEDIA_TYPES, type MediaType } from "./types";
 import { validTimeZone } from "./local-time";
 
@@ -50,10 +50,10 @@ export const REGIONS: [code: string, name: string][] = [
   ["JP", "Japon"],
 ];
 
-export async function getSettings(db: D1Database): Promise<Settings> {
+export async function getSettings(db: D1Database, userId: UserId): Promise<Settings> {
   const row = await db
     .prepare("SELECT timezone, timezone_auto, watch_region, search_adult, default_sorts_json FROM users WHERE id = ?")
-    .bind(CURRENT_USER_ID)
+    .bind(userId)
     .first<{ timezone: string; timezone_auto: number; watch_region: string; search_adult: number; default_sorts_json: string | null }>();
   let defaultSorts: DefaultSorts = {};
   try {
@@ -71,7 +71,7 @@ export async function getSettings(db: D1Database): Promise<Settings> {
 }
 
 /** Vérifie et applique des réglages ; renvoie un message d'erreur ou null. */
-export async function updateSettings(db: D1Database, patch: Partial<Settings>): Promise<string | null> {
+export async function updateSettings(db: D1Database, userId: UserId, patch: Partial<Settings>): Promise<string | null> {
   const parts: [string, unknown][] = [];
   if (patch.timezone !== undefined) {
     const tz = validTimeZone(patch.timezone);
@@ -92,19 +92,19 @@ export async function updateSettings(db: D1Database, patch: Partial<Settings>): 
   if (parts.length > 0) {
     await db
       .prepare(`UPDATE users SET ${parts.map(([s]) => s).join(", ")} WHERE id = ?`)
-      .bind(...parts.map(([, v]) => v), CURRENT_USER_ID)
+      .bind(...parts.map(([, v]) => v), userId)
       .run();
   }
   return null;
 }
 
 /** Fuseau du navigateur : enregistré seulement en mode automatique et s'il a changé (aucune écriture sinon). */
-export async function syncBrowserTimeZone(db: D1Database, timezone: string): Promise<boolean> {
+export async function syncBrowserTimeZone(db: D1Database, userId: UserId, timezone: string): Promise<boolean> {
   const tz = validTimeZone(timezone);
   if (!tz) return false;
   const result = await db
     .prepare("UPDATE users SET timezone = ? WHERE id = ? AND timezone_auto = 1 AND timezone <> ?")
-    .bind(tz, CURRENT_USER_ID, tz)
+    .bind(tz, userId, tz)
     .run();
   return (result.meta.changes ?? 0) > 0;
 }

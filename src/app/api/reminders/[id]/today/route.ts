@@ -2,8 +2,10 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { markReminder } from "@/lib/reminders";
+import { requireUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id: userId } = await requireUser();
   const id = Number((await params).id);
   let body: { date?: unknown; status?: unknown };
   try {
@@ -16,6 +18,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
   }
   const { env } = getCloudflareContext();
-  if (!(await markReminder(env.DB, id, body.date, status))) return NextResponse.json({ error: "Rappel introuvable." }, { status: 404 });
+  if (!(await markReminder(env.DB, userId, id, body.date, status))) return NextResponse.json({ error: "Rappel introuvable." }, { status: 404 });
   return NextResponse.json({ updated: true }, { headers: { "Cache-Control": "no-store" } });
 }

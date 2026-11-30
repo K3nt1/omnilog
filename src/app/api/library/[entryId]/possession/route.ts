@@ -4,8 +4,10 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { setOwnership } from "@/lib/ownership";
 import { parseOwnership, type Ownership } from "@/lib/ownership-shared";
+import { requireUser } from "@/lib/auth";
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ entryId: string }> }) {
+  const { id: userId } = await requireUser();
   const entryId = Number((await params).entryId);
   if (!Number.isInteger(entryId) || entryId <= 0) return NextResponse.json({ error: "Entrée invalide." }, { status: 400 });
   let body: { ownership?: unknown };
@@ -22,6 +24,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     list.push(o);
   }
   const { env } = getCloudflareContext();
-  if (!(await setOwnership(env.DB, entryId, list))) return NextResponse.json({ error: "Jeu absent de ta bibliothèque." }, { status: 404 });
+  if (!(await setOwnership(env.DB, userId, entryId, list))) return NextResponse.json({ error: "Jeu absent de ta bibliothèque." }, { status: 404 });
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }
