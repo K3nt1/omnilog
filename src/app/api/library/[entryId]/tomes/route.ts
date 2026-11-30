@@ -3,13 +3,15 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { entryVolumes } from "@/lib/manga";
+import { requireUser } from "@/lib/auth";
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ entryId: string }> }) {
+  const { id: userId } = await requireUser();
   const entryId = Number((await params).entryId);
   if (!Number.isInteger(entryId) || entryId <= 0) return NextResponse.json({ error: "Entrée invalide." }, { status: 400 });
   const { env } = getCloudflareContext();
   try {
-    return NextResponse.json({ volumes: await entryVolumes(env.DB, entryId) }, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json({ volumes: await entryVolumes(env.DB, userId, entryId) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Tomes MangaDex indisponibles", entryId, error);
     // Sans MangaDex, la molette marche quand même : le chapitre ne suit simplement pas le tome.

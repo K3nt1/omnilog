@@ -2,7 +2,7 @@
 // et les rappels libres (« Bonus de connexion Dokkan »). Leur heure est l'heure locale (users.timezone).
 import { getFocusOverview } from "./browse";
 import { ficheHref, positionLine } from "./labels";
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 import { localNow, minutesOf, type LocalNow } from "./local-time";
 import { newsSummary } from "./news";
 import { MEDIA_TYPES, type MediaType } from "./types";
@@ -41,7 +41,7 @@ interface ReminderRow {
 }
 
 /** Tous les rappels (la quête du jour d'abord, puis par heure), avec leur état du jour `date`. */
-export async function listReminders(db: D1Database, date: string | null = null): Promise<Reminder[]> {
+export async function listReminders(db: D1Database, userId: UserId, date: string | null = null): Promise<Reminder[]> {
   const { results } = await db
     .prepare(
       `SELECT r.id, r.kind, r.entry_id, r.label, r.days_of_week, r.time_of_day, r.is_active, r.last_sent_at,
@@ -53,7 +53,7 @@ export async function listReminders(db: D1Database, date: string | null = null):
        WHERE r.user_id = ?1
        ORDER BY r.kind <> 'daily_quest', r.time_of_day, r.id`,
     )
-    .bind(CURRENT_USER_ID, date ?? "")
+    .bind(userId, date ?? "")
     .all<ReminderRow>();
   return results.map((r) => ({
     id: r.id,
@@ -107,7 +107,7 @@ export function checkReminder(input: ReminderInput, creating: boolean): string |
   return null;
 }
 
-export async function createReminder(db: D1Database, input: ReminderInput): Promise<number> {
+export async function createReminder(db: D1Database, userId: UserId, input: ReminderInput): Promise<number> {
   const row = await db
     .prepare(
       `INSERT INTO reminders (user_id, kind, entry_id, label, days_of_week, time_of_day)
@@ -116,7 +116,7 @@ export async function createReminder(db: D1Database, input: ReminderInput): Prom
        RETURNING id`,
     )
     .bind(
-      CURRENT_USER_ID,
+      userId,
       input.kind,
       input.kind === "media" ? input.entryId : null,
       input.label?.trim() || null,
@@ -128,7 +128,7 @@ export async function createReminder(db: D1Database, input: ReminderInput): Prom
   return row.id;
 }
 
-export async function updateReminder(db: D1Database, id: number, input: ReminderInput): Promise<boolean> {
+export async function updateReminder(db: D1Database, userId: UserId, id: number, input: ReminderInput): Promise<boolean> {
   const parts: [string, unknown][] = [];
   if (input.label !== undefined) parts.push(["label = ?", input.label?.trim() || null]);
   if (input.daysOfWeek !== undefined) parts.push(["days_of_week = ?", input.daysOfWeek]);
@@ -138,16 +138,16 @@ export async function updateReminder(db: D1Database, id: number, input: Reminder
   // Rappel libre : le nom reste obligatoire (contrainte de la table).
   const result = await db
     .prepare(`UPDATE reminders SET ${parts.map(([s]) => s).join(", ")} WHERE id = ? AND user_id = ?`)
-    .bind(...parts.map(([, v]) => v), id, CURRENT_USER_ID)
+    .bind(...parts.map(([, v]) => v), id, userId)
     .run();
   return (result.meta.changes ?? 0) > 0;
 }
 
 /** Supprime un rappel (la quête du jour ne se supprime pas : elle se désactive). */
-export async function deleteReminder(db: D1Database, id: number): Promise<boolean> {
+export async function deleteReminder(db: D1Database, userId: UserId, id: number): Promise<boolean> {
   const result = await db
     .prepare("DELETE FROM reminders WHERE id = ? AND user_id = ? AND kind <> 'daily_quest'")
-    .bind(id, CURRENT_USER_ID)
+    .bind(id, userId)
     .run();
   return (result.meta.changes ?? 0) > 0;
 }
@@ -156,8 +156,8 @@ export async function deleteReminder(db: D1Database, id: number): Promise<boolea
  * « Fait » ou « Passer » sur la page Aujourd'hui. Une ligne par rappel et par jour
  * (la date locale est en tête du message, ce qui évite une colonne de plus).
  */
-export async function markReminder(db: D1Database, id: number, date: string, status: "done" | "skipped" | null): Promise<boolean> {
-  const reminder = await db.prepare("SELECT entry_id FROM reminders WHERE id = ? AND user_id = ?").bind(id, CURRENT_USER_ID).first<{ entry_id: number | null }>();
+export async function markReminder(db: D1Database, userId: UserId, id: number, date: string, status: "done" | "skipped" | null): Promise<boolean> {
+  const reminder = await db.prepare("SELECT entry_id FROM reminders WHERE id = ? AND user_id = ?").bind(id, userId).first<{ entry_id: number | null }>();
   if (!reminder) return false;
   const statements = [
     db.prepare("DELETE FROM reminder_events WHERE reminder_id = ? AND substr(message, 1, 10) = ? AND status <> 'pending'").bind(id, date),
@@ -187,8 +187,8 @@ export function isDue(r: Pick<Reminder, "isActive" | "daysOfWeek" | "timeOfDay" 
 const VERB: Record<string, string> = { movie: "Film", tv: "Série", anime: "Anime", manga: "Manga", game: "Jeu" };
 
 /** Texte de la quête du jour : un focus par type, avec où tu en es. */
-export async function dailyQuestMessage(db: D1Database, since: string | null = null): Promise<{ title: string; body: string; url: string }> {
-  const overview = await getFocusOverview(db);
+export async function dailyQuestMessage(db: D1Database, userId: UserId, since: string | null = null): Promise<{ title: string; body: string; url: string }> {
+  const overview = await getFocusOverview(db, userId);
   const lines = MEDIA_TYPES.flatMap((t) => {
     const card = overview.cards[t];
     if (!card) return [];
@@ -196,7 +196,7 @@ export async function dailyQuestMessage(db: D1Database, since: string | null = n
     return [`${card.title}${where ? ` (${where})` : ""}`];
   });
   // Les nouveautés arrivées depuis la dernière quête, en résumé.
-  const news = await newsSummary(db, since);
+  const news = await newsSummary(db, userId, since);
   const quest = lines.length > 0 ? lines.join(" · ") : "Rien en cours : tire une œuvre au sort dans ta watchlist ou ton backlog.";
   return {
     title: "🎯 Quête du jour",

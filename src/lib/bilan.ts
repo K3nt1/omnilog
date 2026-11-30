@@ -10,7 +10,7 @@ import {
   type BilanWork,
 } from "./bilan-shared";
 import { ficheHref } from "./labels";
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 import { localNow } from "./local-time";
 import { cachedVersioned, getVersions } from "./data-version";
 import { MEDIA_TYPES, type MediaType } from "./types";
@@ -115,7 +115,7 @@ interface WorkRow {
 }
 
 /** Calcul complet du bilan (sans cache). */
-export async function computeBilan(db: D1Database, year: number, timeZone: string): Promise<BilanData> {
+export async function computeBilan(db: D1Database, userId: UserId, year: number, timeZone: string): Promise<BilanData> {
   const first = `${year}-01-01`;
   const next = `${year + 1}-01-01`;
   const from = new Date(Date.parse(`${first}T00:00:00Z`) - 86400_000).toISOString();
@@ -146,7 +146,7 @@ export async function computeBilan(db: D1Database, year: number, timeZone: strin
          WHERE x.d >= ? AND x.d < ?
          ORDER BY x.d, x.logged_at, x.id`,
       )
-      .bind(CURRENT_USER_ID, from, to, ...day.params, from, to, first, next),
+      .bind(userId, from, to, ...day.params, from, to, first, next),
     // Dates de fin saisies sans activité au journal ce jour-là (comme le calendrier).
     db
       .prepare(
@@ -157,7 +157,7 @@ export async function computeBilan(db: D1Database, year: number, timeZone: strin
            AND NOT EXISTS (SELECT 1 FROM progress_log p WHERE p.entry_id = l.id AND p.kind IN ('complete', 'movie')
                            AND substr(p.logged_at, 1, 10) = substr(l.completed_at, 1, 10))`,
       )
-      .bind(CURRENT_USER_ID, first, next),
+      .bind(userId, first, next),
     // Saisons notées dans l'année (datées), avec leur nom TMDB : la note la plus récente de chaque saison compte.
     db
       .prepare(
@@ -172,7 +172,7 @@ export async function computeBilan(db: D1Database, year: number, timeZone: strin
          WHERE x.d >= ? AND x.d < ?
          ORDER BY x.logged_at DESC, x.id DESC`,
       )
-      .bind(...day.params, CURRENT_USER_ID, from, to, first, next),
+      .bind(...day.params, userId, from, to, first, next),
   ]);
   const rows = [...logs.results, ...completions.results].sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0));
 
@@ -188,7 +188,7 @@ export async function computeBilan(db: D1Database, year: number, timeZone: strin
          FROM library_entries l JOIN media m ON m.id = l.media_id
          WHERE l.id IN (SELECT value FROM json_each(?)) AND +l.user_id = ?`,
       )
-      .bind(JSON.stringify(ids), CURRENT_USER_ID)
+      .bind(JSON.stringify(ids), userId)
       .all<WorkRow>();
     for (const w of results) works.set(w.id, w);
   }
@@ -293,21 +293,21 @@ export async function computeBilan(db: D1Database, year: number, timeZone: strin
 }
 
 /** Bilan de l'année, gardé jusqu'au prochain changement du journal ou de la bibliothèque. */
-export async function getBilan(db: D1Database, year: number, timeZone: string): Promise<BilanData> {
-  const v = await getVersions(db);
-  return cachedVersioned(db, `bilan:${year}:${timeZone}`, [v.journal, v.library], () => computeBilan(db, year, timeZone));
+export async function getBilan(db: D1Database, userId: UserId, year: number, timeZone: string): Promise<BilanData> {
+  const v = await getVersions(db, userId);
+  return cachedVersioned(db, userId, `bilan:${year}:${timeZone}`, [v.journal, v.library], () => computeBilan(db, userId, year, timeZone));
 }
 
 /** Années avec au moins une activité datée (sélecteur d'années). */
-export async function bilanYears(db: D1Database): Promise<number[]> {
-  const v = await getVersions(db);
-  return cachedVersioned(db, "bilan:annees", [v.journal], async () => {
+export async function bilanYears(db: D1Database, userId: UserId): Promise<number[]> {
+  const v = await getVersions(db, userId);
+  return cachedVersioned(db, userId, "bilan:annees", [v.journal], async () => {
     const { results } = await db
       .prepare(
         `SELECT DISTINCT CAST(substr(p.logged_at, 1, 4) AS INTEGER) AS y FROM progress_log p JOIN library_entries l ON l.id = p.entry_id
          WHERE l.user_id = ? AND p.undated = 0 AND p.kind <> 'pause' ORDER BY y`,
       )
-      .bind(CURRENT_USER_ID)
+      .bind(userId)
       .all<{ y: number }>();
     return results.map((r) => r.y).filter((y) => y >= 1970);
   });

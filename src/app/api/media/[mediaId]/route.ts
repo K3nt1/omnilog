@@ -2,6 +2,7 @@
 // Infos saisies à la main sur une œuvre : pour l'instant, l'éditeur français d'un manga.
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
+import { requireUser } from "@/lib/auth";
 import { setPublisherFr } from "@/lib/entry";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ mediaId: string }> }) {
@@ -21,7 +22,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const publisher = typeof value === "string" && value.trim() ? value.trim() : null;
 
   const { env } = getCloudflareContext();
-  const updated = await setPublisherFr(env.DB, mediaId, publisher);
+  const { id: userId } = await requireUser();
+  const updated = await setPublisherFr(env.DB, userId, mediaId, publisher);
   if (!updated) return NextResponse.json({ error: "Manga introuvable." }, { status: 404 });
   return NextResponse.json({ publisherFr: publisher }, { headers: { "Cache-Control": "no-store" } });
 }

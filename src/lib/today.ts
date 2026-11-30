@@ -1,7 +1,7 @@
 // Page Aujourd'hui : rappels du jour et sorties des 7 prochains jours (à l'heure locale).
 import { CARD_COLUMNS_SQL, cardFromRow, type LibraryCard } from "./browse";
 import { cachedVersioned, getVersions } from "./data-version";
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 import { localNow } from "./local-time";
 import { listReminders, type Reminder } from "./reminders";
 import { displayRelease } from "./release-shared";
@@ -22,7 +22,7 @@ function releaseDay(at: string, precision: "day" | "time", timeZone: string): st
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 
-async function ongoingRows(db: D1Database): Promise<Record<string, unknown>[]> {
+async function ongoingRows(db: D1Database, userId: UserId): Promise<Record<string, unknown>[]> {
   const rows = await db
     .prepare(
       // Part des œuvres en diffusion (index partiel idx_media_ongoing) : quelques centaines de lignes au plus,
@@ -30,21 +30,22 @@ async function ongoingRows(db: D1Database): Promise<Record<string, unknown>[]> {
       `SELECT ${CARD_COLUMNS_SQL} FROM media m INDEXED BY idx_media_ongoing JOIN library_entries l ON l.media_id = m.id
        WHERE m.is_ongoing = 1 AND m.release_json IS NOT NULL AND +l.user_id = ? AND l.status <> 'dropped'`,
     )
-    .bind(CURRENT_USER_ID)
+    .bind(userId)
     .all();
   return rows.results as Record<string, unknown>[];
 }
 
-export async function getToday(db: D1Database, at = new Date()): Promise<TodayData> {
-  const { timezone } = await getSettings(db);
+export async function getToday(db: D1Database, userId: UserId, at = new Date()): Promise<TodayData> {
+  const { timezone } = await getSettings(db, userId);
   const today = localNow(timezone, at);
-  const versions = await getVersions(db);
+  const versions = await getVersions(db, userId);
   const [reminders, rows] = await Promise.all([
-    listReminders(db, today.date),
+    listReminders(db, userId, today.date),
     // Œuvres en diffusion : gardées une heure au plus (les sorties sont rafraîchies chaque heure), ou jusqu'au
     // prochain changement de la bibliothèque ou du journal.
-    cachedVersioned(db, "aujourdhui:diffusion", [versions.library, versions.journal], () => ongoingRows(db), 3600_000),
-  ]);  const until = addDays(today.date, 6);
+    cachedVersioned(db, userId, "aujourdhui:diffusion", [versions.library, versions.journal], () => ongoingRows(db, userId), 3600_000),
+  ]);
+  const until = addDays(today.date, 6);
   const yesterday = addDays(today.date, -1);
   const releases = rows
     .map(cardFromRow)

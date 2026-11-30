@@ -2,11 +2,13 @@
 // puisse la dessiner (une image d'un autre site, sans en-tête CORS, rendrait l'image exportée inutilisable).
 // Seulement les sites d'affiches des sources d'Omnilog.
 import { NextResponse, type NextRequest } from "next/server";
+import { requireUser } from "@/lib/auth";
 
 const HOSTS = new Set(["image.tmdb.org", "images.igdb.com", "cdn.myanimelist.net", "uploads.mangadex.org", "comicvine.gamespot.com", "s4.anilist.co"]);
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export async function GET(request: NextRequest) {
+  await requireUser();
   let url: URL;
   try {
     url = new URL(request.nextUrl.searchParams.get("u") ?? "");

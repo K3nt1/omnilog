@@ -5,8 +5,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { RematchError, rematchEntry } from "@/lib/fiche-actions";
 import { ficheHref } from "@/lib/labels";
 import { SourceError } from "@/lib/sources/http";
+import { requireUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ entryId: string }> }) {
+  const { id: userId } = await requireUser();
   const entryId = Number((await params).entryId);
   if (!Number.isInteger(entryId) || entryId <= 0) return NextResponse.json({ error: "Entrée invalide." }, { status: 400 });
   let body: { externalId?: unknown };
@@ -20,7 +22,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const { env } = getCloudflareContext();
   try {
-    const moved = await rematchEntry(env, entryId, body.externalId);
+    const moved = await rematchEntry(env, userId, entryId, body.externalId);
     return NextResponse.json({ href: ficheHref(moved.type, moved.externalId) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof RematchError) return NextResponse.json({ error: error.message }, { status: 409 });

@@ -1,7 +1,8 @@
 // Œuvres ajoutées à la main : absentes de leur source (jeu retiré d'IGDB, film inconnu de TMDB…).
 // Elles vivent dans le catalogue comme les autres (source « manual », identifiant « m… ») : statut, progression,
 // journal, notes, calendrier et bilan marchent pareil. Aucune tâche automatique ne les relit chez une source.
-import { addToLibrary, CURRENT_USER_ID } from "./library";
+import type { CurrentUser, UserId } from "./user";
+import { addToLibrary } from "./library";
 import { mediaSearchText } from "./search-text";
 import { isLibraryStatus, isManualId, isMediaType, type LibraryStatus, type MediaDetails, type MediaType, type SeasonInfo } from "./types";
 
@@ -125,32 +126,44 @@ export function manualDetails(input: ManualInput, externalId: string): MediaDeta
   };
 }
 
-/** Crée l'œuvre et l'ajoute à ta bibliothèque avec ce statut. */
+/** Crée l'œuvre (ajoutée par toi) et l'ajoute à ta bibliothèque avec ce statut. */
 export async function createManualWork(
   db: D1Database,
+  userId: UserId,
   input: ManualInput,
   status: LibraryStatus,
 ): Promise<{ type: MediaType; externalId: string; entryId: number }> {
   if (!isLibraryStatus(status)) throw new Error("Statut invalide");
   const externalId = newManualId();
-  const added = await addToLibrary(db, manualDetails(input, externalId), status);
+  const added = await addToLibrary(db, userId, manualDetails(input, externalId), status);
+  await addedByStatement(db, userId, added.mediaId).run();
   return { type: input.type, externalId, entryId: added.entryId };
 }
 
+/** Note qui a ajouté une œuvre à la main (seulement à sa création : jamais repris à un autre compte). */
+export const addedByStatement = (db: D1Database, userId: UserId, mediaId: number) =>
+  db.prepare("UPDATE media SET added_by = ? WHERE id = ? AND source = 'manual' AND added_by IS NULL").bind(userId, mediaId);
+
+/** Peut modifier la fiche : le compte qui l'a ajoutée, ou l'administrateur (aussi pour celles d'un compte supprimé). */
+export const canEditManual = (user: Pick<CurrentUser, "id" | "isAdmin">, addedBy: number | null) => user.isAdmin || (addedBy !== null && addedBy === user.id);
+
 /**
- * Modifie une œuvre ajoutée à la main (titre, date, image, résumé, nombres, saisons).
- * Seulement si elle est dans ta bibliothèque. Une saison retirée n'efface pas ton journal.
+ * Modifie une œuvre ajoutée à la main (titre, date, image, résumé, nombres, saisons), pour tous ceux qui l'ont.
+ * Seulement par le compte qui l'a ajoutée, ou l'administrateur. Une saison retirée n'efface aucun journal.
  */
-export async function updateManualWork(db: D1Database, externalId: string, input: ManualInput): Promise<boolean> {
-  if (!isManualId(externalId)) return false;
+export async function updateManualWork(
+  db: D1Database,
+  user: Pick<CurrentUser, "id" | "isAdmin">,
+  externalId: string,
+  input: ManualInput,
+): Promise<"ok" | "not_found" | "forbidden"> {
+  if (!isManualId(externalId)) return "not_found";
   const media = await db
-    .prepare(
-      `SELECT m.id, m.extra_json FROM media m JOIN library_entries l ON l.media_id = m.id AND l.user_id = ?
-       WHERE m.type = ? AND m.source = 'manual' AND m.external_id = ?`,
-    )
-    .bind(CURRENT_USER_ID, input.type, externalId)
-    .first<{ id: number; extra_json: string | null }>();
-  if (!media) return false;
+    .prepare("SELECT id, extra_json, added_by FROM media WHERE type = ? AND source = 'manual' AND external_id = ?")
+    .bind(input.type, externalId)
+    .first<{ id: number; extra_json: string | null; added_by: number | null }>();
+  if (!media) return "not_found";
+  if (!canEditManual(user, media.added_by)) return "forbidden";
   const previous = media.extra_json ? (JSON.parse(media.extra_json) as Record<string, unknown>) : {};
   const details = manualDetails(input, externalId);
   const statements: D1PreparedStatement[] = [
@@ -175,11 +188,14 @@ export async function updateManualWork(db: D1Database, externalId: string, input
       ),
   ];
   // Les listes, filtres et menus gardés en cache ne relisent le catalogue qu'à un changement de version :
-  // une fiche modifiée (titre, plateformes, date…) doit les rafraîchir.
+  // une fiche modifiée (titre, plateformes, date…) doit les rafraîchir, chez tous ceux qui ont l'œuvre.
   statements.push(
     db
-      .prepare("UPDATE users SET catalog_version = catalog_version + 1, library_version = library_version + 1 WHERE id = ?")
-      .bind(CURRENT_USER_ID),
+      .prepare(
+        `UPDATE users SET catalog_version = catalog_version + 1, library_version = library_version + 1
+         WHERE id IN (SELECT user_id FROM library_entries WHERE media_id = ?)`,
+      )
+      .bind(media.id),
   );
   if (input.type === "tv") {
     statements.push(db.prepare("DELETE FROM media_seasons WHERE media_id = ? AND season_number > ?").bind(media.id, input.seasons.length));
@@ -190,7 +206,7 @@ export async function updateManualWork(db: D1Database, externalId: string, input
     input.seasons.forEach((count, i) => statements.push(upsert.bind(media.id, i + 1, count)));
   }
   await db.batch(statements);
-  return true;
+  return "ok";
 }
 
 /** Saisons d'une série ajoutée à la main (pour la progression et la molette). */

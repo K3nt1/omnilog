@@ -22,6 +22,7 @@ import {
   typeFromSlug,
 } from "@/lib/labels";
 import type { LibraryStatus, MediaType } from "@/lib/types";
+import { requireUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -94,13 +95,14 @@ const ROWS_AFTER_FAVORITES: LibraryStatus[] = ["on_hold", "dropped", "planned", 
 
 /** Page d'un type : activité récente et une rangée par statut, chacune menant à la grille filtrée. */
 export default async function TypePage({ params }: Props) {
+  const { id: userId } = await requireUser();
   const type = typeFromSlug((await params).type);
   if (!type) notFound();
   const { env } = getCloudflareContext();
   const [overview, focus, news] = await Promise.all([
-    getTypeOverview(env.DB, type),
-    getFocusOverview(env.DB, type),
-    listNews(env.DB, { type, unseenOnly: true, limit: 8 }),
+    getTypeOverview(env.DB, userId, type),
+    getFocusOverview(env.DB, userId, type),
+    listNews(env.DB, userId, { type, unseenOnly: true, limit: 8 }),
   ]);
   const base = `/${TYPE_SLUGS[type]}`;
   const total = Object.values(overview.statusCounts).reduce((a, b) => a + b, 0);

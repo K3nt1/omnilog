@@ -4,8 +4,10 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { setNewsKinds } from "@/lib/news";
 import { updateSettings, type Settings } from "@/lib/settings";
+import { requireUser } from "@/lib/auth";
 
 export async function PATCH(request: NextRequest) {
+  const { id: userId } = await requireUser();
   let body: Record<string, unknown>;
   try {
     body = ((await request.json()) ?? {}) as Record<string, unknown>;
@@ -30,9 +32,9 @@ export async function PATCH(request: NextRequest) {
     if (!(typeof mask === "number" && Number.isInteger(mask) && mask >= 0 && mask <= 63)) {
       return NextResponse.json({ error: "Types de nouveautés invalides." }, { status: 400 });
     }
-    await setNewsKinds(env.DB, mask);
+    await setNewsKinds(env.DB, userId, mask);
   }
-  const error = await updateSettings(env.DB, patch);
+  const error = await updateSettings(env.DB, userId, patch);
   if (error) return NextResponse.json({ error }, { status: 400 });
   return NextResponse.json({ updated: true }, { headers: { "Cache-Control": "no-store" } });
 }

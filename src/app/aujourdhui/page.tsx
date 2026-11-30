@@ -8,6 +8,7 @@ import { TodayReminders } from "@/components/TodayReminders";
 import { getFocusOverview } from "@/lib/browse";
 import { listNews } from "@/lib/news";
 import { getToday } from "@/lib/today";
+import { requireUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Aujourd'hui" };
@@ -28,8 +29,9 @@ function dayTitle(day: string, today: string): string {
  * les rappels du jour à cocher, les nouveautés et les sorties de la semaine pour ce que tu suis.
  */
 export default async function TodayPage() {
+  const { id: userId } = await requireUser();
   const { env } = getCloudflareContext();
-  const [today, focus, news] = await Promise.all([getToday(env.DB), getFocusOverview(env.DB), listNews(env.DB, { limit: 40 })]);
+  const [today, focus, news] = await Promise.all([getToday(env.DB, userId), getFocusOverview(env.DB, userId), listNews(env.DB, userId, { limit: 40 })]);
   const heading = new Date(`${today.date}T12:00:00Z`).toLocaleDateString("fr-FR", {
     weekday: "long",
     day: "numeric",

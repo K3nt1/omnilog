@@ -1,5 +1,5 @@
 // Journal : ajouter un visionnage (revu, relu, rejoué en entier), modifier ou supprimer une ligne.
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 import { nextTvEpisode } from "./progress";
 import type { LibraryStatus, MediaType } from "./types";
 
@@ -53,13 +53,13 @@ export interface AddResult {
  * L'œuvre passe en vue / lue / jouée si elle ne l'était pas (date de fin = date du visionnage s'il en a une),
  * sa pause s'efface et elle quitte le focus. Renvoie null si l'entrée n'existe pas.
  */
-export async function addJournalLine(db: D1Database, entryId: number, patch: JournalPatch): Promise<AddResult | null> {
+export async function addJournalLine(db: D1Database, userId: UserId, entryId: number, patch: JournalPatch): Promise<AddResult | null> {
   const entry = await db
     .prepare(
       `SELECT l.media_type, l.status, m.external_id, EXISTS (SELECT 1 FROM focus f WHERE f.entry_id = l.id) AS is_focus
        FROM library_entries l JOIN media m ON m.id = l.media_id WHERE l.id = ? AND l.user_id = ?`,
     )
-    .bind(entryId, CURRENT_USER_ID)
+    .bind(entryId, userId)
     .first<{ media_type: MediaType; status: LibraryStatus; external_id: string | null; is_focus: number }>();
   if (!entry) return null;
   const undated = !patch.date;
@@ -98,7 +98,7 @@ export async function addJournalLine(db: D1Database, entryId: number, patch: Jou
 }
 
 /** Modifie la date (ou la retire), la note, la critique ou les tags d'une ligne. Renvoie false si elle n'existe pas. */
-export async function updateJournalLine(db: D1Database, logId: number, patch: JournalPatch): Promise<boolean> {
+export async function updateJournalLine(db: D1Database, userId: UserId, logId: number, patch: JournalPatch): Promise<boolean> {
   const parts: [string, unknown][] = [];
   if (patch.date === null) parts.push(["undated = ?", 1]);
   else if (patch.date !== undefined) parts.push(["logged_at = ?", atDate(patch.date)], ["undated = ?", 0]);
@@ -111,7 +111,7 @@ export async function updateJournalLine(db: D1Database, logId: number, patch: Jo
       `SELECT p.entry_id, p.kind, p.rating, l.rating AS entry_rating
        FROM progress_log p JOIN library_entries l ON l.id = p.entry_id WHERE p.id = ? AND l.user_id = ?`,
     )
-    .bind(logId, CURRENT_USER_ID)
+    .bind(logId, userId)
     .first<{ entry_id: number; kind: string; rating: number | null; entry_rating: number | null }>();
   if (!line) return false;
   const statements = [
@@ -132,14 +132,14 @@ export async function updateJournalLine(db: D1Database, logId: number, patch: Jo
  * épisode encore coché (S01E01 s'il n'en reste aucun), et la série repasse « en cours » si elle était terminée.
  * Une ligne importée (Letterboxd…) reviendrait si on réimporte le même export : l'export reste la référence.
  */
-export async function deleteJournalLine(db: D1Database, logId: number): Promise<boolean> {
+export async function deleteJournalLine(db: D1Database, userId: UserId, logId: number): Promise<boolean> {
   const line = await db
     .prepare(
       `SELECT p.entry_id, p.kind, p.season, p.episode, p.rating, l.media_type, l.status, l.rating AS entry_rating
        FROM progress_log p JOIN library_entries l ON l.id = p.entry_id
        WHERE p.id = ? AND l.user_id = ?`,
     )
-    .bind(logId, CURRENT_USER_ID)
+    .bind(logId, userId)
     .first<{
       entry_id: number;
       kind: string;

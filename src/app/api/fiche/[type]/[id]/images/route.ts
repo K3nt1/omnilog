@@ -5,8 +5,10 @@ import { NextResponse } from "next/server";
 import { sourceImages } from "@/lib/fiche-actions";
 import { typeFromSlug } from "@/lib/labels";
 import { SourceError } from "@/lib/sources/http";
+import { requireUser } from "@/lib/auth";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ type: string; id: string }> }) {
+  await requireUser();
   const { type: slug, id } = await params;
   const type = typeFromSlug(slug);
   if (!type || !/^\d{1,12}$/.test(id)) return NextResponse.json({ error: "Œuvre invalide." }, { status: 400 });

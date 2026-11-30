@@ -3,8 +3,10 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { undoImportLink } from "@/lib/library";
+import { requireUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
+  const { id: userId } = await requireUser();
   let body: { source?: unknown; key?: unknown; refs?: unknown };
   try {
     body = ((await request.json()) ?? {}) as { source?: unknown; key?: unknown; refs?: unknown };
@@ -21,7 +23,7 @@ export async function POST(request: NextRequest) {
   }
 
   const { env } = getCloudflareContext();
-  const undone = await undoImportLink(env.DB, source, key, refs);
+  const undone = await undoImportLink(env.DB, userId, source, key, refs);
   if (!undone) return NextResponse.json({ error: "Aucune correspondance à annuler." }, { status: 404 });
   return NextResponse.json({ undone: true }, { headers: { "Cache-Control": "no-store" } });
 }

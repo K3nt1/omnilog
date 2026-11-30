@@ -3,8 +3,10 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { setFocus } from "@/lib/progress";
+import { requireUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ entryId: string }> }) {
+  const { id: userId } = await requireUser();
   const entryId = Number((await params).entryId);
   if (!Number.isInteger(entryId) || entryId <= 0) return NextResponse.json({ error: "Entrée invalide." }, { status: 400 });
   let body: { focus?: unknown };
@@ -15,7 +17,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   if (typeof body.focus !== "boolean") return NextResponse.json({ error: "Valeur invalide." }, { status: 400 });
   const { env } = getCloudflareContext();
-  const done = await setFocus(env.DB, entryId, body.focus);
+  const done = await setFocus(env.DB, userId, entryId, body.focus);
   if (!done) return NextResponse.json({ error: "Œuvre absente de ta bibliothèque." }, { status: 404 });
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }
