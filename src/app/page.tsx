@@ -3,6 +3,9 @@ import { requirePageUser } from "@/lib/auth";
 import { TYPE_LABELS, TYPE_SLUGS } from "@/lib/labels";
 import { MEDIA_TYPES } from "@/lib/types";
 
+// Lit le compte de la requête (pseudo à choisir d'abord) : jamais générée à l'avance.
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   // Compte tout juste accepté : choisir son pseudo d'abord.
   await requirePageUser();

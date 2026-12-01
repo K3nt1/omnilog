@@ -16,8 +16,9 @@ export class AuthError extends Error {
 
 /** Compte de la requête en cours (une seule vérification par requête, même appelé plusieurs fois). */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const { env } = getCloudflareContext();
+  // Les en-têtes d'abord : ils rendent la page dynamique (jamais générée à l'avance, sans requête).
   const token = (await headers()).get("cf-access-jwt-assertion") ?? (await cookies()).get("CF_Authorization")?.value;
+  const { env } = getCloudflareContext();
   if (!token && process.env.NODE_ENV === "development") {
     // « next dev » en local, sans Access devant : ton compte.
     return { id: OWNER_USER_ID, email: "dev@localhost", username: "dev", isAdmin: true };
