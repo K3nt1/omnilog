@@ -1,5 +1,5 @@
 // Tomes de manga : dernier chapitre d'un tome, d'après MangaDex, pour faire avancer le chapitre avec le tome.
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 import { mangadexIdFor } from "./release";
 import { cached } from "./source-cache";
 import { lastChapterOfVolume, volumeMap } from "./sources/mangadex";
@@ -11,14 +11,14 @@ async function cachedVolumeMap(db: D1Database, mangadexId: string): Promise<Map<
 }
 
 /** Manga MangaDex d'une entrée de ta bibliothèque, avec son tome en cours ; null si inconnu. */
-async function entryManga(db: D1Database, entryId: number): Promise<{ mangadexId: string; currentVolume: number | null } | null> {
+async function entryManga(db: D1Database, userId: UserId, entryId: number): Promise<{ mangadexId: string; currentVolume: number | null } | null> {
   const row = await db
     .prepare(
       `SELECT m.id, m.external_id, m.title, m.original_title, m.external_links_json, l.current_volume
        FROM library_entries l JOIN media m ON m.id = l.media_id
        WHERE l.id = ? AND l.user_id = ? AND m.type = 'manga'`,
     )
-    .bind(entryId, CURRENT_USER_ID)
+    .bind(entryId, userId)
     .first<{ id: number; external_id: string | null; title: string; original_title: string | null; external_links_json: string | null; current_volume: number | null }>();
   if (!row || !row.external_id) return null;
   const links = row.external_links_json ? (JSON.parse(row.external_links_json) as Record<string, string>) : {};
@@ -36,9 +36,9 @@ async function entryManga(db: D1Database, entryId: number): Promise<{ mangadexId
  * Dernier chapitre du tome `volume` (le tome en cours si absent) d'un manga de la bibliothèque.
  * null si MangaDex ne connaît pas ce tome ou ne répond pas : seul le compteur de tomes avance alors.
  */
-export async function lastChapterOfEntryVolume(db: D1Database, entryId: number, volume?: number): Promise<number | null> {
+export async function lastChapterOfEntryVolume(db: D1Database, userId: UserId, entryId: number, volume?: number): Promise<number | null> {
   try {
-    const manga = await entryManga(db, entryId);
+    const manga = await entryManga(db, userId, entryId);
     if (!manga) return null;
     return lastChapterOfVolume(await cachedVolumeMap(db, manga.mangadexId), volume ?? manga.currentVolume ?? 1);
   } catch (error) {
@@ -58,8 +58,8 @@ export interface VolumeRange {
  * Tomes d'un manga de la bibliothèque, avec leurs chapitres (molette « où j'en suis »).
  * Les chapitres pas encore reliés à un tome (« none ») ne sont pas renvoyés. Liste vide si MangaDex ne sait pas.
  */
-export async function entryVolumes(db: D1Database, entryId: number): Promise<VolumeRange[]> {
-  const manga = await entryManga(db, entryId);
+export async function entryVolumes(db: D1Database, userId: UserId, entryId: number): Promise<VolumeRange[]> {
+  const manga = await entryManga(db, userId, entryId);
   if (!manga) return [];
   const map = await cachedVolumeMap(db, manga.mangadexId);
   const volumes: VolumeRange[] = [];

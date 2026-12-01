@@ -4,6 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { backfillLetterboxd, type LetterboxdBackfillItem } from "@/lib/library";
 import { IMPORT_BACKFILL_CHUNK } from "@/lib/import/types";
+import { requireUser } from "@/lib/auth";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isString = (v: unknown, max = 500): v is string => typeof v === "string" && v.length <= max;
@@ -23,6 +24,7 @@ function isItem(v: unknown): v is LetterboxdBackfillItem {
 }
 
 export async function POST(request: NextRequest) {
+  const { id: userId } = await requireUser();
   let body: { source?: unknown; items?: unknown };
   try {
     body = ((await request.json()) ?? {}) as { source?: unknown; items?: unknown };
@@ -36,6 +38,6 @@ export async function POST(request: NextRequest) {
   }
 
   const { env } = getCloudflareContext();
-  const done = await backfillLetterboxd(env.DB, items);
+  const done = await backfillLetterboxd(env.DB, userId, items);
   return NextResponse.json(done, { headers: { "Cache-Control": "no-store" } });
 }

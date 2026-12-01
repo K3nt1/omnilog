@@ -8,11 +8,13 @@ import { getIssueLogs } from "@/lib/entry";
 import { matchIssues } from "@/lib/fiche/issues";
 import { findComicVineIssue, getComicVineIssuePage } from "@/lib/sources/comicvine";
 import { SourceError } from "@/lib/sources/http";
+import { requireUser } from "@/lib/auth";
 
 /** Numéro tel qu'on le tape : « 742 », « 1.5 », « Annual 1 ». Pas de virgule ni de deux-points (syntaxe des filtres). */
 const NUMBER_INPUT = /^[\p{L}\p{N} ._½-]{1,20}$/u;
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id: userId } = await requireUser();
   const { id } = await params;
   if (!/^\d{1,12}$/.test(id)) return NextResponse.json({ error: "Série invalide." }, { status: 400 });
   const query = request.nextUrl.searchParams;
@@ -27,7 +29,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const { env } = getCloudflareContext();
   try {
-    const logsPromise = getIssueLogs(env.DB, id);
+    const logsPromise = getIssueLogs(env.DB, userId, id);
     // Numéros différents déjà lus dans toute la série (pas seulement la page affichée).
     const readCount = (logs: Awaited<typeof logsPromise>) => new Set(logs.map((l) => l.chapter)).size;
     if (numero !== undefined) {

@@ -6,8 +6,10 @@ import { addToLibrary } from "@/lib/library";
 import { getDetails } from "@/lib/sources";
 import { SourceError } from "@/lib/sources/http";
 import { GAME_ONLY_STATUSES, isLibraryStatus, isMediaType, SOURCE_FOR_TYPE } from "@/lib/types";
+import { requireUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
+  const { id: userId } = await requireUser();
   let body: unknown;
   try {
     body = await request.json();
@@ -29,7 +31,7 @@ export async function POST(request: NextRequest) {
   const { env } = getCloudflareContext();
   try {
     const details = await getDetails(env, type, externalId);
-    const result = await addToLibrary(env.DB, details, status);
+    const result = await addToLibrary(env.DB, userId, details, status);
     return NextResponse.json(
       { ...result, title: details.title, source: SOURCE_FOR_TYPE[type] },
       { status: result.created ? 201 : 200 },

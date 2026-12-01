@@ -1,6 +1,7 @@
 // Actions de la fiche : rafraîchir les infos depuis la source, retirer de la bibliothèque,
 // « Ce n'est pas la bonne œuvre » (changer la correspondance en gardant le suivi), images proposées par la source.
-import { CURRENT_USER_ID, upsertMedia } from "./library";
+import type { UserId } from "./user";
+import { upsertMedia } from "./library";
 import { getDetails } from "./sources";
 import { comicCovers } from "./sources/comicvine";
 import { igdbImage, igdbQuery } from "./sources/igdb";
@@ -28,8 +29,8 @@ export async function refreshMedia(env: CloudflareEnv, type: MediaType, external
 }
 
 /** Retire une œuvre de la bibliothèque : son suivi, son journal et son focus partent avec (l'œuvre reste au catalogue). */
-export async function removeEntry(db: D1Database, entryId: number): Promise<boolean> {
-  const result = await db.prepare("DELETE FROM library_entries WHERE id = ? AND user_id = ?").bind(entryId, CURRENT_USER_ID).run();
+export async function removeEntry(db: D1Database, userId: UserId, entryId: number): Promise<boolean> {
+  const result = await db.prepare("DELETE FROM library_entries WHERE id = ? AND user_id = ?").bind(entryId, userId).run();
   return (result.meta.changes ?? 0) > 0;
 }
 
@@ -40,14 +41,14 @@ export class RematchError extends Error {}
  * avec son statut, sa note, sa progression et son journal. Les correspondances d'import suivent,
  * pour qu'un nouvel import ne revienne pas à la mauvaise œuvre. Renvoie le nouvel identifiant (source).
  */
-export async function rematchEntry(env: CloudflareEnv, entryId: number, externalId: string): Promise<{ type: MediaType; externalId: string }> {
+export async function rematchEntry(env: CloudflareEnv, userId: UserId, entryId: number, externalId: string): Promise<{ type: MediaType; externalId: string }> {
   const db = env.DB;
   const entry = await db
     .prepare(
       `SELECT l.media_id, l.media_type, m.external_links_json FROM library_entries l JOIN media m ON m.id = l.media_id
        WHERE l.id = ? AND l.user_id = ?`,
     )
-    .bind(entryId, CURRENT_USER_ID)
+    .bind(entryId, userId)
     .first<{ media_id: number; media_type: MediaType; external_links_json: string | null }>();
   if (!entry) throw new RematchError("Œuvre absente de ta bibliothèque.");
   const details = await getDetails(env, entry.media_type, externalId);
@@ -55,7 +56,7 @@ export async function rematchEntry(env: CloudflareEnv, entryId: number, external
   if (mediaId === entry.media_id) return { type: entry.media_type, externalId: details.externalId };
   const taken = await db
     .prepare("SELECT 1 AS ok FROM library_entries WHERE user_id = ? AND media_id = ?")
-    .bind(CURRENT_USER_ID, mediaId)
+    .bind(userId, mediaId)
     .first<{ ok: number }>();
   if (taken) throw new RematchError("Cette œuvre est déjà dans ta bibliothèque : retire d'abord l'une des deux.");
   await db.batch([
@@ -117,7 +118,7 @@ export async function sourceImages(env: CloudflareEnv, type: MediaType, external
 }
 
 /**
- * Tâche programmée : relit chez leur source quelques films et jeux de la watchlist / du backlog qui ne sont pas
+ * Tâche programmée : relit chez leur source quelques films et jeux d'une watchlist / d'un backlog (tous comptes) qui ne sont pas
  * encore sortis (ou sans date), pour que les dates de « Sorties » suivent les reports. Une fois par semaine chacun ;
  * les jeux sans précision de date (ajoutés avant la v0.10) d'abord.
  */
@@ -131,19 +132,19 @@ export async function refreshUpcomingReleases(env: CloudflareEnv, limit = 2, now
             (m.type = 'game' AND json_extract(m.extra_json, '$.releasePrecision') IS NULL) AS missing
      FROM media m INDEXED BY idx_media_release_date JOIN library_entries l ON l.media_id = m.id
      WHERE m.release_date >= ? AND m.type IN ('movie', 'game') AND m.external_id IS NOT NULL AND m.source <> 'manual' AND ${due}
-       AND +l.user_id = ? AND l.status = 'planned'
+       AND l.status = 'planned'
      ORDER BY missing DESC, m.fetched_at
      LIMIT ?`,
-  ).bind(today, stale, CURRENT_USER_ID, limit);
+  ).bind(today, stale, limit);
   // Sans date (à annoncer) : relire toute la watchlist / le backlog coûte cher, donc une fois par jour (4 h UTC).
   const undated = env.DB.prepare(
     `SELECT DISTINCT m.type, m.external_id, m.fetched_at, 0 AS missing
      FROM library_entries l JOIN media m ON m.id = l.media_id
-     WHERE l.user_id = ? AND l.status = 'planned' AND m.type IN ('movie', 'game') AND m.external_id IS NOT NULL AND m.source <> 'manual'
+     WHERE l.status = 'planned' AND m.type IN ('movie', 'game') AND m.external_id IS NOT NULL AND m.source <> 'manual'
        AND m.release_date IS NULL AND (m.fetched_at IS NULL OR m.fetched_at < ?)
      ORDER BY m.fetched_at
      LIMIT ?`,
-  ).bind(CURRENT_USER_ID, stale, limit);
+  ).bind(stale, limit);
   const batches = await env.DB.batch<{ type: MediaType; external_id: string }>(new Date(now).getUTCHours() === 4 ? [dated, undated] : [dated]);
   const results = batches.flatMap((b) => b.results).slice(0, limit);
   let done = 0;

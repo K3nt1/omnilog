@@ -6,6 +6,7 @@ import { importBackloggdBatch } from "@/lib/import/backloggd-server";
 import { importLetterboxdBatch, importLocgBatch, importMalBatch } from "@/lib/import/server";
 import { IMPORT_BATCH_SIZE, type BackloggdGame, type ImportResponse, type LetterboxdFilm, type LocgSeries, type MalImportItem } from "@/lib/import/types";
 import { isLibraryStatus } from "@/lib/types";
+import { requireUser } from "@/lib/auth";
 
 const isString = (v: unknown): v is string => typeof v === "string";
 const isNullableString = (v: unknown) => v === null || isString(v);
@@ -107,6 +108,7 @@ function isBackloggdGame(v: unknown): v is BackloggdGame {
 }
 
 export async function POST(request: NextRequest) {
+  const { id: userId } = await requireUser();
   let body: { source?: unknown; items?: unknown };
   try {
     body = ((await request.json()) ?? {}) as { source?: unknown; items?: unknown };
@@ -129,18 +131,18 @@ export async function POST(request: NextRequest) {
   let response: ImportResponse;
   if (source === "backloggd") {
     if (!items.every(isBackloggdGame)) return NextResponse.json({ error: "Jeu Backloggd invalide." }, { status: 400 });
-    response = { results: await importBackloggdBatch(env, items) };
+    response = { results: await importBackloggdBatch(env, userId, items) };
   } else if (source === "locg") {
     if (!items.every(isLocgSeries)) return NextResponse.json({ error: "Série League of Comic Geeks invalide." }, { status: 400 });
-    response = { results: await importLocgBatch(env, items) };
+    response = { results: await importLocgBatch(env, userId, items) };
   } else if (source === "mal") {
     if (!items.every(isMalItem)) return NextResponse.json({ error: "Élément MAL invalide." }, { status: 400 });
-    response = { results: await importMalBatch(env, items) };
+    response = { results: await importMalBatch(env, userId, items) };
   } else {
     if (!items.every(isLetterboxdFilm)) {
       return NextResponse.json({ error: "Élément Letterboxd invalide." }, { status: 400 });
     }
-    response = { results: await importLetterboxdBatch(env, items) };
+    response = { results: await importLetterboxdBatch(env, userId, items) };
   }
   return NextResponse.json(response, { headers: { "Cache-Control": "no-store" } });
 }

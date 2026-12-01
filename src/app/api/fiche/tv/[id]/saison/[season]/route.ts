@@ -6,8 +6,10 @@ import { getEpisodeLogs } from "@/lib/entry";
 import { matchEpisodes } from "@/lib/fiche/episodes";
 import { getTmdbSeason } from "@/lib/fiche/tmdb";
 import { SourceError } from "@/lib/sources/http";
+import { requireUser } from "@/lib/auth";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string; season: string }> }) {
+  const { id: userId } = await requireUser();
   const { id, season: rawSeason } = await params;
   const season = Number(rawSeason);
   if (!/^\d{1,12}$/.test(id) || !Number.isInteger(season) || season < 0 || season > 500) {
@@ -17,7 +19,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   try {
     const [episodes, { titles, logs }] = await Promise.all([
       getTmdbSeason(env.TMDB_API_TOKEN, id, season),
-      getEpisodeLogs(env.DB, id),
+      getEpisodeLogs(env.DB, userId, id),
     ]);
 
     const result = matchEpisodes(episodes, season, titles, logs);

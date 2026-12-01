@@ -1,9 +1,10 @@
 // Import Backloggd côté serveur : un paquet de jeux en 1 requête IGDB et 3 lots D1.
 // Backloggd reprend les slugs d'IGDB (sa page de jeu renvoie vers igdb.com/games/<slug>) : la correspondance est sûre.
-import { CURRENT_USER_ID, findImportLinks, upsertMediaStatement } from "../library";
+import type { UserId } from "../user";
+import { findImportLinks, upsertMediaStatement } from "../library";
 import { SourceError } from "../sources/http";
 import { findIgdbGamesByTitles, getIgdbGamesBySlugs, normalizeGameTitle } from "../sources/igdb";
-import { manualDetails, newManualId } from "../manual";
+import { addedByStatement, manualDetails, newManualId } from "../manual";
 import { storedStatus, yearOf, type MediaDetails } from "../types";
 import type { BackloggdGame, GameCandidate, ImportItemResult } from "./types";
 
@@ -23,6 +24,7 @@ const manualFields = (title: string) => ({
 /** Parmi ces jeux déjà importés, ceux qui ont été ajoutés à la main : leur fiche et leur entrée de bibliothèque. */
 async function handAdded(
   db: D1Database,
+  userId: UserId,
   items: BackloggdGame[],
   known: Map<string, { mediaId: number }>,
 ): Promise<Map<string, { ficheId: string; entryId: number | null }>> {
@@ -33,19 +35,19 @@ async function handAdded(
       `SELECT m.id, m.external_id, l.id AS entry_id FROM media m LEFT JOIN library_entries l ON l.media_id = m.id AND l.user_id = ?
        WHERE m.source = 'manual' AND m.id IN (SELECT value FROM json_each(?))`,
     )
-    .bind(CURRENT_USER_ID, JSON.stringify([...byMedia.keys()]))
+    .bind(userId, JSON.stringify([...byMedia.keys()]))
     .all<{ id: number; external_id: string; entry_id: number | null }>();
   return new Map(results.map((r) => [byMedia.get(r.id)!, { ficheId: r.external_id, entryId: r.entry_id }]));
 }
 
 /** Parmi ces jeux IGDB, ceux déjà dans ta bibliothèque. */
-async function ownedGames(db: D1Database, externalIds: string[]): Promise<Set<string>> {
+async function ownedGames(db: D1Database, userId: UserId, externalIds: string[]): Promise<Set<string>> {
   const { results } = await db
     .prepare(
       `SELECT m.external_id FROM media m JOIN library_entries l ON l.media_id = m.id AND l.user_id = ?
        WHERE m.type = 'game' AND m.source = 'igdb' AND m.external_id IN (SELECT value FROM json_each(?))`,
     )
-    .bind(CURRENT_USER_ID, JSON.stringify([...new Set(externalIds)]))
+    .bind(userId, JSON.stringify([...new Set(externalIds)]))
     .all<{ external_id: string }>();
   return new Set(results.map((r) => r.external_id));
 }
@@ -60,7 +62,7 @@ export function sessionRefs(game: Pick<BackloggdGame, "slug" | "sessions">): str
   });
 }
 
-export async function importBackloggdBatch(env: CloudflareEnv, items: BackloggdGame[]): Promise<ImportItemResult[]> {
+export async function importBackloggdBatch(env: CloudflareEnv, userId: UserId, items: BackloggdGame[]): Promise<ImportItemResult[]> {
   const db = env.DB;
   const known = await findImportLinks(db, "backloggd", items.map((i) => i.key));
   const results = new Map<string, ImportItemResult>();
@@ -75,7 +77,7 @@ export async function importBackloggdBatch(env: CloudflareEnv, items: BackloggdG
   }
 
   // Jeux ajoutés à la main par un import précédent : IGDB les fournit peut-être (de nouveau), on retente par titre.
-  const retry = await handAdded(db, items.filter((i) => known.has(i.key)), known);
+  const retry = await handAdded(db, userId, items.filter((i) => known.has(i.key)), known);
   /** Jeux à la main retrouvés : l'entrée passe sur le jeu IGDB (ou fusionne avec celle qui l'a déjà). */
   const relink = new Map<string, { entryId: number; owned: boolean }>();
 
@@ -120,7 +122,7 @@ export async function importBackloggdBatch(env: CloudflareEnv, items: BackloggdG
     }
     // Jeu proche déjà dans ta bibliothèque (ajouté via la recherche) : c'est lui, pas besoin d'un jeu ajouté à la main.
     const nearIds = [...byTitle.candidates.values(), ...byTitle.found.values()].flat().map((d) => d.externalId);
-    const owned = nearIds.length > 0 ? await ownedGames(db, nearIds) : new Set<string>();
+    const owned = nearIds.length > 0 ? await ownedGames(db, userId, nearIds) : new Set<string>();
     const toCandidates = (near: MediaDetails[]): GameCandidate[] =>
       near.map((d) => ({ externalId: d.externalId, title: d.title, year: yearOf(d.releaseDate), posterUrl: d.posterUrl }));
     for (const item of missing) {
@@ -174,7 +176,7 @@ export async function importBackloggdBatch(env: CloudflareEnv, items: BackloggdG
 
   // Bibliothèque, lien d'import, lien Backloggd, sessions : un seul lot pour tout le paquet.
   const statements: D1PreparedStatement[] = [];
-  const entry = (mediaId: number) => [CURRENT_USER_ID, mediaId] as const;
+  const entry = (mediaId: number) => [userId, mediaId] as const;
   const entryId = "(SELECT id FROM library_entries WHERE user_id = ? AND media_id = ?)";
   // Jeux à la main retrouvés chez IGDB : d'abord, l'entrée passe sur le jeu IGDB.
   for (const [key, link] of relink) {
@@ -184,15 +186,17 @@ export async function importBackloggdBatch(env: CloudflareEnv, items: BackloggdG
       // Le jeu IGDB est déjà dans ta bibliothèque : son journal reçoit celui du jeu à la main, qui est retiré.
       statements.push(
         db.prepare(`UPDATE OR IGNORE progress_log SET entry_id = ${entryId} WHERE entry_id = ?`).bind(...entry(mediaId), link.entryId),
-        db.prepare("DELETE FROM library_entries WHERE id = ? AND user_id = ?").bind(link.entryId, CURRENT_USER_ID),
+        db.prepare("DELETE FROM library_entries WHERE id = ? AND user_id = ?").bind(link.entryId, userId),
       );
     } else {
-      statements.push(db.prepare("UPDATE library_entries SET media_id = ? WHERE id = ? AND user_id = ?").bind(mediaId, link.entryId, CURRENT_USER_ID));
+      statements.push(db.prepare("UPDATE library_entries SET media_id = ? WHERE id = ? AND user_id = ?").bind(mediaId, link.entryId, userId));
     }
   }
   for (const item of items) {
     const mediaId = mediaIds.get(item.key);
     if (mediaId === undefined) continue;
+    // Jeu créé à la main par cet import : ajouté par ce compte.
+    if (manual.has(item.key) && !retry.has(item.key)) statements.push(addedByStatement(db, userId, mediaId));
     const stored = storedStatus(item.status);
     statements.push(
       db
@@ -258,7 +262,7 @@ export async function importBackloggdBatch(env: CloudflareEnv, items: BackloggdG
   if (manualMedia.length > 0) {
     const { results: rows } = await db
       .prepare("SELECT id, media_id FROM library_entries WHERE user_id = ? AND media_id IN (SELECT value FROM json_each(?))")
-      .bind(CURRENT_USER_ID, JSON.stringify(manualMedia))
+      .bind(userId, JSON.stringify(manualMedia))
       .all<{ id: number; media_id: number }>();
     for (const r of rows) entryIds.set(r.media_id, r.id);
   }

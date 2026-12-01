@@ -6,6 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { lastChapterOfEntryVolume } from "@/lib/manga";
 import { ProgressError, recordProgress, type ProgressAction } from "@/lib/progress";
 import { focusNextInSeries } from "@/lib/sequel";
+import { requireUser } from "@/lib/auth";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const int = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : undefined);
@@ -89,6 +90,7 @@ function parseAction(body: Record<string, unknown>): ProgressAction | null {
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ entryId: string }> }) {
+  const { id: userId } = await requireUser();
   const entryId = Number((await params).entryId);
   if (!Number.isInteger(entryId) || entryId <= 0) return NextResponse.json({ error: "Entrée invalide." }, { status: 400 });
   let body: Record<string, unknown>;
@@ -104,9 +106,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const { env } = getCloudflareContext();
   // Tome lu : MangaDex donne son dernier chapitre, pour que le chapitre en cours avance aussi.
-  if (action.kind === "volume") action.lastChapter = await lastChapterOfEntryVolume(env.DB, entryId, action.volume);
+  if (action.kind === "volume") action.lastChapter = await lastChapterOfEntryVolume(env.DB, userId, entryId, action.volume);
   try {
-    const result = await recordProgress(env.DB, entryId, action);
+    const result = await recordProgress(env.DB, userId, entryId, action);
     if (!result) {
       const message = action.kind === "undo" ? "Rien à annuler." : "Œuvre absente de ta bibliothèque.";
       return NextResponse.json({ error: message }, { status: 404 });
@@ -114,7 +116,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // Film d'une saga ou saison d'anime terminé alors qu'il était le focus : le focus passe à la suite.
     const next =
       result.completed && result.wasFocus && result.externalId
-        ? await focusNextInSeries(env, result.type, result.externalId)
+        ? await focusNextInSeries(env, userId, result.type, result.externalId)
         : null;
     return NextResponse.json({ ok: true, next }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

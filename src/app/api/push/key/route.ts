@@ -2,8 +2,10 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse } from "next/server";
 import { pushConfigured } from "@/lib/push";
+import { requireUser } from "@/lib/auth";
 
 export async function GET() {
+  await requireUser();
   const { env } = getCloudflareContext();
   if (!pushConfigured(env)) {
     return NextResponse.json({ error: "Notifications pas encore configurées (clés VAPID manquantes)." }, { status: 503 });

@@ -1,6 +1,6 @@
 // Logique d'import côté serveur : une œuvre à la fois, appelée par /api/import.
+import type { UserId } from "../user";
 import {
-  CURRENT_USER_ID,
   findImportLinks,
   findOtherImportLink,
   insertImportedLogs,
@@ -66,14 +66,14 @@ export function nextPosition(status: LibraryStatus, progress: number, total: num
 // MyAnimeList : correspondance exacte par ID
 // ---------------------------------------------------------------------
 
-export async function importMalItem(env: CloudflareEnv, item: MalImportItem): Promise<ImportItemResult> {
+export async function importMalItem(env: CloudflareEnv, userId: UserId, item: MalImportItem): Promise<ImportItemResult> {
   try {
     const details = await getMalDetails(env.MAL_CLIENT_ID, item.kind, item.malId);
     const mediaId = await upsertMedia(env.DB, details);
     await saveImportLink(env.DB, "mal", item.key, mediaId);
     const total = (item.kind === "anime" ? details.totalEpisodes : details.totalChapters) ?? item.total;
     const position = nextPosition(item.status, item.progress, total);
-    await upsertImportedEntry(env.DB, mediaId, item.kind, {
+    await upsertImportedEntry(env.DB, userId, mediaId, item.kind, {
       status: item.status,
       rating: item.score,
       review: null,
@@ -110,6 +110,7 @@ const latest = (watches: LetterboxdWatch[]) =>
 
 export async function importLetterboxdFilm(
   env: CloudflareEnv,
+  userId: UserId,
   film: LetterboxdFilm,
   known: ImportLink | undefined,
 ): Promise<ImportItemResult> {
@@ -168,7 +169,7 @@ export async function importLetterboxdFilm(
 
     const last = latest(film.watches);
     const lastReview = latest(film.watches.filter((w) => w.review));
-    const entryId = await upsertImportedEntry(env.DB, mediaId, type, {
+    const entryId = await upsertImportedEntry(env.DB, userId, mediaId, type, {
       status: film.status,
       rating: starsToTen(film.rating),
       review: lastReview?.review ?? null,
@@ -211,13 +212,13 @@ export async function importLetterboxdFilm(
   }
 }
 
-export async function importLetterboxdBatch(env: CloudflareEnv, films: LetterboxdFilm[]): Promise<ImportItemResult[]> {
+export async function importLetterboxdBatch(env: CloudflareEnv, userId: UserId, films: LetterboxdFilm[]): Promise<ImportItemResult[]> {
   const known = await findImportLinks(env.DB, "letterboxd", films.map(letterboxdLinkKey));
-  return mapLimit(films, 3, (film) => importLetterboxdFilm(env, film, known.get(letterboxdLinkKey(film))));
+  return mapLimit(films, 3, (film) => importLetterboxdFilm(env, userId, film, known.get(letterboxdLinkKey(film))));
 }
 
-export function importMalBatch(env: CloudflareEnv, items: MalImportItem[]): Promise<ImportItemResult[]> {
-  return mapLimit(items, 2, (item) => importMalItem(env, item));
+export function importMalBatch(env: CloudflareEnv, userId: UserId, items: MalImportItem[]): Promise<ImportItemResult[]> {
+  return mapLimit(items, 2, (item) => importMalItem(env, userId, item));
 }
 
 // ---------------------------------------------------------------------
@@ -250,7 +251,7 @@ export function locgProgress(
   return { status: "in_progress", currentChapter: nextUnreadIssue(read, highest, media.totalChapters) ?? Math.floor(highest) + 1 };
 }
 
-export async function importLocgSeries(env: CloudflareEnv, series: LocgSeries, known: ImportLink | undefined): Promise<ImportItemResult> {
+export async function importLocgSeries(env: CloudflareEnv, userId: UserId, series: LocgSeries, known: ImportLink | undefined): Promise<ImportItemResult> {
   const label = series.label;
   const reuse = series.forceComicId ? undefined : known;
   try {
@@ -287,13 +288,13 @@ export async function importLocgSeries(env: CloudflareEnv, series: LocgSeries, k
     // Série déjà suivie dans Omnilog : position et statut d'une série suivie. Sinon (nouvelle série, ou réglée
     // en numéros isolés) : « Lu (numéros isolés) » dès un numéro lu, backlog sinon.
     const existing = await env.DB.prepare("SELECT follows_series FROM library_entries WHERE user_id = ? AND media_id = ?")
-      .bind(CURRENT_USER_ID, mediaId)
+      .bind(userId, mediaId)
       .first<{ follows_series: number }>();
     const follows = existing?.follows_series === 1;
     const { status, currentChapter } = follows
       ? locgProgress(read.map((i) => i.number), { totalChapters: media.total_chapters, isOngoing: media.is_ongoing === 1 })
       : { status: (read.length > 0 ? "completed" : "planned") as LibraryStatus, currentChapter: null };
-    const entryId = await upsertImportedEntry(env.DB, mediaId, "comic", {
+    const entryId = await upsertImportedEntry(env.DB, userId, mediaId, "comic", {
       followsSeries: 0,
       status,
       rating: null, // LoCG note les numéros, pas la série
@@ -328,8 +329,8 @@ export async function importLocgSeries(env: CloudflareEnv, series: LocgSeries, k
   }
 }
 
-export async function importLocgBatch(env: CloudflareEnv, items: LocgSeries[]): Promise<ImportItemResult[]> {
+export async function importLocgBatch(env: CloudflareEnv, userId: UserId, items: LocgSeries[]): Promise<ImportItemResult[]> {
   const known = await findImportLinks(env.DB, "locg", items.map((s) => s.key));
   // Deux à la fois : Comic Vine surveille les rafales de requêtes.
-  return mapLimit(items, 2, (series) => importLocgSeries(env, series, known.get(series.key)));
+  return mapLimit(items, 2, (series) => importLocgSeries(env, userId, series, known.get(series.key)));
 }

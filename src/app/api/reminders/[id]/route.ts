@@ -2,6 +2,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { checkReminder, deleteReminder, parseReminderBody, updateReminder } from "@/lib/reminders";
+import { requireUser } from "@/lib/auth";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -11,6 +12,7 @@ const idOf = async (params: Params["params"]) => {
 };
 
 export async function PATCH(request: NextRequest, { params }: Params) {
+  const { id: userId } = await requireUser();
   const id = await idOf(params);
   if (!id) return NextResponse.json({ error: "Rappel invalide." }, { status: 400 });
   let body: Record<string, unknown>;
@@ -24,7 +26,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (error) return NextResponse.json({ error }, { status: 400 });
   const { env } = getCloudflareContext();
   try {
-    if (!(await updateReminder(env.DB, id, input))) return NextResponse.json({ error: "Rappel introuvable." }, { status: 404 });
+    if (!(await updateReminder(env.DB, userId, id, input))) return NextResponse.json({ error: "Rappel introuvable." }, { status: 404 });
   } catch {
     return NextResponse.json({ error: "Un rappel libre doit garder un nom." }, { status: 400 });
   }
@@ -32,9 +34,10 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 }
 
 export async function DELETE(_request: NextRequest, { params }: Params) {
+  const { id: userId } = await requireUser();
   const id = await idOf(params);
   if (!id) return NextResponse.json({ error: "Rappel invalide." }, { status: 400 });
   const { env } = getCloudflareContext();
-  if (!(await deleteReminder(env.DB, id))) return NextResponse.json({ error: "Rappel introuvable." }, { status: 404 });
+  if (!(await deleteReminder(env.DB, userId, id))) return NextResponse.json({ error: "Rappel introuvable." }, { status: 404 });
   return NextResponse.json({ deleted: true }, { headers: { "Cache-Control": "no-store" } });
 }
