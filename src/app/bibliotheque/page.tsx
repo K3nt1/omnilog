@@ -8,13 +8,13 @@ import { getFocusOverview, getLibraryPage } from "@/lib/browse";
 import { pageSizeFor, parseViewCookie, VIEW_COOKIE } from "@/lib/browse-shared";
 import { hasFilters, parseLibraryQuery, type RawSearchParams } from "@/lib/library-url";
 import { getSettings } from "@/lib/settings";
-import { requireUser } from "@/lib/auth";
+import { requirePageUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Bibliothèque" };
 
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
-  const { id: userId } = await requireUser();
+  const { id: userId } = await requirePageUser();
   const { env } = getCloudflareContext();
   const { defaultSorts } = await getSettings(env.DB, userId);
   const query = parseLibraryQuery(await searchParams, null, defaultSorts);

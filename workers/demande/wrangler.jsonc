@@ -1,0 +1,34 @@
+/**
+ * Page publique « Demander un accès » : petit Worker séparé, HORS de Cloudflare Access (le site reste protégé).
+ * Il n'écrit que dans la table signup_requests de la base du site.
+ * Par défaut = PRODUCTION (omnilog-demande) ; "env.staging" = STAGING (omnilog-demande-staging).
+ * Secrets (dans chaque environnement) : TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY.
+ * Déployé avec le site (workflows de staging et de release) : npx wrangler deploy -c workers/demande/wrangler.jsonc
+ */
+{
+	"$schema": "../../node_modules/wrangler/config-schema.json",
+	"name": "omnilog-demande",
+	"main": "index.ts",
+	"compatibility_date": "2026-10-06",
+	"workers_dev": true,
+	"observability": { "enabled": true },
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "omnilog-db",
+			"database_id": "2d010da2-c9d5-497e-8a83-0b727d61aebd"
+		}
+	],
+	"env": {
+		"staging": {
+			"name": "omnilog-demande-staging",
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "omnilog-db-staging",
+					"database_id": "3beff1ed-058f-4071-83cd-6a79852e450d"
+				}
+			]
+		}
+	}
+}

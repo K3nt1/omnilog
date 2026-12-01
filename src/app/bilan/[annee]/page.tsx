@@ -22,7 +22,7 @@ import { starsLabel, TYPE_LABELS } from "@/lib/labels";
 import { localNow } from "@/lib/local-time";
 import { getSettings } from "@/lib/settings";
 import { TYPE_TEXT } from "@/components/calendar/links";
-import { requireUser } from "@/lib/auth";
+import { requirePageUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -101,7 +101,7 @@ function TypeCard({ t }: { t: BilanType }) {
 
 /** Bilan d'une année : top par type, chiffres par type, records, graphique des mois et export en image. */
 export default async function BilanPage({ params }: { params: Promise<{ annee: string }> }) {
-  const { id: userId } = await requireUser();
+  const { id: userId } = await requirePageUser();
   const year = Number((await params).annee);
   if (!Number.isInteger(year) || year < 1970 || year > 2100) notFound();
   const { env } = getCloudflareContext();

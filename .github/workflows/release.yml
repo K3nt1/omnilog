@@ -60,6 +60,9 @@ jobs:
           npx opennextjs-cloudflare build
           npx opennextjs-cloudflare deploy -- --env=""
 
+      - name: Déploiement de la page « Demander un accès » (production)
+        run: npx wrangler deploy -c workers/demande/wrangler.jsonc --env=""
+
   sync-develop:
     name: Sync main -> develop
     needs: [release-please, deploy-production]

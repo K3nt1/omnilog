@@ -31,7 +31,7 @@ import { displayRelease } from "@/lib/release-shared";
 import { SourceError } from "@/lib/sources/http";
 import { isFicheId, isManualId, sourceOf, yearOf, type MediaType } from "@/lib/types";
 import { canEditManual, manualSeasons } from "@/lib/manual";
-import { requireUser } from "@/lib/auth";
+import { requirePageUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +42,7 @@ const SOURCE_NAME: Record<MediaType, string> = { movie: "TMDB", tv: "TMDB", anim
 const REGION_NAMES: Record<string, string> = { CY: "Chypre", FR: "France", BE: "Belgique", CH: "Suisse", CA: "Canada" };
 
 async function load(slug: string, id: string) {
-  const user = await requireUser();
+  const user = await requirePageUser();
   const userId = user.id;
   const type = typeFromSlug(slug);
   if (!type || !isFicheId(id)) return null;

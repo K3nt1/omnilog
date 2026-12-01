@@ -9,7 +9,7 @@ import { getNewsKinds } from "@/lib/news";
 import { listReminders } from "@/lib/reminders";
 import { getSettings, REGIONS } from "@/lib/settings";
 import { APP_VERSION } from "@/lib/version";
-import { requireUser } from "@/lib/auth";
+import { requirePageUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Réglages" };
@@ -25,7 +25,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 
 /** Réglages : app et notifications, rappels, fuseau horaire et pays. */
 export default async function SettingsPage() {
-  const { id: userId } = await requireUser();
+  const { id: userId } = await requirePageUser();
   const { env } = getCloudflareContext();
   const [settings, reminders, newsKinds] = await Promise.all([getSettings(env.DB, userId), listReminders(env.DB, userId), getNewsKinds(env.DB, userId)]);
   return (

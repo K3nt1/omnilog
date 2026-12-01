@@ -13,6 +13,7 @@ const TOOLS = [
   { href: "/bilan", label: "Bilan", icon: "🎁" },
   { href: "/import", label: "Importer", icon: "⬇" },
   { href: "/reglages", label: "Réglages", icon: "⚙" },
+  { href: "/compte", label: "Mon compte", icon: "👤" },
 ];
 
 /** Nouveautés pas encore vues, relues à chaque changement de page et après « Vu » (événement de useAction). */

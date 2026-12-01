@@ -22,7 +22,7 @@ import {
   typeFromSlug,
 } from "@/lib/labels";
 import type { LibraryStatus, MediaType } from "@/lib/types";
-import { requireUser } from "@/lib/auth";
+import { requirePageUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -95,7 +95,7 @@ const ROWS_AFTER_FAVORITES: LibraryStatus[] = ["on_hold", "dropped", "planned", 
 
 /** Page d'un type : activité récente et une rangée par statut, chacune menant à la grille filtrée. */
 export default async function TypePage({ params }: Props) {
-  const { id: userId } = await requireUser();
+  const { id: userId } = await requirePageUser();
   const type = typeFromSlug((await params).type);
   if (!type) notFound();
   const { env } = getCloudflareContext();
