@@ -32,6 +32,8 @@ import { SourceError } from "@/lib/sources/http";
 import { isFicheId, isManualId, sourceOf, yearOf, type MediaType } from "@/lib/types";
 import { canEditManual, manualSeasons } from "@/lib/manual";
 import { requirePageUser } from "@/lib/auth";
+import { withUsage } from "@/lib/api-usage";
+import type { CurrentUser } from "@/lib/user";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +45,11 @@ const REGION_NAMES: Record<string, string> = { CY: "Chypre", FR: "France", BE: "
 
 async function load(slug: string, id: string) {
   const user = await requirePageUser();
+  const { env } = getCloudflareContext();
+  return withUsage(env.DB, user.id, "fiche", () => loadFiche(user, slug, id));
+}
+
+async function loadFiche(user: CurrentUser, slug: string, id: string) {
   const userId = user.id;
   const type = typeFromSlug(slug);
   if (!type || !isFicheId(id)) return null;

@@ -8,6 +8,7 @@ const SOURCES: { name: string; url: string; what: string }[] = [
   { name: "IGDB", url: "https://www.igdb.com", what: "jeux vidéo : fiches, jaquettes, plateformes, notes, DLC" },
   { name: "MyAnimeList", url: "https://myanimelist.net", what: "animés et mangas : fiches, notes, suites" },
   { name: "MangaDex", url: "https://mangadex.org", what: "chapitres et tomes des mangas" },
+  { name: "AniList", url: "https://anilist.co", what: "prochains épisodes des animés en diffusion" },
   { name: "Comic Vine", url: "https://comicvine.gamespot.com", what: "comics : séries et numéros" },
 ];
 

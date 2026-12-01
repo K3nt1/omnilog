@@ -2,9 +2,9 @@
 // Elles vivent dans le catalogue comme les autres (source « manual », identifiant « m… ») : statut, progression,
 // journal, notes, calendrier et bilan marchent pareil. Aucune tâche automatique ne les relit chez une source.
 import type { CurrentUser, UserId } from "./user";
-import { addToLibrary } from "./library";
-import { mediaSearchText } from "./search-text";
-import { isLibraryStatus, isManualId, isMediaType, type LibraryStatus, type MediaDetails, type MediaType, type SeasonInfo } from "./types";
+import { addExistingMedia, addToLibrary, type AddResult } from "./library";
+import { mediaSearchText, normalizeSearch } from "./search-text";
+import { isLibraryStatus, isManualId, isMediaType, type LibraryStatus, type MediaDetails, type MediaType, type SearchResult, type SeasonInfo } from "./types";
 
 export interface ManualInput {
   type: MediaType;
@@ -216,4 +216,50 @@ export async function manualSeasons(db: D1Database, mediaId: number): Promise<Se
     .bind(mediaId)
     .all<{ season_number: number; episode_count: number }>();
   return results.map((r) => ({ seasonNumber: r.season_number, episodeCount: r.episode_count, name: null, airDate: null }));
+}
+
+/**
+ * Recherche : les œuvres ajoutées à la main par n'importe quel compte (index de la migration 0025 : seulement elles,
+ * aucun appel d'API). Elles s'ajoutent aux résultats des sources.
+ */
+export async function searchManualWorks(db: D1Database, query: string, types: Set<MediaType>, limit = 10): Promise<SearchResult[]> {
+  const wanted = normalizeSearch(query);
+  if (!wanted || types.size === 0) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT type, external_id, title, original_title, release_date, poster_url FROM media INDEXED BY idx_media_manual
+       WHERE source = 'manual' AND type IN (SELECT value FROM json_each(?)) AND instr(search_text, ?) > 0
+       ORDER BY title LIMIT ?`,
+    )
+    .bind(JSON.stringify([...types]), wanted, limit)
+    .all<{ type: MediaType; external_id: string; title: string; original_title: string | null; release_date: string | null; poster_url: string | null }>();
+  return results.map((r) => ({
+    key: `${r.type}:manual:${r.external_id}`,
+    type: r.type,
+    source: "manual",
+    externalId: r.external_id,
+    title: r.title,
+    originalTitle: r.original_title,
+    year: r.release_date ? Number(r.release_date.slice(0, 4)) || null : null,
+    posterUrl: r.poster_url,
+    libraryStatus: null,
+    genres: [],
+  }));
+}
+
+/** Ajoute à ta bibliothèque une œuvre ajoutée à la main par quelqu'un (elle existe déjà : aucune source à interroger). */
+export async function addManualWorkToLibrary(
+  db: D1Database,
+  userId: UserId,
+  type: MediaType,
+  externalId: string,
+  status: LibraryStatus,
+): Promise<{ result: AddResult; title: string } | null> {
+  if (!isManualId(externalId)) return null;
+  const row = await db
+    .prepare("SELECT id, title FROM media WHERE type = ? AND source = 'manual' AND external_id = ?")
+    .bind(type, externalId)
+    .first<{ id: number; title: string }>();
+  if (!row) return null;
+  return { result: await addExistingMedia(db, userId, row.id, type, status), title: row.title };
 }

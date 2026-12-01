@@ -3,8 +3,10 @@
 // 2. une fois par heure, rafraîchissement des prochaines sorties des œuvres en diffusion
 //    (nouveaux épisodes, chapitres, saisons) ;
 // 3. aux autres quarts d'heure, nouveautés lentes : plateformes, saisons des séries terminées, suites, DLC.
-// 4. nouvelles demandes d'accès → notification à l'administrateur.
+// 4. nouvelles demandes d'accès → notification à l'administrateur ;
+// 5. chaque jour, consommation des API de plus de 3 mois regroupée par mois.
 // Plan gratuit : 10 ms de CPU et 50 appels sortants par exécution, d'où des petits lots.
+import { rollUpUsage, withUsage } from "./api-usage";
 import { localNow, minutesOf } from "./local-time";
 import { checkDueNews } from "./news";
 import { pushConfigured, queueMessage, wakeDevices, type PushEnv } from "./push";
@@ -99,11 +101,16 @@ export async function runScheduled(env: CloudflareEnv & PushEnv, at = new Date()
     for (const r of results) bilan = (await sendBilanNotice(env, asUserId(r.id), at)) || bilan;
   }
   // Les sorties : une fois par heure suffit (exécution de la minute 0). Le catalogue est commun à tous les comptes.
-  const refreshed = at.getUTCMinutes() < 15 ? await refreshDueReleases(env) : 0;
+  const refreshed = at.getUTCMinutes() < 15 ? await withUsage(env.DB, null, "sorties", () => refreshDueReleases(env)) : 0;
   // Les autres exécutions (minutes 15, 30, 45) : nouveautés lentes, par petits lots (une file pour tous les comptes).
-  const checked = at.getUTCMinutes() >= 15 ? await checkDueNews(env, 8, at.getTime()) : 0;
+  const checked = at.getUTCMinutes() >= 15 ? await withUsage(env.DB, null, "nouveautes", () => checkDueNews(env, 8, at.getTime())) : 0;
   // Dates de sortie des films et jeux attendus : une exécution par heure (minute 15), deux œuvres au plus.
-  const upcoming = at.getUTCMinutes() >= 15 && at.getUTCMinutes() < 30 ? await refreshUpcomingReleases(env, 2, at.getTime()) : 0;
+  const upcoming =
+    at.getUTCMinutes() >= 15 && at.getUTCMinutes() < 30 ? await withUsage(env.DB, null, "sorties", () => refreshUpcomingReleases(env, 2, at.getTime())) : 0;
+  // Consommation des API : une fois par jour (3 h UTC), le détail de plus de 3 mois est regroupé par mois.
+  if (at.getUTCHours() === 3 && at.getUTCMinutes() < 15) {
+    await rollUpUsage(env.DB, at).catch((error) => console.error("Regroupement de la consommation en échec", error));
+  }
   // Ménage : les messages de plus de 30 jours.
   if (at.getUTCHours() === 3 && at.getUTCMinutes() < 15) {
     await env.DB.prepare("DELETE FROM push_messages WHERE created_at < ?").bind(new Date(at.getTime() - 30 * 86400_000).toISOString()).run();
