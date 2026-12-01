@@ -62,12 +62,23 @@ export function sessionRefs(game: Pick<BackloggdGame, "slug" | "sessions">): str
   });
 }
 
+/** Jeux ajoutés à la main (tous comptes), par titre normalisé : quelques lignes, lues par l'index de la migration 0025. */
+async function manualGamesByTitle(db: D1Database): Promise<Map<string, { id: number; externalId: string }>> {
+  const { results } = await db
+    .prepare("SELECT id, external_id, title FROM media INDEXED BY idx_media_manual WHERE source = 'manual' AND type = 'game' ORDER BY id")
+    .all<{ id: number; external_id: string; title: string }>();
+  const map = new Map<string, { id: number; externalId: string }>();
+  // Le plus ancien l'emporte s'il y a des doublons.
+  for (const r of results) if (!map.has(normalizeGameTitle(r.title))) map.set(normalizeGameTitle(r.title), { id: r.id, externalId: r.external_id });
+  return map;
+}
+
 export async function importBackloggdBatch(env: CloudflareEnv, userId: UserId, items: BackloggdGame[]): Promise<ImportItemResult[]> {
   const db = env.DB;
   const known = await findImportLinks(db, "backloggd", items.map((i) => i.key));
   const results = new Map<string, ImportItemResult>();
   /** Jeux absents d'IGDB ajoutés à la main : leur fiche et les jeux IGDB proches pour les remplacer. */
-  const manual = new Map<string, { ficheId: string; candidates: GameCandidate[] }>();
+  const manual = new Map<string, { ficheId: string; candidates: GameCandidate[]; shared?: boolean }>();
   /** Jeux reliés autrement que par leur slug : le message à afficher. */
   const linkedTo = new Map<string, string>();
   const mediaIds = new Map<string, number>();
@@ -123,6 +134,8 @@ export async function importBackloggdBatch(env: CloudflareEnv, userId: UserId, i
     // Jeu proche déjà dans ta bibliothèque (ajouté via la recherche) : c'est lui, pas besoin d'un jeu ajouté à la main.
     const nearIds = [...byTitle.candidates.values(), ...byTitle.found.values()].flat().map((d) => d.externalId);
     const owned = nearIds.length > 0 ? await ownedGames(db, userId, nearIds) : new Set<string>();
+    // Jeux déjà ajoutés à la main (par toi ou un ami) : un jeu absent d'IGDB s'y rattache au lieu d'être recréé.
+    const handMade = missing.length > 0 ? await manualGamesByTitle(db) : new Map<string, { id: number; externalId: string }>();
     const toCandidates = (near: MediaDetails[]): GameCandidate[] =>
       near.map((d) => ({ externalId: d.externalId, title: d.title, year: yearOf(d.releaseDate), posterUrl: d.posterUrl }));
     for (const item of missing) {
@@ -142,6 +155,12 @@ export async function importBackloggdBatch(env: CloudflareEnv, userId: UserId, i
       if (titleSearchFailed || !byTitle.searched.has(title)) {
         // IGDB indisponible (ou trop de jeux à chercher d'un coup) : rien n'est créé à la main, il suffira de relancer.
         results.set(item.key, { key: item.key, label: item.title, status: "error", message: "IGDB n'a pas pu être interrogé : relance l'import." });
+        continue;
+      }
+      const existing = handMade.get(normalizeGameTitle(title));
+      if (existing) {
+        mediaIds.set(item.key, existing.id);
+        manual.set(item.key, { ficheId: existing.externalId, candidates: toCandidates(near), shared: true });
         continue;
       }
       // Absent d'IGDB (jeu retiré de son API, mais encore sur Backloggd) : ajouté à la main, avec sa jaquette.
@@ -276,7 +295,11 @@ export async function importBackloggdBatch(env: CloudflareEnv, userId: UserId, i
         label: item.title,
         status: known.has(item.key) ? "updated" : "imported",
         manual: true,
-        message: known.has(item.key) ? "Toujours absent d'IGDB : reste ajouté à la main." : "Absent d'IGDB : ajouté à la main.",
+        message: known.has(item.key)
+          ? "Toujours absent d'IGDB : reste ajouté à la main."
+          : added.shared
+            ? "Absent d'IGDB : relié au jeu déjà ajouté à la main."
+            : "Absent d'IGDB : ajouté à la main.",
         ficheId: added.ficheId,
         entryId: entryIds.get(mediaIds.get(item.key)!),
         gameCandidates: added.candidates,

@@ -136,7 +136,13 @@ export async function addToLibrary(
   status: LibraryStatus,
 ): Promise<AddResult> {
   if (details.type !== "game" && GAME_ONLY_STATUSES.includes(status)) throw new Error("Statut réservé aux jeux.");
-  const media = { id: await upsertMedia(db, details) };
+  return addExistingMedia(db, userId, await upsertMedia(db, details), details.type, status);
+}
+
+/** Ajoute à ta bibliothèque une œuvre déjà au catalogue (rien ne change si elle y est déjà). */
+export async function addExistingMedia(db: D1Database, userId: UserId, mediaId: number, type: MediaType, status: LibraryStatus): Promise<AddResult> {
+  if (type !== "game" && GAME_ONLY_STATUSES.includes(status)) throw new Error("Statut réservé aux jeux.");
+  const media = { id: mediaId };
   const stored = storedStatus(status);
 
   const inserted = await db
@@ -147,7 +153,7 @@ export async function addToLibrary(
        RETURNING id, list_status AS status`,
     )
     // Un comic ajouté part en numéros isolés : « Je suis cette série » se règle sur la fiche.
-    .bind(userId, media.id, details.type, stored.status, stored.substatus, details.type === "comic" ? 0 : 1)
+    .bind(userId, media.id, type, stored.status, stored.substatus, type === "comic" ? 0 : 1)
     .first<{ id: number; status: LibraryStatus }>();
 
   if (inserted) {
