@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
 import { AppSetup } from "@/components/AppSetup";
 import { Nav } from "@/components/Nav";
 import { APP_VERSION } from "@/lib/version";
@@ -55,7 +56,15 @@ export default function RootLayout({
 				<AppSetup />
 				<Nav version={APP_VERSION} />
 				{children}
-				<footer className="px-4 pb-6 pt-10 text-center text-xs text-white/30">Omnilog v{APP_VERSION}</footer>
+				<footer className="space-x-3 px-4 pb-6 pt-10 text-center text-xs text-white/30">
+					<span>Omnilog v{APP_VERSION}</span>
+					<Link href="/credits" className="hover:text-white/60">
+						Crédits
+					</Link>
+					<Link href="/confidentialite" className="hover:text-white/60">
+						Confidentialité
+					</Link>
+				</footer>
 			</body>
 		</html>
 	);

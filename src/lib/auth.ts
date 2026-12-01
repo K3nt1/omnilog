@@ -2,6 +2,7 @@
 // Ton email (secret OWNER_EMAIL) désigne toujours le compte 1, l'administrateur.
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { cookies, headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { userFromToken } from "./accounts";
 import { OWNER_USER_ID, type CurrentUser } from "./user";
@@ -28,5 +29,19 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) throw new AuthError();
+  return user;
+}
+
+/** Pages : compte de la requête ; sans pseudo encore (compte tout juste accepté), la page « Choisis ton pseudo » d'abord. */
+export async function requirePageUser(): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!user.username) redirect("/bienvenue");
+  return user;
+}
+
+/** Administration : réservée aux administrateurs (les autres voient « page introuvable »). */
+export async function requireAdmin(): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!user.isAdmin) notFound();
   return user;
 }

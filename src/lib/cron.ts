@@ -3,6 +3,7 @@
 // 2. une fois par heure, rafraîchissement des prochaines sorties des œuvres en diffusion
 //    (nouveaux épisodes, chapitres, saisons) ;
 // 3. aux autres quarts d'heure, nouveautés lentes : plateformes, saisons des séries terminées, suites, DLC.
+// 4. nouvelles demandes d'accès → notification à l'administrateur.
 // Plan gratuit : 10 ms de CPU et 50 appels sortants par exécution, d'où des petits lots.
 import { localNow, minutesOf } from "./local-time";
 import { checkDueNews } from "./news";
@@ -11,6 +12,7 @@ import { refreshUpcomingReleases } from "./fiche-actions";
 import { refreshDueReleases } from "./release";
 import { dailyQuestMessage, isDue, listReminders, reminderMessage } from "./reminders";
 import { getSettings } from "./settings";
+import { notifyNewSignups } from "./signup";
 import { pruneSourceCache } from "./source-cache";
 import { asUserId, type UserId } from "./user";
 
@@ -79,6 +81,14 @@ export async function runScheduled(env: CloudflareEnv & PushEnv, at = new Date()
     } catch (error) {
       // Un compte en échec n'empêche pas les autres.
       console.error("Rappels en échec", userId, error);
+    }
+  }
+  // Nouvelles demandes d'accès : l'administrateur est prévenu (une lecture par l'index, aucune s'il n'y en a pas).
+  for (const admin of await notifyNewSignups(env.DB)) {
+    try {
+      devices += await wakeDevices(env, asUserId(admin));
+    } catch (error) {
+      console.error("Réveil de l'administrateur en échec", error);
     }
   }
   // Seulement autour du 31 décembre (quel que soit le fuseau) : aucune lecture le reste de l'année.
