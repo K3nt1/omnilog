@@ -29,6 +29,7 @@ export function DeleteAccount({ username }: { username: string }) {
     return (
       <p className="text-sm">
         Ton compte et tes données sont supprimés. Merci d&apos;être passé !{" "}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- déconnexion Cloudflare Access, hors de Next.js */}
         <a href="/cdn-cgi/access/logout" className="text-sky-300 hover:underline">
           Se déconnecter
         </a>

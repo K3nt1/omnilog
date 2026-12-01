@@ -21,6 +21,7 @@ export default async function AccountPage() {
       </SectionCard>
       <SectionCard title="Mes données">
         <p className="text-sm text-white/70">Toute ta bibliothèque, ton journal, tes critiques, tes rappels et tes réglages, dans un fichier JSON.</p>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- téléchargement d'un fichier, pas une page */}
         <a href="/api/compte/export" className="inline-block rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
           ⬇ Exporter mes données
         </a>
@@ -40,6 +41,7 @@ export default async function AccountPage() {
         </SectionCard>
       )}
       <SectionCard title="Session">
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- déconnexion Cloudflare Access, hors de Next.js */}
         <a href="/cdn-cgi/access/logout" className="inline-block rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
           Se déconnecter
         </a>
