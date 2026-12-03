@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Bienvenue" };
 
-/** Première visite d'un compte accepté : choisir son pseudo. */
+/** Première visite d'un compte accepté : choisir son pseudo, puis la page d'import. */
 export default async function WelcomePage() {
   const user = await requireUser();
   if (user.username) redirect("/");
@@ -15,9 +15,9 @@ export default async function WelcomePage() {
       <h1 className="text-3xl font-bold">Bienvenue sur Omnilog 👋</h1>
       <p className="text-white/70">
         Ton accès est accepté. Choisis le pseudo sous lequel tes amis te verront (ton email n&apos;est jamais montré). Tu pourras le
-        changer dans « Mon compte ».
+        changer dans « Mon compte ». Ensuite, on récupère tes listes depuis les sites que tu utilisais déjà.
       </p>
-      <UsernameForm current={null} next="/" />
+      <UsernameForm current={null} next="/import?bienvenue=1" />
     </main>
   );
 }

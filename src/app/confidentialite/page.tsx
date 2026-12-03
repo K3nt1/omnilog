@@ -31,6 +31,7 @@ export default function PrivacyPage() {
             (recherche, import…), pour surveiller les limites d&apos;usage.
           </li>
           <li>Ta demande d&apos;accès (email, pseudo, message), qui reste visible de l&apos;administrateur.</li>
+          <li>Tes idées et réclamations (page « Idées et réclamations »), lues par l&apos;administrateur.</li>
         </ul>
       </Block>
       <Block title="Qui voit quoi">

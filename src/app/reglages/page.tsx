@@ -1,5 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { GeneralSettings } from "@/components/settings/GeneralSettings";
 import { NotificationsCard } from "@/components/settings/NotificationsCard";
 import { NewsSettings } from "@/components/settings/NewsSettings";
@@ -52,6 +53,12 @@ export default async function SettingsPage() {
           <a href="https://github.com/K3nt1/omnilog/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer" className="text-sky-300 hover:underline">
             Nouveautés de chaque version ↗
           </a>
+        </p>
+        <p className="mt-2 text-sm">
+          Une idée, quelque chose qui ne marche pas ?{" "}
+          <Link href="/idees" className="text-sky-300 hover:underline">
+            Idées et réclamations
+          </Link>
         </p>
       </Card>
     </main>

@@ -173,7 +173,7 @@ export async function addExistingMedia(db: D1Database, userId: UserId, mediaId: 
 // Import (Letterboxd, MyAnimeList)
 // ---------------------------------------------------------------------
 
-export type ImportSource = "letterboxd" | "mal" | "serializd" | "backloggd" | "locg";
+export type ImportSource = "letterboxd" | "justwatch" | "mal" | "serializd" | "backloggd" | "locg";
 
 /** D1 accepte au plus 100 paramètres par requête : on découpe les listes. */
 const PARAM_CHUNK = 90;

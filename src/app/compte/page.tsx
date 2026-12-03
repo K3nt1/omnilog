@@ -33,6 +33,11 @@ export default async function AccountPage() {
           .
         </p>
       </SectionCard>
+      <SectionCard title="Une idée, un souci ?">
+        <Link href="/idees" className="inline-block rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
+          💬 Idées et réclamations
+        </Link>
+      </SectionCard>
       {user.isAdmin && (
         <SectionCard title="Administration">
           <Link href="/admin" className="inline-block rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">

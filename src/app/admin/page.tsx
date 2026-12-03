@@ -7,6 +7,8 @@ import { reasonLabel, usageByMonth, usageSince, type UsageRow } from "@/lib/api-
 import { accessGroupConfigured } from "@/lib/access-group";
 import { requireAdmin } from "@/lib/auth";
 import { listSignupRequests } from "@/lib/signup";
+import { FeedbackAdmin } from "@/components/account/FeedbackAdmin";
+import { FEEDBACK_KINDS, FEEDBACK_STATUSES, listAllFeedback } from "@/lib/feedback";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Administration" };
@@ -34,11 +36,12 @@ const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-
 export default async function AdminPage() {
   await requireAdmin();
   const { env } = getCloudflareContext();
-  const [requests, members, usage, months] = await Promise.all([
+  const [requests, members, usage, months, feedback] = await Promise.all([
     listSignupRequests(env.DB),
     listMembers(env.DB),
     usageSince(env.DB, USAGE_DAYS),
     usageByMonth(env.DB),
+    listAllFeedback(env.DB),
   ]);
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
@@ -85,6 +88,38 @@ export default async function AdminPage() {
           </details>
         )}
       </SectionCard>
+      <section id="idees" className="scroll-mt-20">
+        <SectionCard title={`Idées et réclamations à traiter (${feedback.open.length})`}>
+          {feedback.open.length === 0 ? (
+            <p className="text-sm text-white/50">Rien à traiter.</p>
+          ) : (
+            <ul className="space-y-3">
+              {feedback.open.map((f) => (
+                <li key={f.id} className="space-y-2 rounded-lg bg-white/5 p-3 text-sm ring-1 ring-white/10">
+                  <p className="text-xs text-white/50">
+                    {FEEDBACK_KINDS[f.kind]} · {f.author ?? "compte supprimé"} · {day(f.createdAt)} · {FEEDBACK_STATUSES[f.status]}
+                  </p>
+                  <p className="font-medium">{f.title}</p>
+                  <p className="whitespace-pre-line text-white/70">{f.message}</p>
+                  <FeedbackAdmin id={f.id} status={f.status} reply={f.reply} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {feedback.closed.length > 0 && (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-white/60">Déjà traités</summary>
+              <ul className="mt-2 space-y-1 text-white/70">
+                {feedback.closed.map((f) => (
+                  <li key={f.id}>
+                    {FEEDBACK_STATUSES[f.status]} · {f.title} · {f.author ?? "compte supprimé"}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </SectionCard>
+      </section>
       <SectionCard title={`Consommation des API (${USAGE_DAYS} derniers jours)`}>
         <p className="text-xs text-white/50">
           Vrais appels à TMDB, IGDB, MyAnimeList, Comic Vine, MangaDex et AniList (les fiches déjà en cache ne comptent pas). Détail par

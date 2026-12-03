@@ -36,8 +36,8 @@ export default function CreditsPage() {
         comics fournies par Comic Vine.
       </p>
       <p className="text-sm text-white/50">
-        Imports depuis Letterboxd, Serializd, MyAnimeList, Backloggd et League of Comic Geeks : à partir des fichiers que tu exportes
-        toi-même de ces sites.
+        Imports depuis Letterboxd, MyAnimeList, Backloggd, League of Comic Geeks et JustWatch : à partir des fichiers que tu exportes
+        toi-même de ces sites (ou relèves avec un script, dans ton navigateur). AniList : ta liste publique, lue avec son API.
       </p>
     </main>
   );
