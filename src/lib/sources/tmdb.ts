@@ -101,6 +101,21 @@ export async function searchTmdbMovieHits(
   return data.results;
 }
 
+/**
+ * Recherche de séries par titre (+ année de première diffusion), au même format que les films
+ * (import JustWatch : une série de la watchlist).
+ */
+export async function searchTmdbTvHits(token: string, query: string, year: number | null, language = "fr-FR"): Promise<TmdbMovieHit[]> {
+  const params: Record<string, string> = { query, include_adult: "false", language };
+  if (year) params.first_air_date_year = String(year);
+  const data = await tmdb<{ results: { id: number; name: string; original_name: string; first_air_date?: string; poster_path?: string | null }[] }>(
+    token,
+    "/search/tv",
+    params,
+  );
+  return data.results.map((r) => ({ id: r.id, title: r.name, original_title: r.original_name, release_date: r.first_air_date, poster_path: r.poster_path }));
+}
+
 export const tmdbPosterUrl = poster;
 
 interface TmdbGenre {

@@ -64,6 +64,9 @@ export default function RootLayout({
 					<Link href="/confidentialite" className="hover:text-white/60">
 						Confidentialité
 					</Link>
+					<Link href="/idees" className="hover:text-white/60">
+						Idées et réclamations
+					</Link>
 				</footer>
 			</body>
 		</html>

@@ -36,7 +36,7 @@ export function UsernameForm({ current, next }: { current: string | null; next?:
           className={field}
         />
         <button type="submit" disabled={busy !== null || clean.length < 3 || clean === current} className="rounded-lg bg-sky-500 px-3 py-1.5 font-medium text-black hover:bg-sky-400 disabled:opacity-50">
-          {busy ? "…" : next ? "C'est parti" : "Enregistrer"}
+          {busy ? "…" : next ? "Continuer" : "Enregistrer"}
         </button>
       </div>
       <p className="text-xs text-white/50">3 à 20 caractères : lettres, chiffres, « _ », « - » ou « . ». Visible par tes amis sur Omnilog.</p>

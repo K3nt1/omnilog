@@ -6,6 +6,7 @@ import { parseBackloggdExport, type BackloggdSummary } from "@/lib/import/backlo
 import { postBatch } from "@/lib/import/client";
 import { IMPORT_BATCH_SIZE, type BackloggdGame, type GameCandidate, type ImportItemResult } from "@/lib/import/types";
 import { ficheHref, statusLabel } from "@/lib/labels";
+import { Ext, ImportGuide, Ui } from "./ImportGuide";
 import type { LibraryStatus } from "@/lib/types";
 
 const RESULT_LABELS: Record<ImportItemResult["status"], string> = {
@@ -79,35 +80,48 @@ export function BackloggdImport({ disabled }: { disabled: boolean }) {
   const retry = data ? data.games.filter((g) => results[g.key]?.status === "error") : [];
 
   return (
-    <section className="mb-8 rounded-xl border border-white/10 p-5">
+    <section id="backloggd" className="mb-8 scroll-mt-20 rounded-xl border border-white/10 p-5">
       <h2 className="mb-1 text-xl font-semibold">Backloggd</h2>
       <p className="mb-3 text-sm text-white/60">
         Backloggd n&apos;a pas d&apos;export : un petit script lit ta bibliothèque, tes jeux masterisés et ton journal de sessions
         directement dans ton navigateur, puis télécharge un fichier à importer ici. Il ne fait que lire des pages de Backloggd
         avec ta session ; rien n&apos;est envoyé ailleurs.
       </p>
-      <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-white/80">
-        <li>
-          <button type="button" onClick={copyScript} className="rounded-md bg-white/10 px-2 py-0.5 hover:bg-white/20">
-            Copier le script
-          </button>{" "}
-          {copied && <span className="text-xs text-white/60">{copied}</span>}{" "}
-          <a href="/backloggd-export.js" target="_blank" rel="noreferrer" className="text-xs text-sky-300 hover:underline">
-            (voir le script)
-          </a>
-        </li>
-        <li>
-          Ouvre{" "}
-          <a href="https://backloggd.com" target="_blank" rel="noreferrer" className="text-sky-300 hover:underline">
-            backloggd.com
-          </a>
-          , connecté à ton compte, puis la console du navigateur (F12, onglet « Console »).
-        </li>
-        <li>
-          Colle le script et valide avec Entrée. Si Chrome refuse le collage, tape d&apos;abord <code className="rounded bg-white/10 px-1">allow pasting</code>.
-        </li>
-        <li>Attends le message « Terminé » (quelques minutes) : le fichier backloggd-….json est téléchargé. Choisis-le ci-dessous.</li>
-      </ol>
+      <ImportGuide
+        time="2 à 10 minutes pour le script (selon la taille de ta bibliothèque et de ton journal), puis 1 minute pour l'import. À faire sur un ordinateur."
+        steps={[
+          <>
+            <button type="button" onClick={copyScript} className="rounded-md bg-white/10 px-2 py-0.5 hover:bg-white/20">
+              Copier le script
+            </button>{" "}
+            {copied && <span className="text-xs text-white/60">{copied}</span>}{" "}
+            <a href="/backloggd-export.js" target="_blank" rel="noreferrer" className="text-xs text-sky-300 hover:underline">
+              (voir le script)
+            </a>
+          </>,
+          <>
+            Ouvre <Ext href="https://backloggd.com">backloggd.com</Ext>, connecté à ton compte (n&apos;importe quelle page du site).
+          </>,
+          <>
+            Ouvre la console du navigateur : <kbd className="rounded bg-white/10 px-1">F12</kbd> (sur Mac{" "}
+            <kbd className="rounded bg-white/10 px-1">⌥ ⌘ I</kbd>), onglet <Ui>Console</Ui>. Colle le script et valide avec Entrée. Si
+            Chrome refuse le collage, tape d&apos;abord <code className="rounded bg-white/10 px-1">allow pasting</code> puis Entrée, et
+            recolle.
+          </>,
+          <>
+            Laisse-le travailler : la console affiche sa progression. À la fin (« Terminé »), le fichier{" "}
+            <code className="rounded bg-white/10 px-1">backloggd-….json</code> se télécharge. Choisis-le ci-dessous, puis{" "}
+            <Ui>Importer</Ui>.
+          </>,
+        ]}
+        imported="joués, en cours, backlog, envies, abandonnés, en pause, notes, jeux masterisés 🏆, journal de sessions (dates et durées)."
+        notImported="critiques et listes personnalisées. Les jeux qu'IGDB ne fournit plus sont ajoutés à la main, avec leur jaquette."
+        help={[
+          <>Rien ne se passe après le collage : vérifie que la page ouverte est bien sur backloggd.com, puis recolle le script.</>,
+          <>Le script s&apos;arrête sur une erreur : attends une minute (Backloggd limite les visites trop rapides) et relance-le.</>,
+          <>Tu peux refaire l&apos;export et l&apos;import plus tard : les sessions déjà importées ne sont pas dupliquées.</>,
+        ]}
+      />
       <input
         type="file"
         accept=".json,application/json"

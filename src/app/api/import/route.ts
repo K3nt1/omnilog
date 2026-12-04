@@ -1,4 +1,4 @@
-// POST /api/import  { "source": "letterboxd" | "mal" | "locg" | "backloggd", "items": [...] }
+// POST /api/import  { "source": "letterboxd" | "justwatch" | "mal" | "locg" | "backloggd", "items": [...] }
 // Reçoit un petit paquet d'œuvres (voir IMPORT_BATCH_SIZE) et renvoie le résultat de chacune.
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
@@ -59,9 +59,16 @@ function isLetterboxdFilm(v: unknown): v is LetterboxdFilm {
     ) &&
     (f.forceTmdbId === undefined || (isString(f.forceTmdbId) && /^\d{1,10}$/.test(f.forceTmdbId))) &&
     (f.forceType === undefined || f.forceType === "movie" || f.forceType === "tv") &&
-    (f.allowMerge === undefined || typeof f.allowMerge === "boolean")
+    (f.allowMerge === undefined || typeof f.allowMerge === "boolean") &&
+    (f.typeHint === undefined || f.typeHint === "movie" || f.typeHint === "tv")
   );
 }
+
+/** Titre JustWatch : même format qu'une entrée Letterboxd, sans lien, journal ni note. */
+const isJustWatchFilm = (v: unknown): v is LetterboxdFilm => {
+  if (!isLetterboxdFilm(v)) return false;
+  return v.key.startsWith("jw:") && v.key.length <= 400 && v.uri === null && v.watches.length === 0 && v.rating === null;
+};
 
 function isLocgSeries(v: unknown): v is LocgSeries {
   const s = v as LocgSeries;
@@ -119,7 +126,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { source, items } = body ?? {};
-    if (source !== "mal" && source !== "letterboxd" && source !== "locg" && source !== "backloggd") {
+    if (source !== "mal" && source !== "letterboxd" && source !== "justwatch" && source !== "locg" && source !== "backloggd") {
       return NextResponse.json({ error: "Source inconnue." }, { status: 400 });
     }
     if (!Array.isArray(items) || items.length === 0 || items.length > IMPORT_BATCH_SIZE[source]) {
@@ -137,6 +144,9 @@ export async function POST(request: NextRequest) {
     } else if (source === "locg") {
       if (!items.every(isLocgSeries)) return NextResponse.json({ error: "Série League of Comic Geeks invalide." }, { status: 400 });
       response = { results: await importLocgBatch(env, userId, items) };
+    } else if (source === "justwatch") {
+      if (!items.every(isJustWatchFilm)) return NextResponse.json({ error: "Titre JustWatch invalide." }, { status: 400 });
+      response = { results: await importLetterboxdBatch(env, userId, items, "justwatch") };
     } else if (source === "mal") {
       if (!items.every(isMalItem)) return NextResponse.json({ error: "Élément MAL invalide." }, { status: 400 });
       response = { results: await importMalBatch(env, userId, items) };
