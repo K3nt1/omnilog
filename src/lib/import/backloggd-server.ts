@@ -227,8 +227,8 @@ export async function importBackloggdBatch(env: CloudflareEnv, userId: UserId, i
       // Relancer l'import reprend l'état de Backloggd (statut, note) ; le 🏆 n'est jamais retiré.
       db
         .prepare(
-          `INSERT INTO library_entries (user_id, media_id, media_type, status, substatus, rating, mastered)
-           VALUES (?, ?, 'game', ?, ?, ?, ?)
+          `INSERT INTO library_entries (user_id, media_id, media_type, status, substatus, rating, mastered, imported)
+           VALUES (?, ?, 'game', ?, ?, ?, ?, 1)
            ON CONFLICT (user_id, media_id) DO UPDATE SET
              status = excluded.status, substatus = excluded.substatus,
              rating = COALESCE(excluded.rating, rating), mastered = MAX(mastered, excluded.mastered)`,

@@ -7,28 +7,31 @@ import { FocusBanner } from "@/components/FocusBanner";
 import { TopThree } from "@/components/friends/TopThree";
 import { getTops } from "@/lib/friends";
 import { NewsList } from "@/components/NewsList";
-import { getFocusOverview, getTypeOverview, type ActivityItem } from "@/lib/browse";
+import { ActivityCard } from "@/components/activity/ActivityCard";
+import { getFeed, type FeedScope } from "@/lib/activity";
+import { getFocusOverview, getTypeOverview } from "@/lib/browse";
+import { getSettings } from "@/lib/settings";
 import type { LibraryCard } from "@/lib/browse-shared";
 import { listNews } from "@/lib/news";
 import {
-  dateLabel,
-  durationLabel,
-  episodeName,
-  ficheHref,
-  issueLabel,
-  starsLabel,
   STATUS_SLUGS,
   statusLabel,
   TYPE_LABELS,
   TYPE_SLUGS,
   typeFromSlug,
 } from "@/lib/labels";
-import type { LibraryStatus, MediaType } from "@/lib/types";
+import type { LibraryStatus } from "@/lib/types";
 import { requirePageUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ type: string }> };
+type Props = { params: Promise<{ type: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+const SCOPES: [FeedScope, string, string | null][] = [
+  ["all", "Tout", null],
+  ["me", "Moi", "moi"],
+  ["friends", "Amis", "amis"],
+];
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const type = typeFromSlug((await params).type);
@@ -36,36 +39,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const nf = new Intl.NumberFormat("fr-FR");
-
-const VERB: Record<MediaType, string> = { movie: "Vu", tv: "Vu", anime: "Vu", manga: "Lu", game: "Joué", comic: "Lu" };
-
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** Ce qui a été vu / lu / joué : « S02E02 · The Hounds of Baskerville », « Ch. 1110 », « Session de 1 h 30 ». */
-function activityWhat(item: ActivityItem): string | null {
-  const name = item.note ? episodeName(item.note, [item.card.title, item.card.originalTitle]) : null;
-  if (item.logKind === "episode") {
-    const number =
-      item.episode !== null ? (item.season !== null ? `S${pad(item.season)}E${pad(item.episode)}` : `Ép. ${item.episode}`) : null;
-    const parts = [number, name].filter(Boolean);
-    return parts.length > 0 ? parts.join(" · ") : null;
-  }
-  if (item.logKind === "chapter" && item.chapter !== null)
-    return item.card.type === "comic" ? issueLabel(item.chapter) : `Ch. ${item.chapter.toLocaleString("fr-FR")}`;
-  if (item.logKind === "volume" && item.volume !== null) return `Tome ${item.volume}`;
-  if (item.logKind === "session") return item.minutes ? `Session de ${durationLabel(item.minutes)}` : "Session";
-  return null;
-}
-
-/** Quand : « Vu le 11 janv. 2026 ». Pour une session de jeu, la note est l'endroit où l'on en est. */
-function activityWhen(item: ActivityItem, type: MediaType): string {
-  const when = dateLabel(item.at);
-  if (item.kind === "done") return `${statusLabel("completed", type)} le ${when}`;
-  if (item.logKind === "session") return `Le ${when}`;
-  if (item.undated) return `${item.logKind === "complete" ? "Terminé" : VERB[type]} · ajouté le ${when}`;
-  if (item.logKind === "complete") return `Terminé le ${when}`;
-  return `${VERB[type]} le ${when}`;
-}
 
 function Row({ title, count, cards, href }: { title: string; count: number; cards: LibraryCard[]; href: string }) {
   if (count === 0) return null;
@@ -96,17 +69,21 @@ const ROWS_BEFORE_FAVORITES: LibraryStatus[] = ["in_progress", "completed", "pla
 const ROWS_AFTER_FAVORITES: LibraryStatus[] = ["on_hold", "dropped", "planned", "wishlist"];
 
 /** Page d'un type : activité récente et une rangée par statut, chacune menant à la grille filtrée. */
-export default async function TypePage({ params }: Props) {
+export default async function TypePage({ params, searchParams }: Props) {
   const { id: userId } = await requirePageUser();
   const type = typeFromSlug((await params).type);
   if (!type) notFound();
+  const scopeParam = (await searchParams).activite;
+  const scope: FeedScope = scopeParam === "moi" ? "me" : scopeParam === "amis" ? "friends" : "all";
   const { env } = getCloudflareContext();
+  const { timezone } = await getSettings(env.DB, userId);
   const [overview, focus, news, tops] = await Promise.all([
     getTypeOverview(env.DB, userId, type),
     getFocusOverview(env.DB, userId, type),
     listNews(env.DB, userId, { type, unseenOnly: true, limit: 8 }),
     getTops(env.DB, userId, "self"),
   ]);
+  const feed = await getFeed(env.DB, userId, { scope, type, timeZone: timezone, limit: 12 });
   const top = (tops[type] ?? []).map((t) => t.card);
   const base = `/${TYPE_SLUGS[type]}`;
   const total = Object.values(overview.statusCounts).reduce((a, b) => a + b, 0);
@@ -177,40 +154,36 @@ export default async function TypePage({ params }: Props) {
             </section>
           )}
 
-          {overview.activity.length > 0 && (
+          {(feed.items.length > 0 || scope !== "all") && (
             <section>
-              <h2 className="mb-3 text-xl font-semibold">Activité récente</h2>
-              <ul className="scroll-row -mx-4 -mt-1 flex gap-3 overflow-x-auto px-4 pt-1 pb-3">
-                {overview.activity.map((item, i) => {
-                  const what = activityWhat(item);
-                  return (
-                    <li key={`${item.card.entryId}-${i}`} className="w-72 shrink-0">
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+                <h2 className="text-xl font-semibold">Activité récente</h2>
+                {(feed.friendCount > 0 || scope !== "all") && (
+                  <nav className="flex rounded-lg bg-white/10 p-0.5" aria-label="Activité de qui">
+                    {SCOPES.map(([value, label, slug]) => (
                       <Link
-                        href={ficheHref(item.card.type, item.card.externalId)}
-                        className="flex h-full gap-3 rounded-lg bg-white/5 p-2 ring-1 ring-white/10 hover:ring-white/30"
+                        key={value}
+                        href={slug ? `${base}?activite=${slug}` : base}
+                        scroll={false}
+                        className={`rounded-md px-3 py-1 text-xs ${scope === value ? "bg-white font-semibold text-black" : "text-white/70 hover:text-white"}`}
                       >
-                        <div className="h-28 w-[4.75rem] shrink-0 overflow-hidden rounded bg-white/5">
-                          {item.card.posterUrl && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={item.card.posterUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-                          )}
-                        </div>
-                        <div className="min-w-0 py-0.5 text-sm">
-                          <p className="line-clamp-2 font-medium leading-tight">{item.card.title}</p>
-                          {what && <p className="mt-1 line-clamp-2 text-xs text-sky-300">{what}</p>}
-                          <p className="mt-1 text-xs text-white/60">{activityWhen(item, type)}</p>
-                          {item.logKind === "session" && item.note && (
-                            <p className="line-clamp-2 text-xs text-white/60">Où j&apos;en suis : {item.note}</p>
-                          )}
-                          {item.logRating !== null && (
-                            <p className="mt-0.5 text-xs text-amber-300">★ {starsLabel(item.logRating)}</p>
-                          )}
-                        </div>
+                        {label}
                       </Link>
+                    ))}
+                  </nav>
+                )}
+              </div>
+              {feed.items.length === 0 ? (
+                <p className="text-sm text-white/50">{scope === "friends" ? "Rien de récent chez tes amis." : "Rien de récent."}</p>
+              ) : (
+                <ul className="scroll-row -mx-4 -mt-1 flex gap-3 overflow-x-auto px-4 pt-1 pb-3">
+                  {feed.items.map((item) => (
+                    <li key={item.id} className="w-72 shrink-0">
+                      <ActivityCard item={item} />
                     </li>
-                  );
-                })}
-              </ul>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
 

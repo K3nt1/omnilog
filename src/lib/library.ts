@@ -323,9 +323,9 @@ export async function upsertImportedEntry(
   const row = await db
     .prepare(
       `INSERT INTO library_entries (user_id, media_id, media_type, status, rating, review, is_favorite,
-                                    current_episode, current_chapter, started_at, completed_at, created_at, current_volume, follows_series)
+                                    current_episode, current_chapter, started_at, completed_at, created_at, current_volume, follows_series, imported)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11,
-               COALESCE(?12, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), ?13, ?14)
+               COALESCE(?12, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), ?13, ?14, 1)
        ON CONFLICT (user_id, media_id) DO UPDATE SET
          -- Date d'ajout : on garde la plus ancienne (plusieurs entrées Letterboxd peuvent viser la même série).
          created_at = MIN(created_at, excluded.created_at),

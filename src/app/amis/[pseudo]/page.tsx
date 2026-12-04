@@ -142,16 +142,28 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${active ? "border-white bg-white text-black" : "border-white/15 text-white/75 hover:border-white/40"}`;
   const href = (change: Record<string, string | null>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ onglet: tab === "critiques" ? "critiques" : null, ...change })) if (v) p.set(k, v);
+    const keep = { onglet: tab === "critiques" ? "critiques" : null, oeuvre: tab === "critiques" ? (first(query.oeuvre) ?? null) : null };
+    for (const [k, v] of Object.entries({ ...keep, ...change })) if (v) p.set(k, v);
     const s = p.toString();
     return `${base}${s ? `?${s}` : ""}`;
   };
 
   let body: React.ReactNode;
   if (tab === "critiques") {
-    const { items, more } = await friendReviews(env.DB, member.id, { ratings: privacy.ratings, reviews: privacy.reviews, page });
+    // ?oeuvre=12 : seulement ses critiques de cette œuvre (lien « Voir ses N critiques » d'une fiche).
+    const work = Number.parseInt(first(query.oeuvre) ?? "", 10);
+    const entryId = Number.isInteger(work) && work > 0 ? work : null;
+    const { items, more } = await friendReviews(env.DB, member.id, { ratings: privacy.ratings, reviews: privacy.reviews, page, entryId });
     body = (
       <>
+        {entryId && (
+          <p className="text-sm text-white/60">
+            {items[0] ? <>Sur « {items[0].card.title} » · </> : null}
+            <Link href={`${base}?onglet=critiques`} className="text-sky-300 hover:underline">
+              Toutes ses critiques
+            </Link>
+          </p>
+        )}
         {items.length === 0 ? (
           <p className="text-sm text-white/60">Pas encore de note ni de critique.</p>
         ) : (

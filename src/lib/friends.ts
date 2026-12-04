@@ -6,7 +6,7 @@ import { CARD_COLUMNS_SQL, cardFromRow } from "./browse";
 import type { LibraryCard } from "./browse-shared";
 import { parsePrivacy, type Privacy, type Relation } from "./friends-shared";
 import { usernameKey } from "./signup";
-import { MEDIA_TYPES, type MediaType } from "./types";
+import { MEDIA_TYPES, type LibraryStatus, type MediaType } from "./types";
 import { asUserId, type UserId } from "./user";
 
 export interface Member {
@@ -260,16 +260,17 @@ export interface FriendReview {
   loggedAt: string | null;
 }
 
-/** Notes et critiques d'un ami (journal et critiques de saison, sans ses œuvres masquées), les plus récentes d'abord. */
+/** Notes et critiques d'un ami (journal et critiques de saison, sans ses œuvres masquées), les plus récentes d'abord ; `entryId` : d'une seule œuvre. */
 export async function friendReviews(
   db: D1Database,
   friendId: UserId,
-  options: { ratings: boolean; reviews: boolean; page: number },
+  options: { ratings: boolean; reviews: boolean; page: number; entryId?: number | null },
 ): Promise<{ items: FriendReview[]; more: boolean }> {
   if (!options.ratings && !options.reviews) return { items: [], more: false };
   const want = [options.ratings ? "x.rating IS NOT NULL" : null, options.reviews ? "x.review IS NOT NULL AND x.review <> ''" : null].filter(Boolean).join(" OR ");
   const v = await getVersions(db, friendId);
-  const key = `ami:critiques:${options.ratings ? 1 : 0}${options.reviews ? 1 : 0}:${options.page}`;
+  const entryId = options.entryId ?? null;
+  const key = `ami:critiques:${options.ratings ? 1 : 0}${options.reviews ? 1 : 0}:${options.page}${entryId ? `:${entryId}` : ""}`;
   const data = await cachedVersioned(db, friendId, key, [v.journal, v.library, v.catalog], async () => {
     const { results } = await db
       .prepare(
@@ -285,10 +286,10 @@ export async function friendReviews(
            FROM season_reviews r JOIN library_entries l3 ON l3.id = r.entry_id
            WHERE l3.user_id = ?1 AND l3.hidden_from_friends = 0
          ) x JOIN library_entries l ON l.id = x.entry_id JOIN media m ON m.id = l.media_id
-         WHERE ${want}
+         WHERE (${want}) AND (?4 IS NULL OR x.entry_id = ?4)
          ORDER BY x.sort_at DESC LIMIT ?2 OFFSET ?3`,
       )
-      .bind(friendId, PROFILE_PAGE_SIZE + 1, (options.page - 1) * PROFILE_PAGE_SIZE)
+      .bind(friendId, PROFILE_PAGE_SIZE + 1, (options.page - 1) * PROFILE_PAGE_SIZE, entryId)
       .all<Record<string, unknown>>();
     return results.map((row) => ({
       id: String(row.x_id),
@@ -322,4 +323,83 @@ export async function friendFocus(db: D1Database, friendId: UserId, showRatings:
   const cards = results.map(cardFromRow).sort((a, b) => MEDIA_TYPES.indexOf(a.type) - MEDIA_TYPES.indexOf(b.type));
   if (!showRatings) for (const c of cards) c.rating = null;
   return cards;
+}
+
+// ---------- Fiche : « Mes amis » ----------
+
+export interface FriendOnWork {
+  username: string;
+  entryId: number;
+  /** Statut, s'il partage la liste où se trouve l'œuvre. */
+  status: LibraryStatus | null;
+  rating: number | null;
+  /** Sa dernière critique (texte), saison comprise. */
+  lastReview: { text: string; rating: number | null; season: number | null; at: string | null } | null;
+  /** Nombre de notes et critiques qu'il montre sur cette œuvre (pour « voir ses N critiques »). */
+  reviewCount: number;
+}
+
+/** Tes amis qui ont cette œuvre (sans ceux qui l'ont masquée), avec ce que chacun partage : statut, note, dernière critique. */
+export async function friendsOnWork(db: D1Database, me: UserId, mediaId: number): Promise<FriendOnWork[]> {
+  const ids = await friendIds(db, me);
+  if (ids.length === 0) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT u.username, u.privacy_json, l.id AS entry_id, l.list_status AS status, l.rating,
+              (SELECT COUNT(*) FROM progress_log p WHERE p.entry_id = l.id AND p.review IS NOT NULL AND p.review <> '') AS log_reviews,
+              (SELECT COUNT(*) FROM progress_log p WHERE p.entry_id = l.id AND p.rating IS NOT NULL) AS log_ratings,
+              (SELECT COUNT(*) FROM progress_log p WHERE p.entry_id = l.id AND (p.rating IS NOT NULL OR (p.review IS NOT NULL AND p.review <> ''))) AS log_any,
+              (SELECT COUNT(*) FROM season_reviews r WHERE r.entry_id = l.id AND r.review IS NOT NULL AND r.review <> '') AS season_reviews,
+              (SELECT COUNT(*) FROM season_reviews r WHERE r.entry_id = l.id AND r.rating IS NOT NULL) AS season_ratings,
+              (SELECT COUNT(*) FROM season_reviews r WHERE r.entry_id = l.id AND (r.rating IS NOT NULL OR (r.review IS NOT NULL AND r.review <> ''))) AS season_any,
+              (SELECT json_object('text', y.review, 'rating', y.rating, 'season', y.season, 'at', y.at) FROM (
+                 SELECT p.review, p.rating, NULL AS season, CASE WHEN p.undated = 1 THEN NULL ELSE p.logged_at END AS at, p.logged_at AS sort_at
+                 FROM progress_log p WHERE p.entry_id = l.id AND p.review IS NOT NULL AND p.review <> ''
+                 UNION ALL
+                 SELECT r.review, r.rating, r.season, CASE WHEN r.undated = 1 THEN NULL ELSE r.logged_at END, r.logged_at
+                 FROM season_reviews r WHERE r.entry_id = l.id AND r.review IS NOT NULL AND r.review <> ''
+               ) y ORDER BY y.sort_at DESC LIMIT 1) AS last_review
+       FROM library_entries l JOIN users u ON u.id = l.user_id
+       WHERE l.media_id = ? AND l.hidden_from_friends = 0 AND l.user_id IN (SELECT value FROM json_each(?)) AND u.username IS NOT NULL
+       ORDER BY u.username`,
+    )
+    .bind(mediaId, JSON.stringify(ids))
+    .all<{
+      username: string;
+      privacy_json: string | null;
+      entry_id: number;
+      status: LibraryStatus;
+      rating: number | null;
+      log_reviews: number;
+      log_ratings: number;
+      log_any: number;
+      season_reviews: number;
+      season_ratings: number;
+      season_any: number;
+      last_review: string | null;
+    }>();
+  const out: FriendOnWork[] = [];
+  for (const row of results) {
+    const privacy = parsePrivacy(row.privacy_json);
+    const shareStatus = row.status === "planned" ? privacy.lists : row.status === "wishlist" ? privacy.wishlist : privacy.library;
+    const last = row.last_review ? (JSON.parse(row.last_review) as { text: string; rating: number | null; season: number | null; at: string | null }) : null;
+    const reviewCount =
+      privacy.ratings && privacy.reviews
+        ? row.log_any + row.season_any
+        : privacy.ratings
+          ? row.log_ratings + row.season_ratings
+          : privacy.reviews
+            ? row.log_reviews + row.season_reviews
+            : 0;
+    const item: FriendOnWork = {
+      username: row.username,
+      entryId: row.entry_id,
+      status: shareStatus ? row.status : null,
+      rating: privacy.ratings ? row.rating : null,
+      lastReview: privacy.reviews && last ? { ...last, rating: privacy.ratings ? last.rating : null } : null,
+      reviewCount,
+    };
+    if (item.status !== null || item.rating !== null || item.lastReview !== null) out.push(item);
+  }
+  return out;
 }
