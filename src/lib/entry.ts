@@ -41,6 +41,8 @@ export interface LibraryEntry {
   id: number;
   status: LibraryStatus;
   isFocus: boolean;
+  /** Masquée à tes amis (visible de toi seul). */
+  hiddenFromFriends: boolean;
   isFavorite: boolean;
   rating: number | null;
   review: string | null;
@@ -127,6 +129,7 @@ interface MediaRow {
   status: LibraryStatus;
   mastered: number;
   is_focus: number;
+  hidden_from_friends: number;
   is_favorite: number;
   rating: number | null;
   review: string | null;
@@ -201,7 +204,7 @@ export async function getStoredFiche(db: D1Database, userId: UserId, type: Media
   const [mediaRows, journalRows, userRows, extraRows] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `SELECT m.*, (SELECT u.username FROM users u WHERE u.id = m.added_by) AS added_by_name, l.id AS entry_id, l.list_status AS status, l.mastered, EXISTS (SELECT 1 FROM focus f WHERE f.entry_id = l.id) AS is_focus, l.is_favorite, l.rating, l.review,
+        `SELECT m.*, (SELECT u.username FROM users u WHERE u.id = m.added_by) AS added_by_name, l.id AS entry_id, l.list_status AS status, l.mastered, EXISTS (SELECT 1 FROM focus f WHERE f.entry_id = l.id) AS is_focus, l.hidden_from_friends, l.is_favorite, l.rating, l.review,
                 l.started_at, l.completed_at, l.created_at AS added_at, l.custom_poster_url, l.custom_backdrop_url,
                 l.backdrop_position, l.current_season, l.current_episode, l.current_chapter, l.current_volume, l.pause_seconds, l.pause_page,
                 l.game_checkpoint, l.sessions_count, l.playtime_minutes, l.drawn_at, l.follows_series,
@@ -262,6 +265,7 @@ export async function getStoredFiche(db: D1Database, userId: UserId, type: Media
           id: row.entry_id,
           status: row.status,
           isFocus: row.is_focus === 1,
+          hiddenFromFriends: row.hidden_from_friends === 1,
           isFavorite: row.is_favorite === 1,
           rating: row.rating,
           review: row.review,

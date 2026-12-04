@@ -29,13 +29,13 @@ const parse = (value: unknown) => {
 const expand = (rows: Record<string, unknown>[]) =>
   rows.map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.endsWith("_json") ? k.slice(0, -5) : k, k.endsWith("_json") ? parse(v) : v])));
 
-/** Toutes tes données (JSON) : compte, réglages, bibliothèque avec l'œuvre, journal, critiques de saison, plateformes, rappels, focus. */
+/** Toutes tes données (JSON) : compte, réglages (partage compris), bibliothèque avec l'œuvre, journal, critiques de saison, plateformes, rappels, focus, top 3, amis. */
 export async function exportAccount(db: D1Database, userId: UserId): Promise<Record<string, unknown>> {
   const mine = "SELECT id FROM library_entries WHERE user_id = ?1";
-  const [user, entries, journal, seasons, ownership, reminders, focus, manual] = await db.batch<Record<string, unknown>>([
+  const [user, entries, journal, seasons, ownership, reminders, focus, manual, tops, friends] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `SELECT username, email, created_at, timezone, timezone_auto, watch_region, news_kinds, search_adult, default_sorts_json
+        `SELECT username, email, created_at, timezone, timezone_auto, watch_region, news_kinds, search_adult, default_sorts_json, privacy_json
          FROM users WHERE id = ?1`,
       )
       .bind(userId),
@@ -51,6 +51,14 @@ export async function exportAccount(db: D1Database, userId: UserId): Promise<Rec
     db.prepare("SELECT * FROM reminders WHERE user_id = ?1 ORDER BY id").bind(userId),
     db.prepare("SELECT * FROM focus WHERE user_id = ?1").bind(userId),
     db.prepare("SELECT type, external_id, title, release_date, overview, poster_url, extra_json FROM media WHERE added_by = ?1").bind(userId),
+    db.prepare("SELECT media_type, rank, entry_id FROM user_tops WHERE user_id = ?1 ORDER BY media_type, rank").bind(userId),
+    db
+      .prepare(
+        `SELECT u.username, f.status, CASE WHEN f.requester_id = ?1 THEN 'envoyée' ELSE 'reçue' END AS demande, f.created_at, f.accepted_at
+         FROM friendships f JOIN users u ON u.id = CASE WHEN f.requester_id = ?1 THEN f.addressee_id ELSE f.requester_id END
+         WHERE f.requester_id = ?1 OR f.addressee_id = ?1 ORDER BY f.created_at`,
+      )
+      .bind(userId),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -63,6 +71,8 @@ export async function exportAccount(db: D1Database, userId: UserId): Promise<Rec
     reminders: expand(reminders.results),
     focus: focus.results,
     addedByMe: expand(manual.results),
+    tops: tops.results,
+    friends: friends.results,
   };
 }
 

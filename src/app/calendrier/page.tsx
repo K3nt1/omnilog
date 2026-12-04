@@ -5,12 +5,15 @@ import { CalendarMonth } from "@/components/calendar/CalendarMonth";
 import { CalendarYear } from "@/components/calendar/CalendarYear";
 import { calendarHref, toggleType, TYPE_COLORS, type CalendarState } from "@/components/calendar/links";
 import { getMonth, getYear } from "@/lib/calendar";
+import { friendView } from "@/lib/friend-view";
 import { isDay, isMonth, parseTypes, shiftMonth, type CalendarAction } from "@/lib/calendar-shared";
 import { TYPE_LABELS } from "@/lib/labels";
 import { localNow } from "@/lib/local-time";
 import { getSettings } from "@/lib/settings";
 import { MEDIA_TYPES } from "@/lib/types";
 import { requirePageUser } from "@/lib/auth";
+import { profileHref } from "@/lib/friends-shared";
+import { FriendBlocked } from "@/components/friends/FriendBlocked";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Calendrier" };
@@ -27,9 +30,14 @@ const ACTIONS: [CalendarAction, string][] = [
 
 /** Calendrier : vue Mois (par défaut) avec le détail d'un jour, et vue Année façon GitHub. */
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const { id: userId } = await requirePageUser();
+  const me = await requirePageUser();
   const params = await searchParams;
   const { env } = getCloudflareContext();
+  // ?de=pseudo : le calendrier d'un ami (s'il le partage), à son heure, sans ses œuvres masquées.
+  const of = first(params.de);
+  const friend = of ? await friendView(env.DB, me.id, of, "calendar", "/calendrier") : null;
+  if (of && !friend) return <FriendBlocked username={of} what="son calendrier" />;
+  const userId = friend ? friend.member.id : me.id;
   const { timezone } = await getSettings(env.DB, userId);
   const today = localNow(timezone).date;
   const monthParam = first(params.mois);
@@ -45,6 +53,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     day: isDay(dayParam) && dayParam.startsWith(month) ? dayParam : !monthParam && !dayParam ? today : null,
     types: parseTypes(first(params.types)),
     action: actionParam === "vus" || actionParam === "ajouts" || actionParam === "sorties" ? actionParam : "tout",
+    of: friend?.member.username ?? null,
   };
 
   const monthTitle = new Date(`${state.month}-15T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -57,7 +66,18 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <main className="mx-auto max-w-7xl space-y-4 px-4 py-8">
       <div className="flex flex-wrap items-center gap-4">
-        <h1 className="text-3xl font-bold">Calendrier</h1>
+        <h1 className="text-3xl font-bold">
+          {friend ? (
+            <>
+              Calendrier de{" "}
+              <Link href={profileHref(friend.member.username)} className="text-sky-300 hover:underline">
+                {friend.member.username}
+              </Link>
+            </>
+          ) : (
+            "Calendrier"
+          )}
+        </h1>
         <div className="flex rounded-lg bg-white/10 p-0.5">
           <Link href={calendarHref(state, { view: "mois" })} className={tab(state.view === "mois")}>
             Mois
@@ -112,9 +132,17 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       </div>
 
       {state.view === "mois" ? (
-        <CalendarMonth state={state} {...await getMonth(env.DB, userId, state.month, { timeZone: timezone, types: state.types, action: state.action, today })} today={today} />
+        <CalendarMonth state={state} {...await getMonth(env.DB, userId, state.month, {
+            timeZone: timezone,
+            types: state.types,
+            action: state.action,
+            today,
+            friend: friend !== null,
+            showRatings: friend ? friend.privacy.ratings : true,
+            showReviews: friend ? friend.privacy.reviews : true,
+          })} today={today} />
       ) : (
-        <CalendarYear state={state} stats={await getYear(env.DB, userId, state.year, { timeZone: timezone, types: state.types })} today={today} />
+        <CalendarYear state={state} stats={await getYear(env.DB, userId, state.year, { timeZone: timezone, types: state.types, friend: friend !== null })} today={today} />
       )}
     </main>
   );

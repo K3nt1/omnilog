@@ -1,4 +1,4 @@
-// Adresse du calendrier : vue, mois / année, jour choisi et filtres (rien n'est écrit quand c'est la valeur par défaut).
+// Adresse du calendrier : vue, mois / année, jour choisi, filtres et ami (?de=pseudo) (rien n'est écrit quand c'est la valeur par défaut).
 import type { CalendarAction } from "@/lib/calendar-shared";
 import { MEDIA_TYPES, type MediaType } from "@/lib/types";
 
@@ -9,6 +9,8 @@ export interface CalendarState {
   day: string | null;
   types: MediaType[];
   action: CalendarAction;
+  /** Calendrier d'un ami (son pseudo), ou le tien. */
+  of?: string | null;
 }
 
 export function calendarHref(state: CalendarState, change: Partial<CalendarState> = {}): string {
@@ -23,6 +25,7 @@ export function calendarHref(state: CalendarState, change: Partial<CalendarState
     if (next.action !== "tout") params.set("action", next.action);
   }
   if (next.types.length < MEDIA_TYPES.length) params.set("types", next.types.join(","));
+  if (next.of) params.set("de", next.of);
   return `/calendrier?${params}`;
 }
 
