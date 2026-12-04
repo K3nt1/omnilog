@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MediaCard } from "@/components/MediaCard";
 import { FocusBanner } from "@/components/FocusBanner";
+import { TopThree } from "@/components/friends/TopThree";
+import { getTops } from "@/lib/friends";
 import { NewsList } from "@/components/NewsList";
 import { getFocusOverview, getTypeOverview, type ActivityItem } from "@/lib/browse";
 import type { LibraryCard } from "@/lib/browse-shared";
@@ -99,11 +101,13 @@ export default async function TypePage({ params }: Props) {
   const type = typeFromSlug((await params).type);
   if (!type) notFound();
   const { env } = getCloudflareContext();
-  const [overview, focus, news] = await Promise.all([
+  const [overview, focus, news, tops] = await Promise.all([
     getTypeOverview(env.DB, userId, type),
     getFocusOverview(env.DB, userId, type),
     listNews(env.DB, userId, { type, unseenOnly: true, limit: 8 }),
+    getTops(env.DB, userId, "self"),
   ]);
+  const top = (tops[type] ?? []).map((t) => t.card);
   const base = `/${TYPE_SLUGS[type]}`;
   const total = Object.values(overview.statusCounts).reduce((a, b) => a + b, 0);
   const listHref = (status: LibraryStatus | null, favorite = false) => {
@@ -158,6 +162,8 @@ export default async function TypePage({ params }: Props) {
       ) : (
         <>
           <FocusBanner overview={focus} type={type} />
+
+          <TopThree key={top.map((c) => c.entryId).join(",")} type={type} initial={top} />
 
           {news.length > 0 && (
             <section>

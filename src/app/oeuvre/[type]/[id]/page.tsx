@@ -1,3 +1,4 @@
+import { HideToggle } from "@/components/friends/HideToggle";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -336,6 +337,7 @@ export default async function FichePage({ params }: Props) {
                 {toReview && (
                   <SeasonReviewPrompt entryId={entry.id} season={toReview.season} seasonName={toReview.name} logId={toReview.logId} />
                 )}
+                <HideToggle key={String(entry.hiddenFromFriends)} entryId={entry.id} hidden={entry.hiddenFromFriends} />
               </>
             ) : (
               <AddToLibrary type={type} externalId={id} />
