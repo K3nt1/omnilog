@@ -1,3 +1,8 @@
+import { FriendsOnWork } from "@/components/friends/FriendsOnWork";
+import { HideToggle } from "@/components/friends/HideToggle";
+import { ListNotes } from "@/components/friends/ListNotes";
+import { notesFor } from "@/lib/comments";
+import { friendsOnWork } from "@/lib/friends";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -30,7 +35,10 @@ import { refreshRelease } from "@/lib/release";
 import { displayRelease } from "@/lib/release-shared";
 import { SourceError } from "@/lib/sources/http";
 import { isFicheId, isManualId, sourceOf, yearOf, type MediaType } from "@/lib/types";
-import { manualSeasons } from "@/lib/manual";
+import { canEditManual, manualSeasons } from "@/lib/manual";
+import { requirePageUser } from "@/lib/auth";
+import { withUsage } from "@/lib/api-usage";
+import type { CurrentUser } from "@/lib/user";
 
 export const dynamic = "force-dynamic";
 
@@ -41,16 +49,24 @@ const SOURCE_NAME: Record<MediaType, string> = { movie: "TMDB", tv: "TMDB", anim
 const REGION_NAMES: Record<string, string> = { CY: "Chypre", FR: "France", BE: "Belgique", CH: "Suisse", CA: "Canada" };
 
 async function load(slug: string, id: string) {
+  const user = await requirePageUser();
+  const { env } = getCloudflareContext();
+  return withUsage(env.DB, user.id, "fiche", () => loadFiche(user, slug, id));
+}
+
+async function loadFiche(user: CurrentUser, slug: string, id: string) {
+  const userId = user.id;
   const type = typeFromSlug(slug);
   if (!type || !isFicheId(id)) return null;
   const { env } = getCloudflareContext();
-  const stored = await getStoredFiche(env.DB, type, id);
+  const stored = await getStoredFiche(env.DB, userId, type, id);
   // Œuvre ajoutée à la main : aucune source à interroger, la fiche vient de la base.
   if (isManualId(id)) {
     if (!stored.media) return null;
     const seasons = type === "tv" ? await manualSeasons(env.DB, stored.media.id) : [];
     const fiche = ficheFromStore(type, id, stored.media, seasons);
-    return { type, stored, fiche, sourceError: null, statuses: new Map(), release: null, manual: true };
+    const addedBy = stored.media.addedBy === null ? "un compte supprimé" : stored.media.addedBy === userId ? "toi" : (stored.media.addedByName ?? "un ami");
+    return { type, stored, fiche, sourceError: null, statuses: new Map(), release: null, manual: true, addedBy, canEdit: canEditManual(user, stored.media.addedBy) };
   }
   let fiche: MediaFiche | null = null;
   let sourceError: string | null = null;
@@ -61,16 +77,16 @@ async function load(slug: string, id: string) {
     sourceError = error instanceof SourceError ? error.message : `${SOURCE_NAME[type]} : erreur inattendue`;
     console.error("Fiche en échec", type, id, error);
   }
-  if (!fiche && !stored.media) return { type, stored, fiche: null, sourceError, statuses: new Map(), release: null, manual: false };
+  if (!fiche && !stored.media) return { type, stored, fiche: null, sourceError, statuses: new Map(), release: null, manual: false, addedBy: null, canEdit: false };
   const related = fiche?.related.flatMap((g) => g.works) ?? [];
   // Prochaine sortie : mise à jour en base pour une œuvre enregistrée (vignettes, bandeau), sinon celle de la source.
   const [statuses, release] = await Promise.all([
-    related.length > 0 ? getLibraryStatuses(env.DB, related) : Promise.resolve(new Map()),
+    related.length > 0 ? getLibraryStatuses(env.DB, userId, related) : Promise.resolve(new Map()),
     stored.media && fiche
       ? refreshRelease(env, type, { ...stored.media, externalId: id }, fiche)
       : Promise.resolve(fiche?.nextRelease ?? displayRelease(stored.media?.release)),
   ]);
-  return { type, stored, fiche, sourceError, statuses, release, manual: false };
+  return { type, stored, fiche, sourceError, statuses, release, manual: false, addedBy: null, canEdit: false };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -226,7 +242,7 @@ export default async function FichePage({ params }: Props) {
   const { type: slug, id } = await params;
   const data = await load(slug, id);
   if (!data) notFound();
-  const { type, stored, sourceError, statuses, release, manual } = data;
+  const { type, stored, sourceError, statuses, release, manual, addedBy, canEdit } = data;
 
   if (!data.fiche && !stored.media) {
     return (
@@ -239,6 +255,15 @@ export default async function FichePage({ params }: Props) {
 
   const f = data.fiche ?? ficheFromStore(type, id, stored.media!);
   const entry = stored.entry;
+  const me = await requirePageUser();
+  const db = getCloudflareContext().env.DB;
+  const friends = stored.media ? await friendsOnWork(db, me.id, stored.media.id) : [];
+  // Petits mots : ceux laissés sur ton œuvre, et ceux sur l'œuvre de chaque ami.
+  const [myNotes, ...friendNotes] = await Promise.all([
+    entry ? notesFor(db, me.id, entry.id, true) : Promise.resolve([]),
+    ...friends.map((fr) => notesFor(db, me.id, fr.entryId, false)),
+  ]);
+  const notesByEntry = Object.fromEntries(friends.map((fr, i) => [fr.entryId, friendNotes[i]]));
   const poster = entry?.customPosterUrl ?? stored.media?.posterUrl ?? f.posterUrl;
   const backdrop = entry?.customBackdropUrl ?? f.backdropUrl ?? stored.media?.backdropUrl;
   const year = yearOf(f.releaseDate);
@@ -289,7 +314,7 @@ export default async function FichePage({ params }: Props) {
                   {TYPE_LABELS[type]}
                 </Link>
                 {entry?.isFocus && (entry.drawnAt ? " · 🎲 Tiré au sort" : " · 🎯 En ce moment")}
-                {manual && " · ✎ Ajoutée à la main"}
+                {manual && ` · ✎ Ajoutée à la main par ${addedBy}`}
               </p>
               <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{f.title}</h1>
               {f.originalTitle && <p className="mt-1 text-lg text-white/60">{f.originalTitle}</p>}
@@ -325,6 +350,7 @@ export default async function FichePage({ params }: Props) {
                 {toReview && (
                   <SeasonReviewPrompt entryId={entry.id} season={toReview.season} seasonName={toReview.name} logId={toReview.logId} />
                 )}
+                <HideToggle key={String(entry.hiddenFromFriends)} entryId={entry.id} hidden={entry.hiddenFromFriends} />
               </>
             ) : (
               <AddToLibrary type={type} externalId={id} />
@@ -365,6 +391,7 @@ export default async function FichePage({ params }: Props) {
                 journalCount={stored.journal.length + stored.seasonReviews.length}
                 sourcePoster={f.posterUrl ?? stored.media.posterUrl}
                 sourceBackdrop={f.backdropUrl ?? stored.media.backdropUrl}
+                canEditManual={canEdit}
                 manual={
                   manual
                     ? {
@@ -571,6 +598,15 @@ export default async function FichePage({ params }: Props) {
             />
           </Section>
         )}
+
+        {entry && myNotes.length > 0 && (
+          <section id="petits-mots" className="scroll-mt-24">
+            <h2 className="mb-3 text-xl font-semibold">Petits mots de mes amis</h2>
+            <ListNotes entryId={entry.id} notes={myNotes} canWrite={false} />
+          </section>
+        )}
+
+        <FriendsOnWork friends={friends} type={type} notes={notesByEntry} />
 
         <Journal
           lines={stored.journal}

@@ -2,7 +2,7 @@
 // Uniquement des lectures : aucune écriture D1.
 import { getOwnedFacets, ownedCondition, type OwnedFacet } from "./ownership";
 import { cachedVersioned, getVersions, type DataVersions } from "./data-version";
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 import { groupGenres, rawGenresFor } from "./genres";
 import { normalizeSearch } from "./search-text";
 import {
@@ -147,9 +147,9 @@ const DATED_LOG = "p.undated = 0 AND p.kind <> 'pause'";
 type FacetKey = "type" | "status" | "genre" | "year" | "watchYear" | "tag" | "platform";
 
 /** Conditions SQL des filtres ; `skip` retire un filtre (pour les compteurs de ce filtre). */
-function buildWhere(q: LibraryQuery, skip?: FacetKey): Where {
+function buildWhere(q: LibraryQuery, userId: UserId, skip?: FacetKey): Where {
   const clauses = ["l.user_id = ?"];
-  const params: unknown[] = [CURRENT_USER_ID];
+  const params: unknown[] = [userId];
   if (q.type && skip !== "type") {
     clauses.push("l.media_type = ?");
     params.push(q.type);
@@ -255,13 +255,13 @@ const needsJournal = (q: LibraryQuery) => Boolean(q.watchYear || q.tag || q.with
  * Gardés jusqu'au prochain changement de la bibliothèque (ou du journal si un filtre en dépend) ; sans filtre
  * sur media, ils ne lisent que l'index idx_library_user_type_status.
  */
-async function getFilteredCounts(db: D1Database, q: LibraryQuery, v: DataVersions): Promise<{ statusRows: FacetRow[]; typeRows: FacetRow[] }> {
+async function getFilteredCounts(db: D1Database, userId: UserId, q: LibraryQuery, v: DataVersions): Promise<{ statusRows: FacetRow[]; typeRows: FacetRow[] }> {
   // Une seule requête « type × statut » avec les autres filtres : les compteurs de statut (filtre de type appliqué)
   // et de type (filtre de statut appliqué) s'en déduisent exactement. Changer de statut ou de type réutilise le cache.
   const others: LibraryQuery = { ...q, type: null, status: null, page: 1 };
   const filters = { ...others, sort: q.sort === "visionnages" ? q.sort : "activite", direction: "desc" };
-  const matrix = await cachedVersioned(db, `lib:matrice:${JSON.stringify(filters)}`, [v.library, needsJournal(q) ? v.journal : 0], async () => {
-    const where = buildWhere(others);
+  const matrix = await cachedVersioned(db, userId, `lib:matrice:${JSON.stringify(filters)}`, [v.library, needsJournal(q) ? v.journal : 0], async () => {
+    const where = buildWhere(others, userId);
     // Sans filtre sur media : l'index (user_id, media_type, list_status) suffit, aucune ligne de table lue
     // pour les filtres simples.
     const from = needsMedia(q) ? "library_entries l JOIN media m ON m.id = l.media_id" : "library_entries l INDEXED BY idx_library_user_type_status";
@@ -288,6 +288,7 @@ async function getFilteredCounts(db: D1Database, q: LibraryQuery, v: DataVersion
  */
 async function getTypeFacets(
   db: D1Database,
+  userId: UserId,
   type: MediaType | null,
   v: DataVersions,
 ): Promise<{ genreRows: FacetRow[]; yearRows: FacetRow[]; watchRows: FacetRow[]; tagRows: FacetRow[]; platformRows: FacetRow[] }> {
@@ -295,7 +296,7 @@ async function getTypeFacets(
   // changer de page de type ne relit rien. Chaque œuvre n'a qu'un type, donc les sommes sont exactes.
   type TypedRow = { type: MediaType; key: string; n: number };
   const base = "l.user_id = ?";
-  const catalog = cachedVersioned(db, "lib:catalogue", [v.catalog], async () => {
+  const catalog = cachedVersioned(db, userId, "lib:catalogue", [v.catalog], async () => {
     const [genreRows, yearRows, platformRows] = await db.batch<TypedRow>([
       db
         .prepare(
@@ -303,25 +304,26 @@ async function getTypeFacets(
            FROM library_entries l JOIN media m ON m.id = l.media_id, json_each(m.extra_json, '$.genres') g
            WHERE ${base} GROUP BY l.media_type, g.value`,
         )
-        .bind(CURRENT_USER_ID),
+        .bind(userId),
       db
         .prepare(
           `SELECT l.media_type AS type, substr(m.release_date, 1, 4) AS key, COUNT(*) AS n FROM library_entries l JOIN media m ON m.id = l.media_id
            WHERE ${base} AND m.release_date IS NOT NULL GROUP BY l.media_type, key`,
         )
-        .bind(CURRENT_USER_ID),
+        .bind(userId),
       db
         .prepare(
           `SELECT l.media_type AS type, pf.value AS key, COUNT(*) AS n
            FROM library_entries l JOIN media m ON m.id = l.media_id, json_each(m.extra_json, '$.platforms') pf
            WHERE ${base} AND l.media_type = 'game' GROUP BY pf.value`,
         )
-        .bind(CURRENT_USER_ID),
+        .bind(userId),
     ]);
     return { genreRows: genreRows.results, yearRows: yearRows.results, platformRows: platformRows.results };
   });
   const watch = cachedVersioned(
     db,
+    userId,
     "lib:visionnages",
     [v.catalog, new Date().toISOString().slice(0, 10)],
     async () =>
@@ -336,12 +338,12 @@ async function getTypeFacets(
              ) w JOIN library_entries l ON l.id = w.entry_id
              WHERE ${base} GROUP BY l.media_type, w.y`,
           )
-          .bind(CURRENT_USER_ID, CURRENT_USER_ID)
+          .bind(userId, userId)
           .all<TypedRow>()
       ).results,
     86400_000,
   );
-  const tags = cachedVersioned(db, "lib:tags", [v.catalog, v.tags], async () =>
+  const tags = cachedVersioned(db, userId, "lib:tags", [v.catalog, v.tags], async () =>
     (
       await db
         .prepare(
@@ -350,7 +352,7 @@ async function getTypeFacets(
            FROM progress_log p INDEXED BY idx_progress_tags JOIN library_entries l ON l.id = p.entry_id, json_each(p.tags_json) t
            WHERE p.tags_json IS NOT NULL AND +l.user_id = ? GROUP BY l.media_type, t.value`,
         )
-        .bind(CURRENT_USER_ID)
+        .bind(userId)
         .all<TypedRow>()
     ).results,
   );
@@ -377,28 +379,29 @@ async function getTypeFacets(
  * `pageSize` dépend de l'affichage (petites affiches = plus d'œuvres par page).
  */
 /** Plateformes des jeux de ta bibliothèque, les plus fréquentes d'abord : celles du filtre « Plateforme ». */
-export async function getGamePlatforms(db: D1Database): Promise<string[]> {
-  const facets = await getTypeFacets(db, "game", await getVersions(db));
+export async function getGamePlatforms(db: D1Database, userId: UserId): Promise<string[]> {
+  const facets = await getTypeFacets(db, userId, "game", await getVersions(db, userId));
   return facets.platformRows.map((r) => r.key);
 }
 
-export async function getLibraryPage(db: D1Database, q: LibraryQuery, pageSize = PAGE_SIZE): Promise<LibraryPage> {
-  const versions = await getVersions(db);
+export async function getLibraryPage(db: D1Database, userId: UserId, q: LibraryQuery, pageSize = PAGE_SIZE): Promise<LibraryPage> {
+  const versions = await getVersions(db, userId);
   // Page entière gardée jusqu'au prochain changement (une heure au plus, pour les sorties sur les vignettes).
   return cachedVersioned(
     db,
+    userId,
     `lib:page:${pageSize}:${JSON.stringify(q)}`,
     [versions.catalog, versions.library, versions.journal, versions.tags],
-    () => computeLibraryPage(db, q, pageSize, versions),
+    () => computeLibraryPage(db, userId, q, pageSize, versions),
     3600_000,
   );
 }
 
-async function computeLibraryPage(db: D1Database, q: LibraryQuery, pageSize: number, versions: DataVersions): Promise<LibraryPage> {
+async function computeLibraryPage(db: D1Database, userId: UserId, q: LibraryQuery, pageSize: number, versions: DataVersions): Promise<LibraryPage> {
   const [counts, facets, owned] = await Promise.all([
-    getFilteredCounts(db, q, versions),
-    getTypeFacets(db, q.type, versions),
-    q.type === "game" ? getOwnedFacets(db, versions) : Promise.resolve([]),
+    getFilteredCounts(db, userId, q, versions),
+    getTypeFacets(db, userId, q.type, versions),
+    q.type === "game" ? getOwnedFacets(db, userId, versions) : Promise.resolve([]),
   ]);
   const { statusRows, typeRows } = counts;
   const { genreRows, yearRows, watchRows, tagRows, platformRows } = facets;
@@ -413,7 +416,7 @@ async function computeLibraryPage(db: D1Database, q: LibraryQuery, pageSize: num
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(Math.max(1, q.page), pageCount);
 
-  const where = buildWhere(q);
+  const where = buildWhere(q, userId);
   const direction = q.direction === "asc" ? "ASC" : "DESC";
   const { results } = await db
     .prepare(
@@ -449,31 +452,11 @@ async function computeLibraryPage(db: D1Database, q: LibraryQuery, pageSize: num
 // Page d'un type (/films, /series…)
 // ---------------------------------------------------------------------
 
-export interface ActivityItem {
-  /** « log » = une ligne du journal ; « done » = œuvre terminée sans journal (dates MAL, films vus sans date). */
-  kind: "log" | "done";
-  at: string;
-  logKind: string | null;
-  season: number | null;
-  episode: number | null;
-  chapter: number | null;
-  volume: number | null;
-  logRating: number | null;
-  /** Épisode (titre Letterboxd « Sherlock: The Great Game ») ou point d'avancée d'une session de jeu. */
-  note: string | null;
-  /** Durée d'une session de jeu, en minutes. */
-  minutes: number | null;
-  /** Ajouté sans date de visionnage. */
-  undated: boolean;
-  card: LibraryCard;
-}
-
 export interface TypeOverview {
   statusCounts: Record<LibraryStatus, number>;
   favoriteCount: number;
   rows: Record<LibraryStatus, LibraryCard[]>;
   favorites: LibraryCard[];
-  activity: ActivityItem[];
 }
 
 /** Ordre de chaque rangée : terminés par date de fin, watchlist par date d'ajout, le reste par activité. */
@@ -483,24 +466,23 @@ const ROW_ORDER = `CASE l.list_status
   WHEN 'wishlist' THEN l.created_at
   ELSE ${LAST_ACTIVITY} END`;
 
-/** Tout ce qu'affiche la page d'un type, en une seule série de 4 requêtes. */
 /**
- * Page d'un type, gardée jusqu'au prochain changement de la bibliothèque ou du journal, et une heure au plus
+ * Page d'un type (sauf l'activité, dans activity.ts), en une seule série de 3 requêtes, gardée jusqu'au prochain changement de la bibliothèque ou du journal, et une heure au plus
  * (sorties affichées sur les vignettes).
  */
-export async function getTypeOverview(db: D1Database, type: MediaType): Promise<TypeOverview> {
-  const v = await getVersions(db);
-  return cachedVersioned(db, `type:${type}`, [v.library, v.journal], () => computeTypeOverview(db, type), 3600_000);
+export async function getTypeOverview(db: D1Database, userId: UserId, type: MediaType): Promise<TypeOverview> {
+  const v = await getVersions(db, userId);
+  return cachedVersioned(db, userId, `type:${type}`, [v.library, v.journal], () => computeTypeOverview(db, userId, type), 3600_000);
 }
 
-async function computeTypeOverview(db: D1Database, type: MediaType): Promise<TypeOverview> {
-  const [counts, rows, favorites, activity] = await db.batch<Record<string, unknown>>([
+async function computeTypeOverview(db: D1Database, userId: UserId, type: MediaType): Promise<TypeOverview> {
+  const [counts, rows, favorites] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT l.list_status AS key, COUNT(*) AS n, SUM(l.is_favorite) AS fav FROM library_entries l
          WHERE l.user_id = ? AND l.media_type = ? GROUP BY l.list_status`,
       )
-      .bind(CURRENT_USER_ID, type),
+      .bind(userId, type),
     db
       .prepare(
         `SELECT * FROM (
@@ -510,30 +492,14 @@ async function computeTypeOverview(db: D1Database, type: MediaType): Promise<Typ
            WHERE l.user_id = ? AND l.media_type = ?
          ) WHERE rn <= ?`,
       )
-      .bind(CURRENT_USER_ID, type, ROW_SIZE),
+      .bind(userId, type, ROW_SIZE),
     db
       .prepare(
         `SELECT ${CARD_COLUMNS} FROM library_entries l JOIN media m ON m.id = l.media_id
          WHERE l.user_id = ? AND l.media_type = ? AND l.is_favorite = 1
          ORDER BY l.rating DESC NULLS LAST, ${LAST_ACTIVITY} DESC LIMIT ?`,
       )
-      .bind(CURRENT_USER_ID, type, ROW_SIZE),
-    db
-      .prepare(
-        `SELECT * FROM (
-           SELECT 'log' AS item_kind, p.logged_at AS at, p.kind AS log_kind, p.season, p.episode, p.chapter, p.volume AS log_volume,
-                  p.rating AS log_rating, p.note AS log_note, p.duration_minutes AS log_minutes, p.undated AS log_undated, ${CARD_COLUMNS}
-           FROM progress_log p
-           JOIN library_entries l ON l.id = p.entry_id JOIN media m ON m.id = l.media_id
-           WHERE l.user_id = ?1 AND l.media_type = ?2 AND p.kind <> 'pause'
-           UNION ALL
-           SELECT 'done', l.completed_at, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, ${CARD_COLUMNS}
-           FROM library_entries l JOIN media m ON m.id = l.media_id
-           WHERE l.user_id = ?1 AND l.media_type = ?2 AND l.completed_at IS NOT NULL
-             AND NOT EXISTS (SELECT 1 FROM progress_log p WHERE p.entry_id = l.id)
-         ) ORDER BY at DESC LIMIT 12`,
-      )
-      .bind(CURRENT_USER_ID, type),
+      .bind(userId, type, ROW_SIZE),
   ]);
 
   const statusCounts = zeroCounts(LIBRARY_STATUSES);
@@ -549,39 +515,11 @@ async function computeTypeOverview(db: D1Database, type: MediaType): Promise<Typ
   >;
   for (const row of rows.results as unknown as CardRow[]) byStatus[row.status].push(toCard(row));
 
-  type ActivityRow = CardRow & {
-    item_kind: "log" | "done";
-    at: string;
-    log_kind: string | null;
-    season: number | null;
-    episode: number | null;
-    chapter: number | null;
-    log_volume: number | null;
-    log_rating: number | null;
-    log_note: string | null;
-    log_minutes: number | null;
-    log_undated: number;
-  };
-
   return {
     statusCounts,
     favoriteCount,
     rows: byStatus,
     favorites: (favorites.results as unknown as CardRow[]).map(toCard),
-    activity: (activity.results as unknown as ActivityRow[]).map((row) => ({
-      kind: row.item_kind,
-      at: row.at,
-      logKind: row.log_kind,
-      season: row.season,
-      episode: row.episode,
-      chapter: row.chapter,
-      volume: row.log_volume,
-      logRating: row.log_rating,
-      note: row.log_note,
-      minutes: row.log_minutes,
-      undated: row.log_undated === 1,
-      card: toCard(row),
-    })),
   };
 }
 
@@ -598,15 +536,15 @@ export interface FocusOverview {
 
 /** Focus actuels (d'un type, ou de tous) et taille des watchlists / backlogs : 2 requêtes. */
 /** Focus et compteurs du backlog, gardés jusqu'au prochain changement (une heure au plus, pour les sorties). */
-export async function getFocusOverview(db: D1Database, type: MediaType | null = null): Promise<FocusOverview> {
-  const v = await getVersions(db);
-  return cachedVersioned(db, `focus:${type ?? "tout"}`, [v.library, v.journal], () => computeFocusOverview(db, type), 3600_000);
+export async function getFocusOverview(db: D1Database, userId: UserId, type: MediaType | null = null): Promise<FocusOverview> {
+  const v = await getVersions(db, userId);
+  return cachedVersioned(db, userId, `focus:${type ?? "tout"}`, [v.library, v.journal], () => computeFocusOverview(db, userId, type), 3600_000);
 }
 
-async function computeFocusOverview(db: D1Database, type: MediaType | null): Promise<FocusOverview> {
+async function computeFocusOverview(db: D1Database, userId: UserId, type: MediaType | null): Promise<FocusOverview> {
   const typeFilter = type ? "AND l.media_type = ?" : "";
   const typeParams = type ? [type] : [];
-  const versions = await getVersions(db);
+  const versions = await getVersions(db, userId);
   const [focusRows, planned] = await Promise.all([
     db
       .prepare(
@@ -614,11 +552,11 @@ async function computeFocusOverview(db: D1Database, type: MediaType | null): Pro
          JOIN library_entries l ON l.id = fo.entry_id JOIN media m ON m.id = l.media_id
          WHERE fo.user_id = ? ${typeFilter}`,
       )
-      .bind(CURRENT_USER_ID, ...typeParams)
+      .bind(userId, ...typeParams)
       .all(),
     // Taille du backlog par type : ne dépend que des statuts, gardée jusqu'au prochain changement de la bibliothèque
     // (une session notée ne la fait pas recalculer).
-    cachedVersioned(db, "backlog:compteurs", [versions.library], async () =>
+    cachedVersioned(db, userId, "backlog:compteurs", [versions.library], async () =>
       (
         await db
           .prepare(
@@ -627,7 +565,7 @@ async function computeFocusOverview(db: D1Database, type: MediaType | null): Pro
              WHERE l.user_id = ? AND l.media_type IN (${MEDIA_TYPES.map(() => "?").join(", ")}) AND l.list_status = 'planned'
              GROUP BY l.media_type`,
           )
-          .bind(CURRENT_USER_ID, ...MEDIA_TYPES)
+          .bind(userId, ...MEDIA_TYPES)
           .all<{ key: MediaType; n: number }>()
       ).results,
     ),

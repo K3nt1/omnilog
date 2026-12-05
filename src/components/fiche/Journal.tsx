@@ -8,6 +8,7 @@ import type { MediaType } from "@/lib/types";
 import { htmlToPlain, RichText } from "../RichText";
 import { useAction } from "../useAction";
 import type { SeasonReviewLine } from "@/lib/season-reviews";
+import { CommentThread } from "../friends/CommentThread";
 import { LineForm } from "./LineForm";
 import { SeasonReviewItem, seasonTitle } from "./SeasonReviews";
 
@@ -97,6 +98,11 @@ export function Journal({
               return (
                 <li key={`saison-${r.id}`} className="px-4 py-3">
                   <SeasonReviewItem review={r} prefix={seasonTitle(r.season, seasonNames[r.season])} />
+                  {r.review && (
+                    <div className="mt-1.5">
+                      <CommentThread target={`s${r.id}`} count={r.comments} />
+                    </div>
+                  )}
                 </li>
               );
             }
@@ -145,6 +151,7 @@ export function Journal({
                   <>
                     {line.kind === "session" && line.note && <p className="text-white/70">Où j&apos;en suis : {line.note}</p>}
                     {line.review && <RichText text={line.review} className="text-white/80" />}
+                    {line.review && <CommentThread target={`l${line.id}`} count={line.comments} />}
                     {line.tags.length > 0 && (
                       <ul className="flex flex-wrap gap-1.5">
                         {line.tags.map((t) => (

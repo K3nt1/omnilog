@@ -1,0 +1,21 @@
+// Comptes (migration 0023) : l'identifiant d'un compte est un type à part, pour que le vérificateur de types
+// refuse un nombre quelconque (un identifiant d'œuvre ou d'entrée passé par erreur à la place du compte).
+
+export type UserId = number & { readonly __brand: "UserId" };
+
+/** Seul endroit où un nombre devient un compte : la ligne users vient d'être lue (ou c'est un test). */
+export const asUserId = (id: number) => id as UserId;
+
+/** Le compte d'origine (migration 0002) : le tien. */
+export const OWNER_USER_ID = asUserId(1);
+
+export interface CurrentUser {
+  id: UserId;
+  email: string;
+  /** null tant que le pseudo n'est pas choisi (page « Choisis ton pseudo », PR 1b). */
+  username: string | null;
+  isAdmin: boolean;
+}
+
+/** Pseudo valide : 3 à 20 caractères, lettres, chiffres, « _ », « - » et « . ». */
+export const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,20}$/u;

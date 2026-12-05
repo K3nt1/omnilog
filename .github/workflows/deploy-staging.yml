@@ -36,3 +36,6 @@ jobs:
         run: |
           npx opennextjs-cloudflare build
           npx opennextjs-cloudflare deploy -- --env=staging
+
+      - name: Déploiement de la page « Demander un accès » (staging)
+        run: npx wrangler deploy -c workers/demande/wrangler.jsonc --env staging

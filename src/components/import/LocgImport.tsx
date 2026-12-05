@@ -7,6 +7,7 @@ import { IMPORT_BATCH_SIZE, type ComicCandidate, type ImportItemResult, type Loc
 import { readZipTextFiles } from "@/lib/import/unzip";
 import { readXlsxRows } from "@/lib/import/xlsx";
 import type { SearchResponse } from "@/lib/types";
+import { Ext, ImportGuide, Ui } from "./ImportGuide";
 
 const STATUS_LABELS: Record<ImportItemResult["status"], string> = {
   imported: "importées",
@@ -78,11 +79,30 @@ export function LocgImport({ disabled }: { disabled: boolean }) {
 
   return (
     <>
-      <section className="mb-8 rounded-xl border border-white/10 p-5">
+      <section id="locg" className="mb-8 scroll-mt-20 rounded-xl border border-white/10 p-5">
         <h2 className="mb-1 text-xl font-semibold">League of Comic Geeks</h2>
-        <p className="mb-4 text-sm text-white/60">
-          Le fichier Excel (.xlsx) de l&apos;export de ta collection. Seuls les numéros lus et leurs notes sont repris.
-        </p>
+        <p className="mb-3 text-sm text-white/60">Comics : le fichier Excel (.xlsx) de l&apos;export de tes comics.</p>
+        <ImportGuide
+          time="2 minutes pour l'export, puis environ 3 minutes par centaine de séries pour l'import."
+          steps={[
+            <>
+              Sur <Ext href="https://leagueofcomicgeeks.com">leagueofcomicgeeks.com</Ext> (le site, pas l&apos;application), connecté,
+              ouvre le menu <Ui>Comics</Ui> en haut puis <Ui>Bulk Import/Export</Ui>.
+            </>,
+            <>
+              Tout en bas de la page, clique sur <Ui>Export My Comics</Ui> : un fichier Excel (.xlsx) se télécharge.
+            </>,
+            <>
+              Choisis-le ci-dessous, puis <Ui>Importer</Ui>. Les séries reconnues sans certitude sont proposées « à valider ».
+            </>,
+          ]}
+          imported="numéros lus et leurs notes, regroupés par série ; le statut de la série en découle (lue si tous ses numéros le sont et qu'elle est terminée, sinon en cours)."
+          notImported="collection possédée, pull list et wish list sans lecture."
+          help={[
+            <>Une série n&apos;est pas reconnue : cherche-la autrement dans l&apos;écran « À valider », ou ignore-la.</>,
+            <>Tu peux refaire l&apos;export et l&apos;import plus tard : les numéros déjà lus ne sont pas dupliqués.</>,
+          ]}
+        />
         <input
           type="file"
           accept=".xlsx"

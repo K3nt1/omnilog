@@ -10,10 +10,13 @@ import {
   type BilanWork,
 } from "./bilan-shared";
 import { ficheHref } from "./labels";
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 import { localNow } from "./local-time";
 import { cachedVersioned, getVersions } from "./data-version";
 import { MEDIA_TYPES, type MediaType } from "./types";
+
+/** Entrées d'un compte ; vues par un ami (`friend`) : sans celles qu'il a masquées. */
+const ownedBy = (friend: boolean) => (friend ? "+l.user_id = ? AND l.hidden_from_friends = 0" : "+l.user_id = ?");
 
 /** Décalage (minutes) du fuseau à un instant donné. */
 function offsetAt(timeZone: string, at: Date): number {
@@ -115,7 +118,8 @@ interface WorkRow {
 }
 
 /** Calcul complet du bilan (sans cache). */
-export async function computeBilan(db: D1Database, year: number, timeZone: string): Promise<BilanData> {
+export async function computeBilan(db: D1Database, userId: UserId, year: number, timeZone: string, friend = false): Promise<BilanData> {
+  const mine = ownedBy(friend);
   const first = `${year}-01-01`;
   const next = `${year + 1}-01-01`;
   const from = new Date(Date.parse(`${first}T00:00:00Z`) - 86400_000).toISOString();
@@ -128,7 +132,7 @@ export async function computeBilan(db: D1Database, year: number, timeZone: strin
       .prepare(
         `WITH active AS (
            SELECT DISTINCT p.entry_id FROM progress_log p JOIN library_entries l ON l.id = p.entry_id
-           WHERE +l.user_id = ? AND p.undated = 0 AND p.kind <> 'pause' AND p.logged_at >= ? AND p.logged_at < ?
+           WHERE ${mine} AND p.undated = 0 AND p.kind <> 'pause' AND p.logged_at >= ? AND p.logged_at < ?
          ),
          ranked AS (
            SELECT p.id, p.entry_id, p.kind, p.logged_at, p.undated, p.duration_minutes,
@@ -146,25 +150,25 @@ export async function computeBilan(db: D1Database, year: number, timeZone: strin
          WHERE x.d >= ? AND x.d < ?
          ORDER BY x.d, x.logged_at, x.id`,
       )
-      .bind(CURRENT_USER_ID, from, to, ...day.params, from, to, first, next),
+      .bind(userId, from, to, ...day.params, from, to, first, next),
     // Dates de fin saisies sans activité au journal ce jour-là (comme le calendrier).
     db
       .prepare(
         `SELECT l.id AS e, l.media_type AS t, 'complete' AS k, substr(l.completed_at, 1, 10) AS d, NULL AS mn, 0 AS a
          FROM library_entries l
-         WHERE +l.user_id = ? AND l.completed_at >= ? AND l.completed_at < ?
+         WHERE ${mine} AND l.completed_at >= ? AND l.completed_at < ?
            AND NOT (l.media_type = 'comic' AND l.follows_series = 0) AND l.substatus IS NOT 'played'
            AND NOT EXISTS (SELECT 1 FROM progress_log p WHERE p.entry_id = l.id AND p.kind IN ('complete', 'movie')
                            AND substr(p.logged_at, 1, 10) = substr(l.completed_at, 1, 10))`,
       )
-      .bind(CURRENT_USER_ID, first, next),
+      .bind(userId, first, next),
     // Saisons notées dans l'année (datées), avec leur nom TMDB : la note la plus récente de chaque saison compte.
     db
       .prepare(
         `WITH dated AS (
            SELECT r.id, r.entry_id, r.season, r.rating, r.logged_at, ${day.sql} AS d
            FROM season_reviews r JOIN library_entries l ON l.id = r.entry_id
-           WHERE +l.user_id = ? AND r.undated = 0 AND r.rating IS NOT NULL AND r.logged_at >= ? AND r.logged_at < ?
+           WHERE ${mine} AND r.undated = 0 AND r.rating IS NOT NULL AND r.logged_at >= ? AND r.logged_at < ?
          )
          SELECT x.entry_id AS e, x.season AS s, x.rating AS rt, x.d, ms.name AS nm
          FROM dated x JOIN library_entries l ON l.id = x.entry_id
@@ -172,7 +176,7 @@ export async function computeBilan(db: D1Database, year: number, timeZone: strin
          WHERE x.d >= ? AND x.d < ?
          ORDER BY x.logged_at DESC, x.id DESC`,
       )
-      .bind(...day.params, CURRENT_USER_ID, from, to, first, next),
+      .bind(...day.params, userId, from, to, first, next),
   ]);
   const rows = [...logs.results, ...completions.results].sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0));
 
@@ -186,9 +190,9 @@ export async function computeBilan(db: D1Database, year: number, timeZone: strin
       .prepare(
         `SELECT l.id, l.media_type, l.rating, l.list_status, m.title, COALESCE(l.custom_poster_url, m.poster_url) AS poster_url, m.external_id
          FROM library_entries l JOIN media m ON m.id = l.media_id
-         WHERE l.id IN (SELECT value FROM json_each(?)) AND +l.user_id = ?`,
+         WHERE l.id IN (SELECT value FROM json_each(?)) AND ${mine}`,
       )
-      .bind(JSON.stringify(ids), CURRENT_USER_ID)
+      .bind(JSON.stringify(ids), userId)
       .all<WorkRow>();
     for (const w of results) works.set(w.id, w);
   }
@@ -293,21 +297,25 @@ export async function computeBilan(db: D1Database, year: number, timeZone: strin
 }
 
 /** Bilan de l'année, gardé jusqu'au prochain changement du journal ou de la bibliothèque. */
-export async function getBilan(db: D1Database, year: number, timeZone: string): Promise<BilanData> {
-  const v = await getVersions(db);
-  return cachedVersioned(db, `bilan:${year}:${timeZone}`, [v.journal, v.library], () => computeBilan(db, year, timeZone));
+export async function getBilan(db: D1Database, userId: UserId, year: number, timeZone: string, friend = false): Promise<BilanData> {
+  const v = await getVersions(db, userId);
+  // Vu par un ami : sans les œuvres masquées, gardé à part.
+  return cachedVersioned(db, userId, `bilan:${year}:${timeZone}${friend ? ":amis" : ""}`, [v.journal, v.library], () =>
+    computeBilan(db, userId, year, timeZone, friend),
+  );
 }
 
 /** Années avec au moins une activité datée (sélecteur d'années). */
-export async function bilanYears(db: D1Database): Promise<number[]> {
-  const v = await getVersions(db);
-  return cachedVersioned(db, "bilan:annees", [v.journal], async () => {
+export async function bilanYears(db: D1Database, userId: UserId, friend = false): Promise<number[]> {
+  const mine = ownedBy(friend);
+  const v = await getVersions(db, userId);
+  return cachedVersioned(db, userId, `bilan:annees${friend ? ":amis" : ""}`, [v.journal], async () => {
     const { results } = await db
       .prepare(
         `SELECT DISTINCT CAST(substr(p.logged_at, 1, 4) AS INTEGER) AS y FROM progress_log p JOIN library_entries l ON l.id = p.entry_id
-         WHERE l.user_id = ? AND p.undated = 0 AND p.kind <> 'pause' ORDER BY y`,
+         WHERE ${mine} AND p.undated = 0 AND p.kind <> 'pause' ORDER BY y`,
       )
-      .bind(CURRENT_USER_ID)
+      .bind(userId)
       .all<{ y: number }>();
     return results.map((r) => r.y).filter((y) => y >= 1970);
   });

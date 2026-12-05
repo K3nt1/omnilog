@@ -10,14 +10,16 @@ const TYPE_ICONS: Record<MediaType, string> = { movie: "🎬", tv: "📺", anime
 const TYPE_LINKS = MEDIA_TYPES.map((t) => ({ type: t, href: `/${TYPE_SLUGS[t]}`, label: TYPE_LABELS[t], icon: TYPE_ICONS[t] }));
 /** Entrées du menu « Plus » (téléphone) et de la roue (ordinateur) : pages moins fréquentes. */
 const TOOLS = [
+  { href: "/amis", label: "Amis", icon: "👥" },
   { href: "/bilan", label: "Bilan", icon: "🎁" },
   { href: "/import", label: "Importer", icon: "⬇" },
   { href: "/reglages", label: "Réglages", icon: "⚙" },
+  { href: "/compte", label: "Mon compte", icon: "👤" },
 ];
 
-/** Nouveautés pas encore vues, relues à chaque changement de page et après « Vu » (événement de useAction). */
-function useNewsCount(pathname: string): number {
-  const [count, setCount] = useState(0);
+/** Nouveautés pas encore vues et demandes d'amis reçues, relues à chaque changement de page et après « Vu » (événement de useAction). */
+function useNewsCount(pathname: string): { count: number; friends: number } {
+  const [count, setCount] = useState({ count: 0, friends: 0 });
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const onAction = () => setTick((t) => t + 1);
@@ -27,8 +29,8 @@ function useNewsCount(pathname: string): number {
   useEffect(() => {
     let alive = true;
     fetch("/api/news/count", { cache: "no-store" })
-      .then((res) => (res.ok ? (res.json() as Promise<{ count?: number }>) : { count: 0 }))
-      .then((json: { count?: number }) => alive && setCount(json.count ?? 0))
+      .then((res) => (res.ok ? (res.json() as Promise<{ count?: number; friends?: number }>) : {}))
+      .then((json: { count?: number; friends?: number }) => alive && setCount({ count: json.count ?? 0, friends: json.friends ?? 0 }))
       .catch(() => undefined);
     return () => {
       alive = false;
@@ -65,9 +67,9 @@ function useMenus(pathname: string) {
   return [open, toggle] as const;
 }
 
-const Badge = ({ count }: { count: number }) =>
+const Badge = ({ count, label = "nouveautés" }: { count: number; label?: string }) =>
   count > 0 ? (
-    <span className="ml-1.5 rounded-full bg-sky-500 px-1.5 text-xs font-semibold text-black" aria-label={`${count} nouveautés`}>
+    <span className="ml-1.5 rounded-full bg-sky-500 px-1.5 text-xs font-semibold text-black" aria-label={`${count} ${label}`}>
       {count > 99 ? "99+" : count}
     </span>
   ) : null;
@@ -79,7 +81,7 @@ const Badge = ({ count }: { count: number }) =>
 export function Nav({ version }: { version: string }) {
   const pathname = usePathname();
   const router = useRouter();
-  const newsCount = useNewsCount(pathname);
+  const { count: newsCount, friends: friendRequests } = useNewsCount(pathname);
   const [menu, toggleMenu] = useMenus(pathname);
   const [counts, setCounts] = useState<{ counts: Record<MediaType, number>; total: number } | null>(null);
   const [query, setQuery] = useState("");
@@ -154,6 +156,10 @@ export function Nav({ version }: { version: string }) {
             <Link href="/bilan" className={top(isActive("/bilan"))}>
               Bilan
             </Link>
+            <Link href="/amis" className={top(isActive("/amis"))}>
+              Amis
+              <Badge count={friendRequests} label="demandes d'amis" />
+            </Link>
             <span className="flex-1" />
             <form
               role="search"
@@ -185,7 +191,7 @@ export function Nav({ version }: { version: string }) {
               </button>
               {menu === "tools" && (
                 <div role="menu" className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-white/15 bg-neutral-900 p-1.5 shadow-2xl">
-                  {TOOLS.filter((l) => l.href !== "/bilan").map((l) => (
+                  {TOOLS.filter((l) => l.href !== "/bilan" && l.href !== "/amis").map((l) => (
                     <Link key={l.href} role="menuitem" href={l.href} className={item}>
                       <span>
                         <span className="mr-2">{l.icon}</span>
@@ -213,7 +219,12 @@ export function Nav({ version }: { version: string }) {
                   href={l.href}
                   className={`flex flex-col items-center gap-1 rounded-xl py-3 text-xs ${isActive(l.href) ? "bg-white/20" : "bg-white/5 hover:bg-white/10"}`}
                 >
-                  <span className="text-xl leading-none">{l.icon}</span>
+                  <span className="relative text-xl leading-none">
+                    {l.icon}
+                    {l.href === "/amis" && friendRequests > 0 && (
+                      <span className="absolute -right-3 -top-1 rounded-full bg-sky-500 px-1 text-[9px] font-semibold text-black">{friendRequests}</span>
+                    )}
+                  </span>
                   {l.label}
                 </Link>
               ))}
@@ -241,9 +252,12 @@ export function Nav({ version }: { version: string }) {
             type="button"
             aria-expanded={menu === "more"}
             onClick={() => toggleMenu("more")}
-            className={`flex flex-col items-center gap-0.5 py-1 text-[10px] ${menu === "more" || isActive("/import") || isActive("/reglages") ? "text-sky-300" : "text-white/70"}`}
+            className={`flex flex-col items-center gap-0.5 py-1 text-[10px] ${menu === "more" || isActive("/import") || isActive("/reglages") || isActive("/amis") ? "text-sky-300" : "text-white/70"}`}
           >
-            <span className="text-xl leading-none">☰</span>
+            <span className="relative text-xl leading-none">
+              ☰
+              {friendRequests > 0 && <span className="absolute -right-2 -top-0.5 h-2 w-2 rounded-full bg-sky-500" aria-label="Demande d'ami reçue" />}
+            </span>
             Plus
           </button>
         </nav>

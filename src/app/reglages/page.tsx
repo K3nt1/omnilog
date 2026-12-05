@@ -1,14 +1,18 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { PrivacySettings } from "@/components/friends/PrivacySettings";
 import { GeneralSettings } from "@/components/settings/GeneralSettings";
 import { NotificationsCard } from "@/components/settings/NotificationsCard";
 import { NewsSettings } from "@/components/settings/NewsSettings";
 import { RemindersEditor } from "@/components/settings/RemindersEditor";
 import { SortSettings } from "@/components/settings/SortSettings";
+import { getPrivacy } from "@/lib/friends";
 import { getNewsKinds } from "@/lib/news";
 import { listReminders } from "@/lib/reminders";
 import { getSettings, REGIONS } from "@/lib/settings";
 import { APP_VERSION } from "@/lib/version";
+import { requirePageUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Réglages" };
@@ -22,10 +26,16 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-/** Réglages : app et notifications, rappels, fuseau horaire et pays. */
+/** Réglages : app et notifications, rappels, nouveautés, partage avec les amis, tri, fuseau horaire et pays. */
 export default async function SettingsPage() {
+  const { id: userId } = await requirePageUser();
   const { env } = getCloudflareContext();
-  const [settings, reminders, newsKinds] = await Promise.all([getSettings(env.DB), listReminders(env.DB), getNewsKinds(env.DB)]);
+  const [settings, reminders, newsKinds, privacy] = await Promise.all([
+    getSettings(env.DB, userId),
+    listReminders(env.DB, userId),
+    getNewsKinds(env.DB, userId),
+    getPrivacy(env.DB, userId),
+  ]);
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
       <h1 className="text-3xl font-bold">Réglages</h1>
@@ -37,6 +47,9 @@ export default async function SettingsPage() {
       </Card>
       <Card title="Nouveautés">
         <NewsSettings key={newsKinds} mask={newsKinds} region={settings.watchRegion} />
+      </Card>
+      <Card title="Partage avec mes amis">
+        <PrivacySettings initial={privacy} />
       </Card>
       <Card title="Tri par défaut">
         <SortSettings defaultSorts={settings.defaultSorts} />
@@ -50,6 +63,12 @@ export default async function SettingsPage() {
           <a href="https://github.com/K3nt1/omnilog/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer" className="text-sky-300 hover:underline">
             Nouveautés de chaque version ↗
           </a>
+        </p>
+        <p className="mt-2 text-sm">
+          Une idée, quelque chose qui ne marche pas ?{" "}
+          <Link href="/idees" className="text-sky-300 hover:underline">
+            Idées et réclamations
+          </Link>
         </p>
       </Card>
     </main>

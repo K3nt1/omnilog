@@ -4,8 +4,10 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { parseJournalPatch } from "@/lib/journal-input";
 import { addSeasonReview } from "@/lib/season-reviews";
+import { requireUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ entryId: string }> }) {
+  const { id: userId } = await requireUser();
   const entryId = Number((await params).entryId);
   if (!Number.isInteger(entryId) || entryId <= 0) return NextResponse.json({ error: "Entrée invalide." }, { status: 400 });
   let body: Record<string, unknown>;
@@ -21,7 +23,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const patch = parseJournalPatch(body);
   if (typeof patch === "string") return NextResponse.json({ error: patch }, { status: 400 });
   const { env } = getCloudflareContext();
-  const result = await addSeasonReview(env.DB, entryId, season, patch);
+  const result = await addSeasonReview(env.DB, userId, entryId, season, patch);
   if (result === "empty") return NextResponse.json({ error: "Mets une note ou une critique." }, { status: 400 });
   if (result === "not_found") return NextResponse.json({ error: "Série absente de ta bibliothèque." }, { status: 404 });
   return NextResponse.json({ ok: true }, { status: 201, headers: { "Cache-Control": "no-store" } });

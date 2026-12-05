@@ -4,8 +4,10 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { findImportLinks } from "@/lib/library";
 import { IMPORT_CHECK_CHUNK, type ImportCheckResponse } from "@/lib/import/types";
+import { requireUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
+  await requireUser();
   let body: { source?: unknown; keys?: unknown };
   try {
     body = ((await request.json()) ?? {}) as { source?: unknown; keys?: unknown };

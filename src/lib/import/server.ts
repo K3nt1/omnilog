@@ -1,6 +1,6 @@
 // Logique d'import côté serveur : une œuvre à la fois, appelée par /api/import.
+import type { UserId } from "../user";
 import {
-  CURRENT_USER_ID,
   findImportLinks,
   findOtherImportLink,
   insertImportedLogs,
@@ -15,7 +15,7 @@ import { allIssuesRead, nextUnreadIssue } from "../comic-progress";
 import { filterVolumeHits, getComicVineDetails, searchVolumeHits, type VolumeHit } from "../sources/comicvine";
 import { SourceError } from "../sources/http";
 import { getMalDetails } from "../sources/mal";
-import { getTmdbDetails, searchTmdbMovieHits, tmdbPosterUrl, type TmdbMovieHit } from "../sources/tmdb";
+import { getTmdbDetails, searchTmdbMovieHits, searchTmdbTvHits, tmdbPosterUrl, type TmdbMovieHit } from "../sources/tmdb";
 import { yearOf, type LibraryStatus } from "../types";
 import { letterboxdAddedDate } from "./added-date";
 import { pickComic } from "./locg-match";
@@ -66,14 +66,14 @@ export function nextPosition(status: LibraryStatus, progress: number, total: num
 // MyAnimeList : correspondance exacte par ID
 // ---------------------------------------------------------------------
 
-export async function importMalItem(env: CloudflareEnv, item: MalImportItem): Promise<ImportItemResult> {
+export async function importMalItem(env: CloudflareEnv, userId: UserId, item: MalImportItem): Promise<ImportItemResult> {
   try {
     const details = await getMalDetails(env.MAL_CLIENT_ID, item.kind, item.malId);
     const mediaId = await upsertMedia(env.DB, details);
     await saveImportLink(env.DB, "mal", item.key, mediaId);
     const total = (item.kind === "anime" ? details.totalEpisodes : details.totalChapters) ?? item.total;
     const position = nextPosition(item.status, item.progress, total);
-    await upsertImportedEntry(env.DB, mediaId, item.kind, {
+    await upsertImportedEntry(env.DB, userId, mediaId, item.kind, {
       status: item.status,
       rating: item.score,
       review: null,
@@ -96,9 +96,9 @@ export async function importMalItem(env: CloudflareEnv, item: MalImportItem): Pr
 // Letterboxd : correspondance TMDB par titre + année
 // ---------------------------------------------------------------------
 
-const toCandidate = (hit: TmdbMovieHit): MatchCandidate => ({
+const toCandidate = (hit: TmdbMovieHit, mediaType: "movie" | "tv" = "movie"): MatchCandidate => ({
   tmdbId: String(hit.id),
-  mediaType: "movie",
+  mediaType,
   title: hit.title,
   originalTitle: hit.original_title !== hit.title ? hit.original_title : null,
   year: yearOf(hit.release_date),
@@ -108,18 +108,25 @@ const toCandidate = (hit: TmdbMovieHit): MatchCandidate => ({
 const latest = (watches: LetterboxdWatch[]) =>
   [...watches].sort((a, b) => (a.watchedDate ?? "").localeCompare(b.watchedDate ?? "")).at(-1) ?? null;
 
+/**
+ * Import d'une entrée Letterboxd, ou d'un titre JustWatch (`source` = "justwatch" : titres dans la langue du compte
+ * JustWatch, films ou séries, sans journal ni note).
+ */
 export async function importLetterboxdFilm(
   env: CloudflareEnv,
+  userId: UserId,
   film: LetterboxdFilm,
   known: ImportLink | undefined,
+  source: "letterboxd" | "justwatch" = "letterboxd",
 ): Promise<ImportItemResult> {
   const label = film.year ? `${film.name} (${film.year})` : film.name;
   const linkKey = letterboxdLinkKey(film);
+  const siteName = source === "justwatch" ? "JustWatch" : "Letterboxd";
   // Déjà relié (relance) : on garde l'œuvre et son type. Une série validée à la main
   // n'a plus de forceType à la relance, il ne faut pas la retraiter comme un film.
   const reuse = film.forceTmdbId ? undefined : known;
-  // (L'import Letterboxd ne crée que des fiches TMDB : film ou série.)
-  const type = (reuse?.type ?? film.forceType ?? "movie") as "movie" | "tv";
+  // (L'import ne crée que des fiches TMDB : film ou série.)
+  const type = (reuse?.type ?? film.forceType ?? film.typeHint ?? "movie") as "movie" | "tv";
   try {
     let mediaId = reuse?.mediaId;
     let title = label;
@@ -128,12 +135,24 @@ export async function importLetterboxdFilm(
 
     if (mediaId === undefined) {
       if (!tmdbId) {
-        let hits = await searchTmdbMovieHits(env.TMDB_API_TOKEN, film.name, film.year);
+        // JustWatch : titres dans la langue du compte (français le plus souvent), séries comprises.
+        const search = (year: number | null, language?: string) =>
+          type === "tv"
+            ? searchTmdbTvHits(env.TMDB_API_TOKEN, film.name, year, language)
+            : searchTmdbMovieHits(env.TMDB_API_TOKEN, film.name, year, language ?? (source === "justwatch" ? "fr-FR" : "en-US"));
+        let hits = await search(film.year);
         if (hits.length === 0 && film.year !== null) {
-          hits = await searchTmdbMovieHits(env.TMDB_API_TOKEN, film.name, null);
+          hits = await search(null);
         }
-        const outcome = pickMatch(film.name, film.year, hits);
-        candidates = outcome.candidates.map(toCandidate);
+        let outcome = pickMatch(film.name, film.year, hits);
+        // JustWatch réglé en anglais (ou titre resté en anglais) : un second essai en anglais.
+        if (!outcome.match && source === "justwatch") {
+          const english = await search(film.year, "en-US");
+          const second = pickMatch(film.name, film.year, english);
+          if (second.match) outcome = second;
+          else if (hits.length === 0) hits = english;
+        }
+        candidates = outcome.candidates.map((hit) => toCandidate(hit, type));
         if (!outcome.match) {
           return { key: film.key, label, status: hits.length > 0 ? "ambiguous" : "not_found", candidates };
         }
@@ -147,13 +166,13 @@ export async function importLetterboxdFilm(
       // de correspondance (remake, homonyme). On demande confirmation au lieu de fusionner.
       // Pour une série, c'est normal (épisodes listés séparément sur Letterboxd).
       if (type === "movie" && !film.allowMerge) {
-        const other = await findOtherImportLink(env.DB, "letterboxd", mediaId, linkKey);
+        const other = await findOtherImportLink(env.DB, source, mediaId, linkKey);
         if (other) {
           return {
             key: film.key,
             label,
             status: "conflict",
-            message: `TMDB associe ce film à « ${title} », déjà rattaché à une autre entrée Letterboxd.`,
+            message: `TMDB associe ce film à « ${title} », déjà rattaché à une autre entrée ${siteName}.`,
             candidates,
             tmdbId,
             tmdbType: type,
@@ -163,12 +182,12 @@ export async function importLetterboxdFilm(
       }
     }
 
-    await saveImportLink(env.DB, "letterboxd", linkKey, mediaId);
+    await saveImportLink(env.DB, source, linkKey, mediaId);
     if (film.uri) await setExternalLinkIfAbsent(env.DB, mediaId, "letterboxd", film.uri);
 
     const last = latest(film.watches);
     const lastReview = latest(film.watches.filter((w) => w.review));
-    const entryId = await upsertImportedEntry(env.DB, mediaId, type, {
+    const entryId = await upsertImportedEntry(env.DB, userId, mediaId, type, {
       status: film.status,
       rating: starsToTen(film.rating),
       review: lastReview?.review ?? null,
@@ -190,7 +209,7 @@ export async function importLetterboxdFilm(
       note: type === "tv" ? film.name : null, // nom de l'épisode
     }));
     // Épisode marqué vu sans date dans le journal : un visionnage quand même, pour savoir lequel a été vu.
-    if (type === "tv" && logs.length === 0 && film.status === "completed") {
+    if (source === "letterboxd" && type === "tv" && logs.length === 0 && film.status === "completed") {
       const date = letterboxdAddedDate(film);
       logs.push({
         kind: "episode",
@@ -211,13 +230,18 @@ export async function importLetterboxdFilm(
   }
 }
 
-export async function importLetterboxdBatch(env: CloudflareEnv, films: LetterboxdFilm[]): Promise<ImportItemResult[]> {
-  const known = await findImportLinks(env.DB, "letterboxd", films.map(letterboxdLinkKey));
-  return mapLimit(films, 3, (film) => importLetterboxdFilm(env, film, known.get(letterboxdLinkKey(film))));
+export async function importLetterboxdBatch(
+  env: CloudflareEnv,
+  userId: UserId,
+  films: LetterboxdFilm[],
+  source: "letterboxd" | "justwatch" = "letterboxd",
+): Promise<ImportItemResult[]> {
+  const known = await findImportLinks(env.DB, source, films.map(letterboxdLinkKey));
+  return mapLimit(films, 3, (film) => importLetterboxdFilm(env, userId, film, known.get(letterboxdLinkKey(film)), source));
 }
 
-export function importMalBatch(env: CloudflareEnv, items: MalImportItem[]): Promise<ImportItemResult[]> {
-  return mapLimit(items, 2, (item) => importMalItem(env, item));
+export function importMalBatch(env: CloudflareEnv, userId: UserId, items: MalImportItem[]): Promise<ImportItemResult[]> {
+  return mapLimit(items, 2, (item) => importMalItem(env, userId, item));
 }
 
 // ---------------------------------------------------------------------
@@ -250,7 +274,7 @@ export function locgProgress(
   return { status: "in_progress", currentChapter: nextUnreadIssue(read, highest, media.totalChapters) ?? Math.floor(highest) + 1 };
 }
 
-export async function importLocgSeries(env: CloudflareEnv, series: LocgSeries, known: ImportLink | undefined): Promise<ImportItemResult> {
+export async function importLocgSeries(env: CloudflareEnv, userId: UserId, series: LocgSeries, known: ImportLink | undefined): Promise<ImportItemResult> {
   const label = series.label;
   const reuse = series.forceComicId ? undefined : known;
   try {
@@ -287,13 +311,13 @@ export async function importLocgSeries(env: CloudflareEnv, series: LocgSeries, k
     // Série déjà suivie dans Omnilog : position et statut d'une série suivie. Sinon (nouvelle série, ou réglée
     // en numéros isolés) : « Lu (numéros isolés) » dès un numéro lu, backlog sinon.
     const existing = await env.DB.prepare("SELECT follows_series FROM library_entries WHERE user_id = ? AND media_id = ?")
-      .bind(CURRENT_USER_ID, mediaId)
+      .bind(userId, mediaId)
       .first<{ follows_series: number }>();
     const follows = existing?.follows_series === 1;
     const { status, currentChapter } = follows
       ? locgProgress(read.map((i) => i.number), { totalChapters: media.total_chapters, isOngoing: media.is_ongoing === 1 })
       : { status: (read.length > 0 ? "completed" : "planned") as LibraryStatus, currentChapter: null };
-    const entryId = await upsertImportedEntry(env.DB, mediaId, "comic", {
+    const entryId = await upsertImportedEntry(env.DB, userId, mediaId, "comic", {
       followsSeries: 0,
       status,
       rating: null, // LoCG note les numéros, pas la série
@@ -328,8 +352,8 @@ export async function importLocgSeries(env: CloudflareEnv, series: LocgSeries, k
   }
 }
 
-export async function importLocgBatch(env: CloudflareEnv, items: LocgSeries[]): Promise<ImportItemResult[]> {
+export async function importLocgBatch(env: CloudflareEnv, userId: UserId, items: LocgSeries[]): Promise<ImportItemResult[]> {
   const known = await findImportLinks(env.DB, "locg", items.map((s) => s.key));
   // Deux à la fois : Comic Vine surveille les rafales de requêtes.
-  return mapLimit(items, 2, (series) => importLocgSeries(env, series, known.get(series.key)));
+  return mapLimit(items, 2, (series) => importLocgSeries(env, userId, series, known.get(series.key)));
 }

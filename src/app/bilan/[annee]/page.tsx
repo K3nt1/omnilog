@@ -22,6 +22,10 @@ import { starsLabel, TYPE_LABELS } from "@/lib/labels";
 import { localNow } from "@/lib/local-time";
 import { getSettings } from "@/lib/settings";
 import { TYPE_TEXT } from "@/components/calendar/links";
+import { requirePageUser } from "@/lib/auth";
+import { FriendBlocked } from "@/components/friends/FriendBlocked";
+import { friendView } from "@/lib/friend-view";
+import { profileHref } from "@/lib/friends-shared";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +69,7 @@ function WorkLine({ label, work, extra }: { label: string; work: BilanWork | nul
   );
 }
 
-function TypeCard({ t }: { t: BilanType }) {
+function TypeCard({ t, showRatings }: { t: BilanType; showRatings: boolean }) {
   const figure = mainFigure(t);
   const best = t.top[0] ?? null;
   return (
@@ -79,8 +83,12 @@ function TypeCard({ t }: { t: BilanType }) {
         </p>
         {t.missingDurations > 0 && <p className="text-xs text-white/40">{t.missingDurations} sans durée connue, non comptés dans les heures</p>}
       </div>
-      <WorkLine label="Meilleure note" work={best} extra={best?.rating ? `★ ${starsLabel(best.rating)}` : undefined} />
-      <WorkLine label="Pire note" work={t.worst} extra={t.worst?.rating ? `★ ${starsLabel(t.worst.rating)}` : undefined} />
+      {showRatings && (
+        <>
+          <WorkLine label="Meilleure note" work={best} extra={best?.rating ? `★ ${starsLabel(best.rating)}` : undefined} />
+          <WorkLine label="Pire note" work={t.worst} extra={t.worst?.rating ? `★ ${starsLabel(t.worst.rating)}` : undefined} />
+        </>
+      )}
       <WorkLine label="Première activité" work={t.first?.work ?? null} extra={t.first ? shortDay(t.first.day) : undefined} />
       <WorkLine label="Dernière activité" work={t.last?.work ?? null} extra={t.last ? shortDay(t.last.day) : undefined} />
       <p className="text-sm">
@@ -98,22 +106,38 @@ function TypeCard({ t }: { t: BilanType }) {
   );
 }
 
-/** Bilan d'une année : top par type, chiffres par type, records, graphique des mois et export en image. */
-export default async function BilanPage({ params }: { params: Promise<{ annee: string }> }) {
+/**
+ * Bilan d'une année : top par type, chiffres par type, records, graphique des mois et export en image.
+ * ?de=pseudo : le bilan d'un ami (s'il le partage), sans ses œuvres masquées, et sans ses notes s'il les cache.
+ */
+export default async function BilanPage({ params, searchParams }: { params: Promise<{ annee: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const me = await requirePageUser();
   const year = Number((await params).annee);
   if (!Number.isInteger(year) || year < 1970 || year > 2100) notFound();
+  const de = (await searchParams).de;
+  const of = Array.isArray(de) ? de[0] : de;
   const { env } = getCloudflareContext();
-  const { timezone } = await getSettings(env.DB);
+  const friend = of ? await friendView(env.DB, me.id, of, "bilan", `/bilan/${year}`) : null;
+  if (of && !friend) return <FriendBlocked username={of} what="ses bilans" />;
+  const userId = friend ? friend.member.id : me.id;
+  const showRatings = friend ? friend.privacy.ratings : true;
+  const suffix = friend ? `?de=${encodeURIComponent(friend.member.username)}` : "";
+  const { timezone } = await getSettings(env.DB, userId);
   const today = localNow(timezone).date;
   const current = Number(today.slice(0, 4));
-  const years = [...new Set([...(await bilanYears(env.DB)), current])].filter((y) => y <= current).sort((a, b) => b - a);
+  const years = [...new Set([...(await bilanYears(env.DB, userId, friend !== null)), current])].filter((y) => y <= current).sort((a, b) => b - a);
+  const whose = friend ? (
+    <Link href={profileHref(friend.member.username)} className="hover:underline">
+      {friend.member.username}
+    </Link>
+  ) : null;
 
   const selector = (
     <nav className="flex flex-wrap gap-2" aria-label="Années">
       {years.map((y) => (
         <Link
           key={y}
-          href={`/bilan/${y}`}
+          href={`/bilan/${y}${suffix}`}
           className={`rounded-lg px-3 py-1.5 text-sm ${y === year ? "bg-white text-black" : "bg-white/10 hover:bg-white/20"} ${bilanOpen(y, today) ? "" : "opacity-60"}`}
         >
           {bilanOpen(y, today) ? y : `🔒 ${y}`}
@@ -129,16 +153,19 @@ export default async function BilanPage({ params }: { params: Promise<{ annee: s
         {selector}
         <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-fuchsia-500/20 to-sky-500/20 p-10 text-center">
           <p className="text-5xl">🎁</p>
-          <h1 className="mt-3 text-2xl font-bold">Ton bilan {year} ouvre le 31 décembre</h1>
+          <h1 className="mt-3 text-2xl font-bold">
+            {whose ? <>Le bilan {year} de {whose}</> : <>Ton bilan {year}</>} ouvre le 31 décembre
+          </h1>
           <p className="mt-2 text-white/70">
-            {days > 0 ? `Encore ${days} jour${days > 1 ? "s" : ""} : ` : ""}une notification te préviendra ce jour-là à 16 h.
+            {days > 0 ? `Encore ${days} jour${days > 1 ? "s" : ""}` : ""}
+            {friend ? "." : `${days > 0 ? " : " : ""}une notification te préviendra ce jour-là à 16 h.`}
           </p>
         </div>
       </main>
     );
   }
 
-  const bilan = await getBilan(env.DB, year, timezone);
+  const bilan = await getBilan(env.DB, userId, year, timezone, friend !== null);
   const empty = bilan.totals.activities === 0;
   const watched = bilan.totals.minutes;
 
@@ -147,7 +174,7 @@ export default async function BilanPage({ params }: { params: Promise<{ annee: s
       {selector}
       <header className="rounded-2xl bg-gradient-to-br from-fuchsia-500/25 via-violet-500/15 to-sky-500/25 p-6 sm:p-8">
         <p className="text-sm uppercase tracking-widest text-white/60">Bilan</p>
-        <h1 className="text-4xl font-black sm:text-5xl">Ton année {year}</h1>
+        <h1 className="text-4xl font-black sm:text-5xl">{whose ? <>L&apos;année {year} de {whose}</> : <>Ton année {year}</>}</h1>
         {empty ? (
           <p className="mt-4 text-white/70">Aucune activité datée cette année.</p>
         ) : (
@@ -170,7 +197,7 @@ export default async function BilanPage({ params }: { params: Promise<{ annee: s
 
       {!empty && (
         <>
-          {bilan.types.some((t) => t.top.length > 0 || (t.topSeasons?.length ?? 0) > 0) && (
+          {showRatings && bilan.types.some((t) => t.top.length > 0 || (t.topSeasons?.length ?? 0) > 0) && (
             <section className="space-y-4">
               <h2 className="text-xl font-semibold">Les mieux notées</h2>
               <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
@@ -226,7 +253,7 @@ export default async function BilanPage({ params }: { params: Promise<{ annee: s
             <h2 className="text-xl font-semibold">Par type</h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {bilan.types.map((t) => (
-                <TypeCard key={t.type} t={t} />
+                <TypeCard key={t.type} t={t} showRatings={showRatings} />
               ))}
             </div>
           </section>
@@ -259,7 +286,7 @@ export default async function BilanPage({ params }: { params: Promise<{ annee: s
             </div>
           </section>
 
-          <BilanExport bilan={bilan} />
+          {!friend && <BilanExport bilan={bilan} />}
         </>
       )}
     </main>

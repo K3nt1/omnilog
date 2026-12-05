@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { pageSizeFor, parseViewCookie, VIEW_COOKIE } from "@/lib/browse-shared";
 import { parseLibraryQuery, type RawSearchParams } from "@/lib/library-url";
 import { getSettings } from "@/lib/settings";
+import { requirePageUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -21,13 +22,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** Grille complète d'un type (/films/liste), avec les mêmes filtres que la bibliothèque. */
 export default async function TypeListPage({ params, searchParams }: Props) {
+  const { id: userId } = await requirePageUser();
   const type = typeFromSlug((await params).type);
   if (!type) notFound();
   const { env } = getCloudflareContext();
-  const { defaultSorts } = await getSettings(env.DB);
+  const { defaultSorts } = await getSettings(env.DB, userId);
   const query = parseLibraryQuery(await searchParams, type, defaultSorts);
   const prefs = parseViewCookie((await cookies()).get(VIEW_COOKIE)?.value);
-  const data = await getLibraryPage(env.DB, query, pageSizeFor(prefs));
+  const data = await getLibraryPage(env.DB, userId, query, pageSizeFor(prefs));
   const base = `/${TYPE_SLUGS[type]}`;
 
   return (

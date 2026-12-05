@@ -1,10 +1,8 @@
 // Accès à la base D1 pour la bibliothèque.
+import type { UserId } from "./user";
 import type { LibraryStatus, MediaDetails, SearchResult } from "./types";
 import { mediaSearchText } from "./search-text";
 import { GAME_ONLY_STATUSES, resultKey, storedStatus, type MediaSource, type MediaType } from "./types";
-
-/** Utilisateur unique pour l'instant (créé par la migration 0002). */
-export const CURRENT_USER_ID = 1;
 
 /** Renvoie, pour chaque résultat déjà dans ta bibliothèque, son statut. */
 /**
@@ -14,6 +12,7 @@ export const CURRENT_USER_ID = 1;
  */
 export async function statusesByExternalId(
   db: D1Database,
+  userId: UserId,
   works: { type: MediaType; source: MediaSource; externalId: string }[],
 ): Promise<{ type: MediaType; source: MediaSource; external_id: string; status: LibraryStatus }[]> {
   const groups = new Map<string, { type: MediaType; source: MediaSource; ids: Set<string> }>();
@@ -32,7 +31,7 @@ export async function statusesByExternalId(
            FROM media m JOIN library_entries l ON l.media_id = m.id
            WHERE m.type = ? AND m.source = ? AND m.external_id IN (${[...g.ids].map(() => "?").join(", ")}) AND +l.user_id = ?`,
         )
-        .bind(g.type, g.source, ...g.ids, CURRENT_USER_ID),
+        .bind(g.type, g.source, ...g.ids, userId),
     ),
   );
   return results.flatMap((r) => r.results);
@@ -40,11 +39,12 @@ export async function statusesByExternalId(
 
 export async function findLibraryStatuses(
   db: D1Database,
+  userId: UserId,
   results: SearchResult[],
 ): Promise<Map<string, LibraryStatus>> {
   const statuses = new Map<string, LibraryStatus>();
   const rows = await statusesByExternalId(
-    db,
+    db, userId,
     results.map((r) => ({ type: r.type, source: r.source, externalId: r.externalId })),
   );
   for (const row of rows) {
@@ -131,11 +131,18 @@ export function upsertMediaStatement(db: D1Database, details: MediaDetails, keep
 /** Ajoute l'œuvre à ta bibliothèque si elle n'y est pas déjà (bouton « + À voir »). */
 export async function addToLibrary(
   db: D1Database,
+  userId: UserId,
   details: MediaDetails,
   status: LibraryStatus,
 ): Promise<AddResult> {
   if (details.type !== "game" && GAME_ONLY_STATUSES.includes(status)) throw new Error("Statut réservé aux jeux.");
-  const media = { id: await upsertMedia(db, details) };
+  return addExistingMedia(db, userId, await upsertMedia(db, details), details.type, status);
+}
+
+/** Ajoute à ta bibliothèque une œuvre déjà au catalogue (rien ne change si elle y est déjà). */
+export async function addExistingMedia(db: D1Database, userId: UserId, mediaId: number, type: MediaType, status: LibraryStatus): Promise<AddResult> {
+  if (type !== "game" && GAME_ONLY_STATUSES.includes(status)) throw new Error("Statut réservé aux jeux.");
+  const media = { id: mediaId };
   const stored = storedStatus(status);
 
   const inserted = await db
@@ -146,7 +153,7 @@ export async function addToLibrary(
        RETURNING id, list_status AS status`,
     )
     // Un comic ajouté part en numéros isolés : « Je suis cette série » se règle sur la fiche.
-    .bind(CURRENT_USER_ID, media.id, details.type, stored.status, stored.substatus, details.type === "comic" ? 0 : 1)
+    .bind(userId, media.id, type, stored.status, stored.substatus, type === "comic" ? 0 : 1)
     .first<{ id: number; status: LibraryStatus }>();
 
   if (inserted) {
@@ -156,7 +163,7 @@ export async function addToLibrary(
 
   const existing = await db
     .prepare("SELECT id, list_status AS status FROM library_entries WHERE user_id = ? AND media_id = ?")
-    .bind(CURRENT_USER_ID, media.id)
+    .bind(userId, media.id)
     .first<{ id: number; status: LibraryStatus }>();
   if (!existing) throw new Error("Entrée de bibliothèque introuvable après insertion");
   return { entryId: existing.id, mediaId: media.id, created: false, status: existing.status };
@@ -166,7 +173,7 @@ export async function addToLibrary(
 // Import (Letterboxd, MyAnimeList)
 // ---------------------------------------------------------------------
 
-export type ImportSource = "letterboxd" | "mal" | "serializd" | "backloggd" | "locg";
+export type ImportSource = "letterboxd" | "justwatch" | "mal" | "serializd" | "backloggd" | "locg";
 
 /** D1 accepte au plus 100 paramètres par requête : on découpe les listes. */
 const PARAM_CHUNK = 90;
@@ -247,6 +254,7 @@ export async function setExternalLinkIfAbsent(
  */
 export async function undoImportLink(
   db: D1Database,
+  userId: UserId,
   source: ImportSource,
   key: string,
   refs: string[],
@@ -262,7 +270,7 @@ export async function undoImportLink(
 
   if (others === null) {
     await db.batch([
-      db.prepare("DELETE FROM library_entries WHERE user_id = ? AND media_id = ?").bind(CURRENT_USER_ID, link.media_id),
+      db.prepare("DELETE FROM library_entries WHERE user_id = ? AND media_id = ?").bind(userId, link.media_id),
       db
         .prepare(
           "UPDATE media SET external_links_json = json_remove(external_links_json, ?) WHERE id = ? AND external_links_json IS NOT NULL",
@@ -274,10 +282,10 @@ export async function undoImportLink(
       await db
         .prepare(
           `DELETE FROM progress_log
-           WHERE external_ref IN (${part.map(() => "?").join(", ")})
-             AND entry_id IN (SELECT id FROM library_entries WHERE user_id = ? AND media_id = ?)`,
+           WHERE entry_id = (SELECT id FROM library_entries WHERE user_id = ? AND media_id = ?)
+             AND external_ref IN (${part.map(() => "?").join(", ")})`,
         )
-        .bind(...part, CURRENT_USER_ID, link.media_id)
+        .bind(userId, link.media_id, ...part)
         .run();
     }
   }
@@ -307,6 +315,7 @@ export interface ImportedEntry {
  */
 export async function upsertImportedEntry(
   db: D1Database,
+  userId: UserId,
   mediaId: number,
   mediaType: MediaType,
   entry: ImportedEntry,
@@ -314,9 +323,9 @@ export async function upsertImportedEntry(
   const row = await db
     .prepare(
       `INSERT INTO library_entries (user_id, media_id, media_type, status, rating, review, is_favorite,
-                                    current_episode, current_chapter, started_at, completed_at, created_at, current_volume, follows_series)
+                                    current_episode, current_chapter, started_at, completed_at, created_at, current_volume, follows_series, imported)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11,
-               COALESCE(?12, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), ?13, ?14)
+               COALESCE(?12, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), ?13, ?14, 1)
        ON CONFLICT (user_id, media_id) DO UPDATE SET
          -- Date d'ajout : on garde la plus ancienne (plusieurs entrées Letterboxd peuvent viser la même série).
          created_at = MIN(created_at, excluded.created_at),
@@ -333,7 +342,7 @@ export async function upsertImportedEntry(
        RETURNING id`,
     )
     .bind(
-      CURRENT_USER_ID,
+      userId,
       mediaId,
       mediaType,
       entry.status,
@@ -416,6 +425,7 @@ export interface LetterboxdBackfillItem {
  */
 export async function backfillLetterboxd(
   db: D1Database,
+  userId: UserId,
   items: LetterboxdBackfillItem[],
 ): Promise<BackfillCounts> {
   const count: BackfillCounts = { dates: 0, episodes: 0, removed: 0 };
@@ -431,7 +441,7 @@ export async function backfillLetterboxd(
     const link = links.get(item.key);
     if (!link) continue;
     if (item.addedDate) {
-      statements.push(setDate.bind(`${item.addedDate}T00:00:00.000Z`, CURRENT_USER_ID, link.mediaId));
+      statements.push(setDate.bind(`${item.addedDate}T00:00:00.000Z`, userId, link.mediaId));
       kinds.push("dates");
     }
     if (link.type !== "tv") continue;
@@ -440,14 +450,17 @@ export async function backfillLetterboxd(
         db
           .prepare(
             `UPDATE progress_log SET note = ? WHERE note IS NULL AND kind = 'episode'
+             AND entry_id = (SELECT id FROM library_entries WHERE user_id = ? AND media_id = ?)
              AND external_ref IN (${item.refs.map(() => "?").join(", ")})`,
           )
-          .bind(item.name, ...item.refs),
+          .bind(item.name, userId, link.mediaId, ...item.refs),
       );
     } else if (!item.watched) {
       // Épisode seulement en watchlist : aucun visionnage.
       statements.push(
-        db.prepare("DELETE FROM progress_log WHERE external_ref = ?").bind(`${item.key}#vu`),
+        db
+          .prepare("DELETE FROM progress_log WHERE entry_id = (SELECT id FROM library_entries WHERE user_id = ? AND media_id = ?) AND external_ref = ?")
+          .bind(userId, link.mediaId, `${item.key}#vu`),
       );
       kinds.push("removed");
       continue;
@@ -463,7 +476,7 @@ export async function backfillLetterboxd(
             `${item.key}#vu`,
             item.addedDate ? `${item.addedDate}T00:00:00.000Z` : new Date().toISOString(),
             item.name,
-            CURRENT_USER_ID,
+            userId,
             link.mediaId,
           ),
       );

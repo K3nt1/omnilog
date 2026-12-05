@@ -4,7 +4,7 @@
 // - Le reste : vérifications lentes (checkDueNews), par petits lots dans la tâche programmée.
 // Une première vérification note l'état sans rien signaler : seules les vraies nouveautés apparaissent.
 import { ficheHref, TYPE_SLUGS } from "./labels";
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 import type { ReleaseInfo } from "./release-shared";
 import { igdbQuery } from "./sources/igdb";
 import { malGet } from "./sources/mal";
@@ -20,6 +20,9 @@ export interface NewsState {
   seasons?: number;
   sequels?: number[];
   dlcs?: number[];
+  /** Plateformes connues par pays (un compte par pays au moins : chacun a son pays dans Réglages). */
+  providersByRegion?: Record<string, number[]>;
+  /** Avant la v0.15 (un seul compte) : plateformes du seul pays suivi. Repris dans providersByRegion. */
   providers?: number[];
   region?: string;
 }
@@ -34,19 +37,24 @@ const STATUSES: Record<NewsKind, string> = {
   provider: "'planned'",
 };
 
-/** Ajoute une nouveauté pour l'œuvre `mediaId` de ta bibliothèque (rien si elle n'y est pas au bon statut ou si le type est coupé). */
+/**
+ * Ajoute une nouveauté pour l'œuvre `mediaId`, à chaque compte qui l'a dans sa bibliothèque au bon statut et suit ce type
+ * de nouveauté. `region` : seulement les comptes de ce pays (plateformes).
+ * Clé anti-doublon unique dans toute la table : elle commence par le compte (« u2:episode:… »).
+ */
 export function addNews(
   db: D1Database,
-  news: { mediaId: number; kind: NewsKind; label: string; detail?: string | null; url?: string | null; key: string },
+  news: { mediaId: number; kind: NewsKind; label: string; detail?: string | null; url?: string | null; key: string; region?: string },
 ): D1PreparedStatement {
   return db
     .prepare(
       `INSERT OR IGNORE INTO news (user_id, entry_id, kind, label, detail, url, dedupe_key)
-       SELECT l.user_id, l.id, ?2, ?3, ?4, ?5, ?6
-       FROM library_entries l JOIN users u ON u.id = l.user_id
-       WHERE l.media_id = ?1 AND l.user_id = ?7 AND l.status IN (${STATUSES[news.kind]}) AND (u.news_kinds & ?8) <> 0`,
+       SELECT l.user_id, l.id, ?2, ?3, ?4, ?5, 'u' || l.user_id || ':' || ?6
+       FROM library_entries l INDEXED BY idx_library_media JOIN users u ON u.id = l.user_id
+       WHERE l.media_id = ?1 AND l.status IN (${STATUSES[news.kind]}) AND (u.news_kinds & ?7) <> 0
+         AND (?8 IS NULL OR u.watch_region = ?8)`,
     )
-    .bind(news.mediaId, news.kind, news.label.slice(0, 200), news.detail?.slice(0, 300) ?? null, news.url ?? null, news.key, CURRENT_USER_ID, NEWS_BITS[news.kind]);
+    .bind(news.mediaId, news.kind, news.label.slice(0, 200), news.detail?.slice(0, 300) ?? null, news.url ?? null, news.key, NEWS_BITS[news.kind], news.region ?? null);
 }
 
 const aired = (r: ReleaseInfo, now: number) => !!r.at && Date.parse(r.at.length === 10 ? `${r.at}T23:59:59Z` : r.at) <= now;
@@ -99,7 +107,7 @@ export function seasonNews(
 
 
 /** Le fil : non vues d'abord, puis les plus récentes (30 jours), éventuellement d'un seul type. */
-export async function listNews(db: D1Database, options: { type?: MediaType | null; limit?: number; unseenOnly?: boolean } = {}): Promise<NewsItem[]> {
+export async function listNews(db: D1Database, userId: UserId, options: { type?: MediaType | null; limit?: number; unseenOnly?: boolean } = {}): Promise<NewsItem[]> {
   const since = new Date(Date.now() - 30 * 86400_000).toISOString();
   const { results } = await db
     .prepare(
@@ -112,7 +120,7 @@ export async function listNews(db: D1Database, options: { type?: MediaType | nul
        ORDER BY n.seen_at IS NOT NULL, n.created_at DESC, n.id DESC
        LIMIT ?5`,
     )
-    .bind(CURRENT_USER_ID, since, options.type ?? null, options.unseenOnly ? 1 : 0, options.limit ?? 50)
+    .bind(userId, since, options.type ?? null, options.unseenOnly ? 1 : 0, options.limit ?? 50)
     .all<{
       id: number;
       kind: NewsKind;
@@ -138,7 +146,7 @@ export async function listNews(db: D1Database, options: { type?: MediaType | nul
   }));
 }
 
-export async function countUnseenNews(db: D1Database): Promise<number> {
+export async function countUnseenNews(db: D1Database, userId: UserId): Promise<number> {
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM news n JOIN users u ON u.id = n.user_id
@@ -146,39 +154,39 @@ export async function countUnseenNews(db: D1Database): Promise<number> {
          AND (u.news_kinds & CASE n.kind WHEN 'episode' THEN 1 WHEN 'season' THEN 2 WHEN 'chapter' THEN 4
               WHEN 'dlc' THEN 8 WHEN 'provider' THEN 16 ELSE 32 END) <> 0`,
     )
-    .bind(CURRENT_USER_ID, new Date(Date.now() - 30 * 86400_000).toISOString())
+    .bind(userId, new Date(Date.now() - 30 * 86400_000).toISOString())
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
 
 /** Marque des nouveautés comme vues (toutes si `ids` est absent). */
-export async function markNewsSeen(db: D1Database, ids?: number[]): Promise<number> {
+export async function markNewsSeen(db: D1Database, userId: UserId, ids?: number[]): Promise<number> {
   const now = new Date().toISOString();
   const result = ids
     ? await db
         .prepare("UPDATE news SET seen_at = ? WHERE user_id = ? AND seen_at IS NULL AND id IN (SELECT value FROM json_each(?))")
-        .bind(now, CURRENT_USER_ID, JSON.stringify(ids.slice(0, 500)))
+        .bind(now, userId, JSON.stringify(ids.slice(0, 500)))
         .run()
-    : await db.prepare("UPDATE news SET seen_at = ? WHERE user_id = ? AND seen_at IS NULL").bind(now, CURRENT_USER_ID).run();
+    : await db.prepare("UPDATE news SET seen_at = ? WHERE user_id = ? AND seen_at IS NULL").bind(now, userId).run();
   return result.meta.changes ?? 0;
 }
 
 /** Résumé pour la quête du jour : « 🆕 3 nouveautés : Severance (Saison 3 annoncée), … ». */
-export async function newsSummary(db: D1Database, since: string | null): Promise<string | null> {
-  const items = (await listNews(db, { unseenOnly: true, limit: 20 })).filter((n) => !since || n.createdAt > since);
+export async function newsSummary(db: D1Database, userId: UserId, since: string | null): Promise<string | null> {
+  const items = (await listNews(db, userId, { unseenOnly: true, limit: 20 })).filter((n) => !since || n.createdAt > since);
   if (items.length === 0) return null;
   const shown = items.slice(0, 3).map((n) => `${n.work.title} (${n.label})`);
   return `🆕 ${items.length} nouveauté${items.length > 1 ? "s" : ""} : ${shown.join(", ")}${items.length > 3 ? "…" : ""}`;
 }
 
-export async function getNewsKinds(db: D1Database): Promise<number> {
-  const row = await db.prepare("SELECT news_kinds FROM users WHERE id = ?").bind(CURRENT_USER_ID).first<{ news_kinds: number }>();
+export async function getNewsKinds(db: D1Database, userId: UserId): Promise<number> {
+  const row = await db.prepare("SELECT news_kinds FROM users WHERE id = ?").bind(userId).first<{ news_kinds: number }>();
   return row?.news_kinds ?? 63;
 }
 
-export async function setNewsKinds(db: D1Database, mask: number): Promise<void> {
+export async function setNewsKinds(db: D1Database, userId: UserId, mask: number): Promise<void> {
   // Nouveaux types suivis : vérification dès la prochaine exécution programmée.
-  await db.batch([db.prepare("UPDATE users SET news_kinds = ? WHERE id = ?").bind(mask, CURRENT_USER_ID), resetNewsQueue(db)]);
+  await db.batch([db.prepare("UPDATE users SET news_kinds = ? WHERE id = ?").bind(mask, userId), resetNewsQueue(db)]);
 }
 
 // ---------- Vérifications lentes ----------
@@ -198,26 +206,39 @@ interface TmdbProvidersResponse {
   results?: Record<string, { flatrate?: { provider_id: number; provider_name: string }[]; free?: { provider_id: number; provider_name: string }[]; ads?: { provider_id: number; provider_name: string }[] }>;
 }
 
-/** Plateformes d'un film dans ton pays (abonnement, gratuit, avec pub). */
-async function checkProviders(env: CloudflareEnv, row: DueRow, state: NewsState, region: string): Promise<{ statements: D1PreparedStatement[]; state: NewsState }> {
+/**
+ * Plateformes d'un film (abonnement, gratuit, avec pub) dans le pays de chaque compte qui l'attend : un seul appel,
+ * TMDB renvoie tous les pays.
+ */
+async function checkProviders(env: CloudflareEnv, row: DueRow, state: NewsState, regions: string[]): Promise<{ statements: D1PreparedStatement[]; state: NewsState }> {
   const data = await tmdbGet<TmdbProvidersResponse>(env.TMDB_API_TOKEN, `/movie/${Number(row.external_id)}/watch/providers`);
-  const r = data.results?.[region];
-  const offers = [...(r?.flatrate ?? []), ...(r?.free ?? []), ...(r?.ads ?? [])];
-  const ids = [...new Set(offers.map((o) => o.provider_id))];
-  // Premier passage, ou pays changé dans Réglages : on note sans rien signaler.
-  if (state.providers === undefined || state.region !== region) return { statements: [], state: { ...state, providers: ids, region } };
-  const added = offers.filter((o, i) => !state.providers!.includes(o.provider_id) && offers.findIndex((x) => x.provider_id === o.provider_id) === i);
-  return {
-    statements: added.map((o) =>
-      addNews(env.DB, {
-        mediaId: row.id,
-        kind: "provider",
-        label: `Disponible sur ${o.provider_name}`,
-        key: `provider:${row.id}:${region}:${o.provider_id}`,
-      }),
-    ),
-    state: { ...state, providers: ids, region },
-  };
+  const known: Record<string, number[]> = { ...(state.providersByRegion ?? (state.providers && state.region ? { [state.region]: state.providers } : {})) };
+  const statements: D1PreparedStatement[] = [];
+  for (const region of regions) {
+    const r = data.results?.[region];
+    const offers = [...(r?.flatrate ?? []), ...(r?.free ?? []), ...(r?.ads ?? [])];
+    const ids = [...new Set(offers.map((o) => o.provider_id))];
+    const before = known[region];
+    known[region] = ids;
+    // Premier passage pour ce pays (nouveau compte, pays changé dans Réglages) : on note sans rien signaler.
+    if (before === undefined) continue;
+    const added = offers.filter((o, i) => !before.includes(o.provider_id) && offers.findIndex((x) => x.provider_id === o.provider_id) === i);
+    for (const o of added) {
+      statements.push(
+        addNews(env.DB, {
+          mediaId: row.id,
+          kind: "provider",
+          label: `Disponible sur ${o.provider_name}`,
+          key: `provider:${row.id}:${region}:${o.provider_id}`,
+          region,
+        }),
+      );
+    }
+  }
+  const next: NewsState = { ...state, providersByRegion: known };
+  delete next.providers;
+  delete next.region;
+  return { statements, state: next };
 }
 
 /** Série (même terminée) : nouvelle saison annoncée ? Une série relancée redevient « en diffusion ». */
@@ -247,17 +268,18 @@ async function checkSequel(env: CloudflareEnv, row: DueRow, state: NewsState): P
   return { statements, state: { ...state, sequels: [...new Set([...state.sequels, ...ids])] } };
 }
 
+/** Suite d'anime : à chaque compte qui a l'œuvre au bon statut, sauf s'il a déjà la suite. */
 function addSequelNews(db: D1Database, mediaId: number, sequel: { id: number; title: string }): D1PreparedStatement {
   return db
     .prepare(
       `INSERT OR IGNORE INTO news (user_id, entry_id, kind, label, url, dedupe_key)
-       SELECT l.user_id, l.id, 'sequel', ?2, ?3, ?4
-       FROM library_entries l JOIN users u ON u.id = l.user_id
-       WHERE l.media_id = ?1 AND l.user_id = ?5 AND l.status IN (${STATUSES.sequel}) AND (u.news_kinds & 32) <> 0
+       SELECT l.user_id, l.id, 'sequel', ?2, ?3, 'u' || l.user_id || ':' || ?4
+       FROM library_entries l INDEXED BY idx_library_media JOIN users u ON u.id = l.user_id
+       WHERE l.media_id = ?1 AND l.status IN (${STATUSES.sequel}) AND (u.news_kinds & 32) <> 0
          AND NOT EXISTS (SELECT 1 FROM library_entries l2 JOIN media m2 ON m2.id = l2.media_id
-                         WHERE l2.user_id = ?5 AND m2.type = 'anime' AND m2.source = 'mal' AND m2.external_id = ?6)`,
+                         WHERE l2.user_id = l.user_id AND m2.type = 'anime' AND m2.source = 'mal' AND m2.external_id = ?5)`,
     )
-    .bind(mediaId, `Suite : ${sequel.title}`.slice(0, 200), `/oeuvre/${TYPE_SLUGS.anime}/${sequel.id}`, `sequel:${mediaId}:${sequel.id}`, CURRENT_USER_ID, String(sequel.id));
+    .bind(mediaId, `Suite : ${sequel.title}`.slice(0, 200), `/oeuvre/${TYPE_SLUGS.anime}/${sequel.id}`, `sequel:${mediaId}:${sequel.id}`, String(sequel.id));
 }
 
 /** Jeu : DLC et extensions (IGDB : DLC, extension, extension autonome). */
@@ -297,19 +319,19 @@ const OLD_GAME_YEARS = 3;
 type QueueItem = [mediaId: number, dueMs: number];
 interface NewsQueue {
   builtAt: number;
-  kinds: number;
   items: QueueItem[];
 }
 
-/** Conditions SQL des œuvres à surveiller selon les types de nouveautés suivis. */
-function eligibility(kinds: number): string[] {
-  const wanted: string[] = [];
-  if (kinds & NEWS_BITS.provider) wanted.push("(m.type = 'movie' AND l.status = 'planned')");
-  if (kinds & NEWS_BITS.season) wanted.push("(m.type = 'tv' AND l.status <> 'dropped')");
-  if (kinds & NEWS_BITS.sequel) wanted.push("(m.type = 'anime' AND l.status IN ('completed', 'in_progress', 'on_hold'))");
-  if (kinds & NEWS_BITS.dlc) wanted.push("(m.type = 'game' AND l.status <> 'dropped')");
-  return wanted;
-}
+/**
+ * Condition SQL des œuvres à surveiller (entrée `l`, compte `u`) : chaque compte selon les types de nouveautés qu'il suit.
+ * Une œuvre est surveillée si au moins un compte la suit.
+ */
+const ELIGIBLE = `(
+  ((u.news_kinds & ${NEWS_BITS.provider}) <> 0 AND m.type = 'movie' AND l.status = 'planned')
+  OR ((u.news_kinds & ${NEWS_BITS.season}) <> 0 AND m.type = 'tv' AND l.status <> 'dropped')
+  OR ((u.news_kinds & ${NEWS_BITS.sequel}) <> 0 AND m.type = 'anime' AND l.status IN ('completed', 'in_progress', 'on_hold'))
+  OR ((u.news_kinds & ${NEWS_BITS.dlc}) <> 0 AND m.type = 'game' AND l.status <> 'dropped')
+)`;
 
 /** Délai avant la prochaine vérification d'une œuvre. */
 function recheckDays(row: { type: MediaType; status: string; release_date: string | null }, now: number): number {
@@ -320,37 +342,45 @@ function recheckDays(row: { type: MediaType; status: string; release_date: strin
   return recent || row.status === "in_progress" || row.status === "planned" ? RECHECK_DAYS.dlc : OLD_GAME_DLC_DAYS;
 }
 
+/** Prochaine vérification d'une œuvre suivie par plusieurs comptes : le délai le plus court l'emporte. */
+function shortestRecheck(rows: { type: MediaType; status: string; release_date: string | null }[], now: number): number {
+  return Math.min(...rows.map((r) => recheckDays(r, now)));
+}
+
+const groupById = <T extends { id: number }>(rows: T[]) => {
+  const groups = new Map<number, T[]>();
+  for (const r of rows) groups.set(r.id, [...(groups.get(r.id) ?? []), r]);
+  return groups;
+};
+
 /**
- * File d'attente des vérifications lentes, gardée dans source_cache : la bibliothèque n'est relue qu'une fois
- * par jour (ou après un ajout), au lieu de l'être à chaque exécution programmée.
+ * File d'attente des vérifications lentes (une seule pour tous les comptes : une œuvre suivie par deux comptes n'est
+ * vérifiée qu'une fois), gardée dans source_cache : les bibliothèques ne sont relues qu'une fois par jour
+ * (ou après un ajout, un réglage changé), au lieu de l'être à chaque exécution programmée.
  */
-async function loadQueue(db: D1Database, kinds: number, now: number): Promise<NewsQueue> {
+async function loadQueue(db: D1Database, now: number): Promise<NewsQueue> {
   const row = await db.prepare("SELECT body FROM source_cache WHERE key = ?").bind(NEWS_QUEUE_KEY).first<{ body: string }>();
   if (row) {
     try {
       const queue = JSON.parse(row.body) as NewsQueue;
-      if (queue.kinds === kinds && now - queue.builtAt < QUEUE_REBUILD_HOURS * 3600_000) return queue;
+      if (Array.isArray(queue.items) && now - queue.builtAt < QUEUE_REBUILD_HOURS * 3600_000) return queue;
     } catch {
       // File illisible : reconstruite.
     }
   }
-  const wanted = eligibility(kinds);
+  const { results } = await db
+    .prepare(
+      `SELECT DISTINCT m.id, m.type, m.news_checked_at, m.release_date, l.status
+       FROM library_entries l JOIN media m ON m.id = l.media_id JOIN users u ON u.id = l.user_id
+       WHERE m.external_id IS NOT NULL AND m.source <> 'manual' AND ${ELIGIBLE}`,
+    )
+    .all<{ id: number; type: MediaType; news_checked_at: string | null; release_date: string | null; status: string }>();
   const items: QueueItem[] = [];
-  if (wanted.length > 0) {
-    const { results } = await db
-      .prepare(
-        `SELECT DISTINCT m.id, m.type, m.news_checked_at, m.release_date, l.status
-         FROM library_entries l JOIN media m ON m.id = l.media_id
-         WHERE l.user_id = ? AND m.external_id IS NOT NULL AND m.source <> 'manual' AND (${wanted.join(" OR ")})`,
-      )
-      .bind(CURRENT_USER_ID)
-      .all<{ id: number; type: MediaType; news_checked_at: string | null; release_date: string | null; status: string }>();
-    for (const r of results) {
-      const checked = r.news_checked_at ? Date.parse(r.news_checked_at) : 0;
-      items.push([r.id, checked ? checked + recheckDays(r, now) * 86400_000 : 0]);
-    }
+  for (const [id, rows] of groupById(results)) {
+    const checked = rows[0].news_checked_at ? Date.parse(rows[0].news_checked_at) : 0;
+    items.push([id, checked ? checked + shortestRecheck(rows, now) * 86400_000 : 0]);
   }
-  return { builtAt: now, kinds, items };
+  return { builtAt: now, items };
 }
 
 /**
@@ -358,33 +388,32 @@ async function loadQueue(db: D1Database, kinds: number, now: number): Promise<Ne
  * Les types de nouveautés coupés dans Réglages ne sont pas vérifiés.
  */
 export async function checkDueNews(env: CloudflareEnv, limit = 8, now = Date.now()): Promise<number> {
-  const [kinds, regionRow] = await Promise.all([
-    getNewsKinds(env.DB),
-    env.DB.prepare("SELECT watch_region FROM users WHERE id = ?").bind(CURRENT_USER_ID).first<{ watch_region: string }>(),
-  ]);
-  const region = regionRow?.watch_region ?? "FR";
-  const queue = await loadQueue(env.DB, kinds, now);
+  const queue = await loadQueue(env.DB, now);
   const due = queue.items.filter(([, at]) => at <= now).sort((a, b) => a[1] - b[1]).slice(0, limit);
-  const wanted = eligibility(kinds);
-  let results: (DueRow & { status: string; release_date: string | null })[] = [];
-  if (due.length > 0 && wanted.length > 0) {
-    // Relues une à une par identifiant (l'œuvre a pu changer de statut depuis la construction de la file).
-    ({ results } = await env.DB.prepare(
-      `SELECT DISTINCT m.id, m.type, m.external_id, m.title, m.news_state_json, m.release_date, l.status
-       FROM media m JOIN library_entries l ON l.media_id = m.id
-       WHERE m.id IN (SELECT value FROM json_each(?)) AND +l.user_id = ? AND m.external_id IS NOT NULL AND m.source <> 'manual'
-         AND (${wanted.join(" OR ")})`,
+  type Row = DueRow & { status: string; release_date: string | null; watch_region: string; wants_provider: number };
+  let rows: Row[] = [];
+  if (due.length > 0) {
+    // Relues par identifiant (l'œuvre a pu changer de statut depuis la construction de la file) : une ligne par compte.
+    ({ results: rows } = await env.DB.prepare(
+      `SELECT m.id, m.type, m.external_id, m.title, m.news_state_json, m.release_date, l.status, u.watch_region,
+              ((u.news_kinds & ${NEWS_BITS.provider}) <> 0 AND l.status = 'planned') AS wants_provider
+       FROM media m JOIN library_entries l ON l.media_id = m.id JOIN users u ON u.id = l.user_id
+       WHERE m.id IN (SELECT value FROM json_each(?)) AND m.external_id IS NOT NULL AND m.source <> 'manual' AND ${ELIGIBLE}`,
     )
-      .bind(JSON.stringify(due.map(([id]) => id)), CURRENT_USER_ID)
-      .all<DueRow & { status: string; release_date: string | null }>());
+      .bind(JSON.stringify(due.map(([id]) => id)))
+      .all<Row>());
   }
   const next = new Map<number, number>();
   for (const [id] of due) next.set(id, -1); // plus surveillée : retirée de la file
-  for (const row of results) {
+  const groups = groupById(rows);
+  for (const [, group] of groups) {
+    const row = group[0];
+    // Pays des comptes qui attendent ce film (plateformes).
+    const regions = [...new Set(group.filter((r) => r.wants_provider).map((r) => r.watch_region || "FR"))];
     const state: NewsState = row.news_state_json ? (JSON.parse(row.news_state_json) as NewsState) : {};
     let result: { statements: D1PreparedStatement[]; state: NewsState } = { statements: [], state };
     try {
-      if (row.type === "movie") result = await checkProviders(env, row, state, region);
+      if (row.type === "movie") result = await checkProviders(env, row, state, regions);
       else if (row.type === "tv") result = await checkSeasons(env, row, state);
       else if (row.type === "anime") result = await checkSequel(env, row, state);
       else if (row.type === "game") result = await checkDlcs(env, row, state);
@@ -399,7 +428,7 @@ export async function checkDueNews(env: CloudflareEnv, limit = 8, now = Date.now
         row.id,
       ),
     ]);
-    next.set(row.id, now + recheckDays(row, now) * 86400_000);
+    next.set(row.id, now + shortestRecheck(group, now) * 86400_000);
   }
   // File mise à jour (une écriture) : prochaines échéances des œuvres vérifiées.
   if (due.length > 0 || queue.builtAt === now) {
@@ -414,5 +443,5 @@ export async function checkDueNews(env: CloudflareEnv, limit = 8, now = Date.now
       .bind(NEWS_QUEUE_KEY, JSON.stringify({ ...queue, items }), new Date(now).toISOString())
       .run();
   }
-  return results.length;
+  return groups.size;
 }

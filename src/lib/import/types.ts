@@ -2,7 +2,7 @@
 import type { LibraryStatus } from "../types";
 
 /** Taille des paquets envoyés au serveur (limites des Workers gratuits : 50 appels sortants et 50 requêtes D1). */
-export const IMPORT_BATCH_SIZE = { mal: 8, letterboxd: 5, locg: 5, backloggd: 40 } as const;
+export const IMPORT_BATCH_SIZE = { mal: 8, letterboxd: 5, justwatch: 5, locg: 5, backloggd: 40 } as const;
 
 // ---------- MyAnimeList ----------
 
@@ -49,10 +49,24 @@ export interface LetterboxdFilm {
   forceType?: "movie" | "tv";
   /** Accepter que ce film rejoigne une fiche déjà associée à une autre entrée Letterboxd. */
   allowMerge?: boolean;
+  /** JustWatch : film ou série, d'après la carte (une série n'a pas de bouton « Vu »). */
+  typeHint?: "movie" | "tv";
 }
 
 /** Clé d'une entrée Letterboxd dans import_links : lien du film, ou clé construite pour les orphelins. */
 export const letterboxdLinkKey = (film: Pick<LetterboxdFilm, "uri" | "key">) => film.uri ?? film.key;
+
+// ---------- JustWatch ----------
+
+/** Un titre relevé par le script JustWatch (fichier justwatch-<date>.json). */
+export interface JustWatchTitle {
+  title: string;
+  year: number | null;
+  kind: "movie" | "show";
+  watchlist: boolean;
+  seen: boolean;
+  liked: boolean;
+}
 
 // ---------- League of Comic Geeks ----------
 
@@ -119,6 +133,7 @@ export interface GameCandidate {
 export type ImportRequest =
   | { source: "mal"; items: MalImportItem[] }
   | { source: "letterboxd"; items: LetterboxdFilm[] }
+  | { source: "justwatch"; items: LetterboxdFilm[] }
   | { source: "locg"; items: LocgSeries[] }
   | { source: "backloggd"; items: BackloggdGame[] };
 

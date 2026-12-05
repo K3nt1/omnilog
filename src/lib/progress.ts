@@ -1,7 +1,7 @@
 // Suivi au quotidien : progression (épisode, chapitre, session, pause, fin), focus, tirage au sort, annulation.
 import { ownedCondition } from "./ownership";
 import { allIssuesRead, nextUnreadIssue } from "./comic-progress";
-import { CURRENT_USER_ID } from "./library";
+import type { UserId } from "./user";
 import type { LibraryStatus, MediaType } from "./types";
 
 /** État de l'entrée que la progression modifie (et que « Annuler » remet). */
@@ -46,14 +46,14 @@ const UPDATABLE = STATE_COLUMNS.filter((c) => c !== "is_focus");
 const FOCUS_EXPR = "EXISTS (SELECT 1 FROM focus f WHERE f.entry_id = l.id)";
 
 /** Met une entrée en focus de son type (remplace l'ancien focus de ce type). */
-const focusUpsert = (db: D1Database, type: MediaType, entryId: number) =>
+const focusUpsert = (db: D1Database, userId: UserId, type: MediaType, entryId: number) =>
   db
     .prepare(
       `INSERT INTO focus (user_id, media_type, entry_id) VALUES (?, ?, ?)
        ON CONFLICT (user_id, media_type) DO UPDATE SET entry_id = excluded.entry_id,
          since = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
     )
-    .bind(CURRENT_USER_ID, type, entryId);
+    .bind(userId, type, entryId);
 
 const focusDelete = (db: D1Database, entryId: number) => db.prepare("DELETE FROM focus WHERE entry_id = ?").bind(entryId);
 
@@ -110,7 +110,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 /** Date de journal : la date choisie à minuit UTC, ou maintenant. */
 const loggedAt = (date: string | undefined) => (date && date !== today() ? `${date}T12:00:00.000Z` : new Date().toISOString());
 
-async function loadEntry(db: D1Database, entryId: number) {
+async function loadEntry(db: D1Database, userId: UserId, entryId: number) {
   const [entryRows, seasonRows, focusRows, readRows] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
@@ -119,7 +119,7 @@ async function loadEntry(db: D1Database, entryId: number) {
          FROM library_entries l JOIN media m ON m.id = l.media_id
          WHERE l.id = ? AND l.user_id = ?`,
       )
-      .bind(entryId, CURRENT_USER_ID),
+      .bind(entryId, userId),
     db
       .prepare(
         `SELECT s.season_number, s.episode_count FROM media_seasons s
@@ -505,12 +505,12 @@ export interface ProgressResult {
 }
 
 /** Applique une action ; renvoie null si l'entrée n'existe pas. */
-export async function recordProgress(db: D1Database, entryId: number, action: ProgressAction): Promise<ProgressResult | null> {
+export async function recordProgress(db: D1Database, userId: UserId, entryId: number, action: ProgressAction): Promise<ProgressResult | null> {
   if (action.kind === "undo") {
-    const undone = await undoLastProgress(db, entryId);
+    const undone = await undoLastProgress(db, userId, entryId);
     return undone ? { completed: false, wasFocus: false, type: undone, externalId: null } : null;
   }
-  const loaded = await loadEntry(db, entryId);
+  const loaded = await loadEntry(db, userId, entryId);
   if (!loaded) return null;
   const { entry, seasons, otherFocus } = loaded;
   if (action.kind === "markSeason") {
@@ -538,7 +538,7 @@ export async function recordProgress(db: D1Database, entryId: number, action: Pr
       db.prepare(`UPDATE library_entries SET ${SET_SQL(keys)} WHERE id = ?`).bind(...keys.map((k) => set[k] ?? null), entryId),
     );
   }
-  if (plan.takeFocus) statements.push(focusUpsert(db, entry.media_type, entryId));
+  if (plan.takeFocus) statements.push(focusUpsert(db, userId, entry.media_type, entryId));
   if (plan.dropFocus) statements.push(focusDelete(db, entryId));
   if (plan.logs.length > 0) {
     // Même « groupe » pour toutes les lignes d'une action : « Annuler » les retire ensemble.
@@ -591,13 +591,13 @@ export async function recordProgress(db: D1Database, entryId: number, action: Pr
 }
 
 /** Annule la dernière progression enregistrée dans Omnilog (pas les visionnages importés) ; renvoie le type, ou null. */
-export async function undoLastProgress(db: D1Database, entryId: number): Promise<MediaType | null> {
+export async function undoLastProgress(db: D1Database, userId: UserId, entryId: number): Promise<MediaType | null> {
   const last = await db
     .prepare(
       `SELECT p.undo_json, l.media_type FROM progress_log p JOIN library_entries l ON l.id = p.entry_id
        WHERE p.entry_id = ? AND l.user_id = ? AND p.undo_json IS NOT NULL ORDER BY p.id DESC LIMIT 1`,
     )
-    .bind(entryId, CURRENT_USER_ID)
+    .bind(entryId, userId)
     .first<{ undo_json: string; media_type: MediaType }>();
   if (!last) return null;
   const { group, state } = JSON.parse(last.undo_json) as { group: string; state: EntryState };
@@ -605,7 +605,7 @@ export async function undoLastProgress(db: D1Database, entryId: number): Promise
   await db.batch([
     db.prepare(`UPDATE library_entries SET ${SET_SQL(keys)} WHERE id = ?`).bind(...keys.map((k) => state[k] ?? null), entryId),
     // Le focus revient comme avant (y compris s'il était passé au film suivant de la saga).
-    state.is_focus === 1 ? focusUpsert(db, last.media_type, entryId) : focusDelete(db, entryId),
+    state.is_focus === 1 ? focusUpsert(db, userId, last.media_type, entryId) : focusDelete(db, entryId),
     db.prepare("DELETE FROM progress_log WHERE entry_id = ? AND json_extract(undo_json, '$.group') = ?").bind(entryId, group),
   ]);
   return last.media_type;
@@ -621,15 +621,15 @@ export async function hasUndo(db: D1Database, entryId: number): Promise<boolean>
 }
 
 /** Met (ou retire) une œuvre en focus, sans toucher à son statut. L'ancien focus du type le perd. */
-export async function setFocus(db: D1Database, entryId: number, focus: boolean): Promise<boolean> {
+export async function setFocus(db: D1Database, userId: UserId, entryId: number, focus: boolean): Promise<boolean> {
   const entry = await db
     .prepare("SELECT media_type FROM library_entries WHERE id = ? AND user_id = ?")
-    .bind(entryId, CURRENT_USER_ID)
+    .bind(entryId, userId)
     .first<{ media_type: MediaType }>();
   if (!entry) return false;
   await db.batch(
     focus
-      ? [focusUpsert(db, entry.media_type, entryId)]
+      ? [focusUpsert(db, userId, entry.media_type, entryId)]
       : [focusDelete(db, entryId), db.prepare("UPDATE library_entries SET drawn_at = NULL WHERE id = ?").bind(entryId)],
   );
   return true;
@@ -640,13 +640,13 @@ export async function setFocus(db: D1Database, entryId: number, focus: boolean):
  * Relancer : l'œuvre tirée précédemment perd sa marque « tirée au sort » et le focus passe à la nouvelle.
  * Renvoie l'entrée tirée, ou null si la watchlist / le backlog est vide.
  */
-export async function drawRandom(db: D1Database, type: MediaType, owned: string | null = null): Promise<number | null> {
+export async function drawRandom(db: D1Database, userId: UserId, type: MediaType, owned: string | null = null): Promise<number | null> {
   // Jeux : seulement ceux possédés sur cette plateforme / ce launcher / cet abonnement (« Tirer au sort dans : PS5 »).
   const filter = type === "game" && owned ? ownedCondition(owned) : null;
   const [drawnRows, pickRows] = await db.batch<{ id: number }>([
     db
       .prepare("SELECT id FROM library_entries WHERE user_id = ? AND media_type = ? AND drawn_at IS NOT NULL")
-      .bind(CURRENT_USER_ID, type),
+      .bind(userId, type),
     db
       .prepare(
         `SELECT l.id FROM library_entries l
@@ -654,7 +654,7 @@ export async function drawRandom(db: D1Database, type: MediaType, owned: string 
            ${filter ? `AND ${filter.sql}` : ""}
          ORDER BY random() LIMIT 1`,
       )
-      .bind(CURRENT_USER_ID, type, ...(filter?.params ?? [])),
+      .bind(userId, type, ...(filter?.params ?? [])),
   ]);
   const picked = pickRows.results[0]?.id ?? null;
   const previous = drawnRows.results.map((r) => r.id);
@@ -671,7 +671,7 @@ export async function drawRandom(db: D1Database, type: MediaType, owned: string 
   }
   statements.push(
     db.prepare("UPDATE library_entries SET drawn_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").bind(picked),
-    focusUpsert(db, type, picked),
+    focusUpsert(db, userId, type, picked),
   );
   await db.batch(statements);
   return picked;

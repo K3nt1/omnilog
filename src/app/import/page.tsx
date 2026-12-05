@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { buildLetterboxdFilms, type LetterboxdSummary } from "@/lib/import/letterboxd-parse";
 import { parseMalXml } from "@/lib/import/mal-parse";
@@ -12,18 +13,20 @@ import {
   type ImportItemResult,
   type LetterboxdFilm,
   type MalImportItem,
-  type MatchCandidate,
 } from "@/lib/import/types";
 import { letterboxdAddedDate } from "@/lib/import/added-date";
 import { postBatch, postJson } from "@/lib/import/client";
 import { readZipTextFiles } from "@/lib/import/unzip";
 import { BackloggdImport } from "@/components/import/BackloggdImport";
 import { LocgImport } from "@/components/import/LocgImport";
-import type { SearchResponse } from "@/lib/types";
+import { TmdbReviewItem, type TmdbPick } from "@/components/import/TmdbReviewItem";
+import { AniListImport } from "@/components/import/AniListImport";
+import { Ext, ImportGuide, Ui } from "@/components/import/ImportGuide";
+import { JustWatchImport } from "@/components/import/JustWatchImport";
+import { WelcomeBanner } from "@/components/import/WelcomeBanner";
 
 type Source = "mal" | "letterboxd";
 type ResultMap = Record<string, ImportItemResult>;
-type Pick = { tmdbId: string; type: "movie" | "tv"; allowMerge?: boolean };
 interface Validated {
   film: LetterboxdFilm;
   result: ImportItemResult;
@@ -40,9 +43,6 @@ const STATUS_LABELS: Record<ImportItemResult["status"], string> = {
 };
 
 const PENDING: ImportItemResult["status"][] = ["ambiguous", "not_found", "conflict"];
-
-/** https://www.themoviedb.org/movie/603-the-matrix, /fr/tv/1399… -> { type, id } */
-const TMDB_URL = /themoviedb\.org\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(movie|tv)\/(\d+)/;
 
 /** Décompresse un .gz dans le navigateur (export MAL parfois compressé). */
 async function readMaybeGzip(file: File): Promise<string> {
@@ -117,7 +117,7 @@ export default function ImportPage() {
   }
 
   /** Choix manuel dans l'écran de validation. */
-  async function resolveFilm(film: LetterboxdFilm, pick: Pick) {
+  async function resolveFilm(film: LetterboxdFilm, pick: TmdbPick) {
     const previous = results[film.key];
     const [result] = await postBatch("letterboxd", [
       { ...film, forceTmdbId: pick.tmdbId, forceType: pick.type, allowMerge: pick.allowMerge },
@@ -238,11 +238,24 @@ export default function ImportPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
+      <WelcomeBanner />
       <h1 className="mb-2 text-3xl font-bold">Importer mes listes</h1>
-      <p className="mb-8 text-sm text-white/60">
+      <p className="mb-4 text-sm text-white/60">
         Les fichiers sont lus dans ton navigateur, puis envoyés par petits paquets. Tu peux relancer un import à tout
-        moment : rien n&apos;est créé en double, les entrées existantes sont mises à jour.
+        moment : rien n&apos;est créé en double, les entrées existantes sont mises à jour. Les imports se font plus
+        facilement sur un ordinateur.
       </p>
+      <nav aria-label="Par où commencer" className="mb-8 rounded-xl bg-white/5 p-4 text-sm ring-1 ring-white/10">
+        <p className="mb-2 font-semibold">Par où commencer ? Choisis le site où sont tes listes :</p>
+        <ul className="grid gap-1 sm:grid-cols-2">
+          <li>🎬 Films (et séries) : <a href="#letterboxd" className="text-sky-300 hover:underline">Letterboxd</a> · <a href="#justwatch" className="text-sky-300 hover:underline">JustWatch</a></li>
+          <li>📺 Séries : <a href="#justwatch" className="text-sky-300 hover:underline">JustWatch</a> · <a href="#letterboxd" className="text-sky-300 hover:underline">Letterboxd</a></li>
+          <li>🍥 Animés et 📚 mangas : <a href="#myanimelist" className="text-sky-300 hover:underline">MyAnimeList</a> · <a href="#anilist" className="text-sky-300 hover:underline">AniList</a></li>
+          <li>🎮 Jeux : <a href="#backloggd" className="text-sky-300 hover:underline">Backloggd</a></li>
+          <li>🦸 Comics : <a href="#locg" className="text-sky-300 hover:underline">League of Comic Geeks</a></li>
+          <li>✏️ Ailleurs ? Ajoute une œuvre depuis la <Link href="/recherche" className="text-sky-300 hover:underline">recherche</Link>.</li>
+        </ul>
+      </nav>
 
       {parseError && <p className="mb-6 rounded-lg bg-red-500/10 px-4 py-2 text-sm text-red-300">{parseError}</p>}
 
@@ -271,9 +284,35 @@ export default function ImportPage() {
       )}
 
       {/* ---------- MyAnimeList ---------- */}
-      <section className="mb-8 rounded-xl border border-white/10 p-5">
+      <section id="myanimelist" className="mb-8 scroll-mt-20 rounded-xl border border-white/10 p-5">
         <h2 className="mb-1 text-xl font-semibold">MyAnimeList</h2>
-        <p className="mb-4 text-sm text-white/60">Les exports XML des animes et des mangas (.xml ou .xml.gz).</p>
+        <p className="mb-3 text-sm text-white/60">Animés et mangas : les exports XML de tes deux listes (.xml ou .xml.gz).</p>
+        <ImportGuide
+          time="3 minutes pour les deux exports, puis environ 1 minute par centaine d'œuvres pour l'import."
+          steps={[
+            <>
+              Sur <Ext href="https://myanimelist.net">myanimelist.net</Ext>, connecté, ouvre la page d&apos;export :{" "}
+              <Ext href="https://myanimelist.net/panel.php?go=export">myanimelist.net/panel.php?go=export</Ext>.
+            </>,
+            <>
+              Choisis <Ui>Anime List</Ui> puis lance l&apos;export : un fichier <code className="rounded bg-white/10 px-1">animelist_….xml.gz</code>{" "}
+              se télécharge (si MyAnimeList affiche un lien, clique dessus pour le télécharger).
+            </>,
+            <>
+              Recommence avec <Ui>Manga List</Ui> : <code className="rounded bg-white/10 px-1">mangalist_….xml.gz</code>.
+            </>,
+            <>
+              Choisis les deux fichiers ci-dessous (ensemble, ou l&apos;un après l&apos;autre), <strong>sans les décompresser</strong>, puis{" "}
+              <Ui>Importer</Ui>.
+            </>,
+          ]}
+          imported="statut (en cours, terminé, en pause, abandonné, à voir / à lire), note, épisodes vus, chapitres et tomes lus, dates de début et de fin."
+          notImported="date d'ajout, tags et commentaires MyAnimeList."
+          help={[
+            <>Le fichier s&apos;ouvre au lieu de se télécharger : fais un clic droit sur le lien → « Enregistrer sous ».</>,
+            <>Tes listes sont sur AniList ? Utilise plutôt l&apos;import AniList, juste en dessous : ton pseudo suffit.</>,
+          ]}
+        />
         <input
           type="file"
           multiple
@@ -314,10 +353,41 @@ export default function ImportPage() {
         )}
       </section>
 
+      {/* ---------- AniList ---------- */}
+      <AniListImport disabled={running} />
+
       {/* ---------- Letterboxd ---------- */}
-      <section className="mb-8 rounded-xl border border-white/10 p-5">
+      <section id="letterboxd" className="mb-8 scroll-mt-20 rounded-xl border border-white/10 p-5">
         <h2 className="mb-1 text-xl font-semibold">Letterboxd</h2>
-        <p className="mb-4 text-sm text-white/60">Le fichier ZIP tel que téléchargé depuis Letterboxd (Import &amp; Export).</p>
+        <p className="mb-3 text-sm text-white/60">Films (et séries notées sur Letterboxd) : le fichier ZIP de l&apos;export de tes données.</p>
+        <ImportGuide
+          time="2 minutes pour l'export ; l'import prend ensuite 15 à 25 minutes pour un millier de films (il continue tant que l'onglet reste ouvert)."
+          steps={[
+            <>
+              Sur <Ext href="https://letterboxd.com">letterboxd.com</Ext> (sur ordinateur : l&apos;application ne fait pas l&apos;export),
+              connecté, survole ton pseudo en haut puis <Ui>Settings</Ui>.
+            </>,
+            <>
+              Onglet <Ui>Data</Ui> (ou directement <Ext href="https://letterboxd.com/settings/data/">letterboxd.com/settings/data</Ext>),
+              puis <Ui>Export your data</Ui> : un fichier <code className="rounded bg-white/10 px-1">letterboxd-….zip</code> se télécharge.
+            </>,
+            <>
+              Choisis ce ZIP ci-dessous, <strong>sans le décompresser</strong>, vérifie le résumé, puis <Ui>Importer</Ui>.
+            </>,
+            <>
+              À la fin, quelques films peuvent être « à valider » (homonymes, titres différents) : choisis la bonne fiche, ou ignore-les.
+            </>,
+          ]}
+          imported="films vus et watchlist, notes, critiques, journal daté (revisionnages compris), tags, ❤, date d'ajout."
+          notImported="listes personnalisées, likes de critiques, abonnements."
+          help={[
+            <>Pas d&apos;onglet Data : tu es sur l&apos;application ; ouvre le site letterboxd.com dans un navigateur.</>,
+            <>L&apos;import s&apos;est arrêté (onglet fermé, connexion perdue) : relance-le avec le même fichier, il reprend sans doublon.</>,
+            <>
+              Un film n&apos;est pas trouvé : colle son lien themoviedb.org dans le champ de recherche de l&apos;écran « À valider ».
+            </>,
+          ]}
+        />
         <input
           type="file"
           accept=".zip"
@@ -380,6 +450,9 @@ export default function ImportPage() {
         )}
       </section>
 
+      {/* ---------- JustWatch ---------- */}
+      <JustWatchImport disabled={running} />
+
       {/* ---------- League of Comic Geeks ---------- */}
       <LocgImport disabled={running} />
 
@@ -400,8 +473,9 @@ export default function ImportPage() {
               if (!film) return null;
               const other = r.conflictWith ? filmsByLinkKey.get(r.conflictWith) : undefined;
               return (
-                <ReviewItem
+                <TmdbReviewItem
                   key={r.key}
+                  sourceLink={film.uri ? { href: film.uri, label: "Voir sur Letterboxd" } : null}
                   result={r}
                   film={film}
                   conflictLabel={other ? filmLabel(other) : r.conflictWith}
@@ -468,152 +542,5 @@ function Counts({ counts }: { counts: Partial<Record<ImportItemResult["status"],
         </span>
       ))}
     </p>
-  );
-}
-
-function ReviewItem({
-  result,
-  film,
-  conflictLabel,
-  disabled,
-  onPick,
-  onIgnore,
-}: {
-  result: ImportItemResult;
-  film: LetterboxdFilm;
-  conflictLabel: string | undefined;
-  disabled: boolean;
-  onPick: (pick: Pick) => Promise<void>;
-  onIgnore: () => void;
-}) {
-  const [query, setQuery] = useState(film.name);
-  const [extra, setExtra] = useState<MatchCandidate[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-
-  const link = query.match(TMDB_URL);
-  const conflictTmdbId = result.status === "conflict" ? result.tmdbId : undefined;
-  const candidates = [
-    ...(result.candidates ?? []),
-    ...extra.filter((c) => !result.candidates?.some((r) => r.tmdbId === c.tmdbId && r.mediaType === c.mediaType)),
-  ];
-
-  async function pick(p: Pick) {
-    setBusy(true);
-    await onPick(p);
-    setBusy(false);
-  }
-
-  async function search() {
-    setSearchError(null);
-    if (link) {
-      await pick({ tmdbId: link[2], type: link[1] as "movie" | "tv" });
-      return;
-    }
-    try {
-      const params = new URLSearchParams({ q: query.trim(), types: "movie,tv" });
-      const res = await fetch(`/api/search?${params}`);
-      const json = (await res.json()) as SearchResponse & { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "Recherche impossible.");
-      setExtra(
-        json.results.flatMap((r): MatchCandidate[] =>
-          r.type === "movie" || r.type === "tv"
-            ? [{ tmdbId: r.externalId, mediaType: r.type, title: r.title, originalTitle: r.originalTitle, year: r.year, posterUrl: r.posterUrl }]
-            : [],
-        ),
-      );
-      if (json.results.length === 0) setSearchError("Aucun résultat. Essaie le titre français ou original, ou colle un lien TMDB.");
-    } catch (e) {
-      setSearchError(e instanceof Error ? e.message : "Recherche impossible.");
-    }
-  }
-
-  return (
-    <li className="rounded-xl border border-white/10 p-4">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-medium">
-          {result.label}
-          <span className="ml-2 text-xs text-white/50">
-            {film.status === "completed" ? "vu" : "watchlist"}
-            {result.status === "not_found" && ` · ${result.message ?? "aucun résultat"}`}
-          </span>
-          {film.uri && (
-            <a href={film.uri} target="_blank" rel="noreferrer" className="ml-2 text-xs text-sky-300 hover:underline">
-              Voir sur Letterboxd ↗
-            </a>
-          )}
-        </p>
-        <button type="button" onClick={onIgnore} className="text-xs text-white/50 hover:text-white">
-          Ignorer
-        </button>
-      </div>
-
-      {result.status === "conflict" && (
-        <div className="mb-3 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
-          {result.message} {conflictLabel && <>Autre entrée : « {conflictLabel} ».</>}
-          {conflictTmdbId && (
-            <button
-              type="button"
-              disabled={disabled || busy}
-              onClick={() => pick({ tmdbId: conflictTmdbId, type: result.tmdbType ?? "movie", allowMerge: true })}
-              className="ml-2 rounded-md bg-amber-400/20 px-2 py-0.5 text-xs hover:bg-amber-400/30 disabled:opacity-40"
-            >
-              C&apos;est bien la même œuvre
-            </button>
-          )}
-        </div>
-      )}
-
-      {candidates.length > 0 && (
-        <ul className="mb-3 grid grid-cols-3 gap-3 sm:grid-cols-6">
-          {candidates.map((c) => (
-            <li key={`${c.mediaType}:${c.tmdbId}`}>
-              <button
-                type="button"
-                disabled={disabled || busy}
-                onClick={() => pick({ tmdbId: c.tmdbId, type: c.mediaType })}
-                className="group w-full text-left disabled:opacity-40"
-                title="C'est celui-ci"
-              >
-                <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-white/5 ring-emerald-400 group-hover:ring-2">
-                  {c.posterUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.posterUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full items-center justify-center p-1 text-center text-[10px] text-white/40">
-                      Pas d&apos;affiche
-                    </div>
-                  )}
-                  {c.mediaType === "tv" && (
-                    <span className="absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px]">Série</span>
-                  )}
-                </div>
-                <p className="mt-1 line-clamp-2 text-xs">{c.title}</p>
-                <p className="text-[11px] text-white/50">{[c.year, c.originalTitle].filter(Boolean).join(" · ")}</p>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="flex gap-2">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Titre, ou lien themoviedb.org/movie/…"
-          className="flex-1 rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-sm outline-none focus:border-white/40"
-        />
-        <button
-          type="button"
-          disabled={disabled || busy || query.trim().length < 2}
-          onClick={search}
-          className="rounded-md bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20 disabled:opacity-40"
-        >
-          {link ? `Importer ce lien (${link[1] === "tv" ? "série" : "film"})` : "Chercher autrement"}
-        </button>
-      </div>
-      {searchError && <p className="mt-2 text-xs text-red-300">{searchError}</p>}
-      {busy && <p className="mt-2 text-xs text-white/50">Import…</p>}
-    </li>
   );
 }
