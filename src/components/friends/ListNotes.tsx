@@ -10,7 +10,7 @@ const MAX = 500;
 const when = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 
 /**
- * Petits mots sur une œuvre de watchlist / backlog / envies : visibles par son propriétaire et tous ses amis.
+ * Petits mots sur une œuvre de watchlist / backlog / envies, ou en cours : visibles par son propriétaire et tous ses amis.
  * `entryId` + `owner` : tu peux écrire le tien (sur l'œuvre d'un ami) ; sans `owner` : c'est ton œuvre.
  */
 export function ListNotes({ entryId, notes, owner, canWrite }: { entryId: number; notes: ListNote[]; owner?: string; canWrite: boolean }) {

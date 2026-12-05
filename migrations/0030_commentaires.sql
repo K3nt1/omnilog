@@ -1,6 +1,6 @@
 -- Commentaires et petits mots (v0.15, PR 3).
 --   review_comments : commentaires sous une critique (ligne du journal ou critique de saison), par son auteur et ses amis.
---   list_notes      : « petit mot » d'un ami sur une œuvre de ta watchlist, de ton backlog ou de tes envies (un par ami et par œuvre).
+--   list_notes      : « petit mot » d'un ami sur une œuvre de ta watchlist, de ton backlog, de tes envies ou en cours (un par ami et par œuvre).
 -- Supprimer la critique, l'œuvre ou un compte supprime ce qui s'y rattache.
 -- Les déclencheurs renouvellent le cache des critiques de l'auteur (nombre de commentaires affiché).
 -- Coût : deux tables vides et leurs index, sans toucher aux tables existantes.

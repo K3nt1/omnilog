@@ -1,4 +1,4 @@
-// Commentaires sous les critiques et « petits mots » sur les listes (v0.15, PR 3).
+// Commentaires sous les critiques et « petits mots » sur les listes et les œuvres en cours (v0.15, PR 3).
 // Qui peut lire et écrire est vérifié ici, à chaque appel : l'auteur de la critique (ou le propriétaire de la liste)
 // et ses amis, si l'œuvre n'est pas masquée et s'il partage ses critiques (ou cette liste).
 import { relationOf } from "./friends";
@@ -199,8 +199,8 @@ export interface ListNote {
   canDelete: boolean;
 }
 
-/** Statuts où l'on peut laisser un petit mot : watchlist / backlog, envies. */
-export const NOTE_STATUSES: LibraryStatus[] = ["planned", "wishlist"];
+/** Statuts où l'on peut laisser un petit mot : watchlist / backlog, envies, en cours. */
+export const NOTE_STATUSES: LibraryStatus[] = ["planned", "wishlist", "in_progress"];
 
 interface EntryInfo {
   ownerId: UserId;
@@ -263,7 +263,7 @@ export async function notesFor(db: D1Database, me: UserId, entryId: number, owne
 }
 
 /**
- * Laisse (ou change) ton petit mot sur une œuvre de la watchlist, du backlog ou des envies d'un ami ; texte vide : le retire.
+ * Laisse (ou change) ton petit mot sur une œuvre de la watchlist, du backlog, des envies ou en cours d'un ami ; texte vide : le retire.
  * Prévient l'ami. Renvoie le compte à réveiller.
  */
 export async function setNote(db: D1Database, me: UserId, myName: string, entryId: number, body: unknown): Promise<{ notify: UserId | null }> {
@@ -276,7 +276,7 @@ export async function setNote(db: D1Database, me: UserId, myName: string, entryI
   }
   const text = clean(body, NOTE_MAX);
   if (!text) throw new CommentError(`Écris entre 1 et ${NOTE_MAX} caractères.`, 400);
-  if (!NOTE_STATUSES.includes(entry.status)) throw new CommentError("Les petits mots se laissent sur une watchlist, un backlog ou des envies.", 400);
+  if (!NOTE_STATUSES.includes(entry.status)) throw new CommentError("Les petits mots se laissent sur une œuvre à voir, à lire, à jouer, en envie ou en cours.", 400);
   if (!(await underDailyLimit(db, me))) throw new CommentError("Beaucoup de messages aujourd'hui : réessaie demain.", 429);
   await db.batch([
     db

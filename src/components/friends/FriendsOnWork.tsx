@@ -10,7 +10,7 @@ import { ListNotes } from "./ListNotes";
 
 /**
  * Fiche : tes amis qui ont cette œuvre, leur statut, leur note et leur dernière critique (à commenter), puis
- * « voir ses N critiques » ; sur une watchlist / un backlog / des envies, les petits mots et le tien.
+ * « voir ses N critiques » ; sur une watchlist / un backlog / des envies / une œuvre en cours, les petits mots et le tien.
  */
 export function FriendsOnWork({ friends, type, notes }: { friends: FriendOnWork[]; type: MediaType; notes: Record<number, ListNote[]> }) {
   if (friends.length === 0) return null;
