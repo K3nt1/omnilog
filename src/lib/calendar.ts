@@ -202,14 +202,13 @@ export async function getMonth(
     );
   }
   if (options.action === "tout" || options.action === "ajouts") {
-    // Ajout fait par un import sans date d'origine : l'œuvre a été créée en même temps que son lien d'import.
+    // Ajout fait par un import (migration 0029) : compté à part, en une ligne.
     statements.push(
       db
         .prepare(
           `SELECT l.id AS entry_id, 'add' AS kind, NULL AS season, NULL AS episode, NULL AS chapter, NULL AS volume,
                   NULL AS duration_minutes, NULL AS note, l.created_at AS at, NULL AS rating, NULL AS review,
-                  EXISTS (SELECT 1 FROM import_links il WHERE il.media_id = l.media_id
-                          AND abs(julianday(il.created_at) - julianday(l.created_at)) < 0.002) AS again,
+                  l.imported AS again,
                   ${WORK_COLUMNS}
            FROM library_entries l JOIN media m ON m.id = l.media_id
            WHERE ${mine} AND l.created_at >= ? AND l.created_at < ? ${types.sql}

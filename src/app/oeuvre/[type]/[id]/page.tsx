@@ -1,4 +1,6 @@
+import { FriendsOnWork } from "@/components/friends/FriendsOnWork";
 import { HideToggle } from "@/components/friends/HideToggle";
+import { friendsOnWork } from "@/lib/friends";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -251,6 +253,8 @@ export default async function FichePage({ params }: Props) {
 
   const f = data.fiche ?? ficheFromStore(type, id, stored.media!);
   const entry = stored.entry;
+  const me = await requirePageUser();
+  const friends = stored.media ? await friendsOnWork(getCloudflareContext().env.DB, me.id, stored.media.id) : [];
   const poster = entry?.customPosterUrl ?? stored.media?.posterUrl ?? f.posterUrl;
   const backdrop = entry?.customBackdropUrl ?? f.backdropUrl ?? stored.media?.backdropUrl;
   const year = yearOf(f.releaseDate);
@@ -585,6 +589,8 @@ export default async function FichePage({ params }: Props) {
             />
           </Section>
         )}
+
+        <FriendsOnWork friends={friends} type={type} />
 
         <Journal
           lines={stored.journal}

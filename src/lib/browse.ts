@@ -452,31 +452,11 @@ async function computeLibraryPage(db: D1Database, userId: UserId, q: LibraryQuer
 // Page d'un type (/films, /series…)
 // ---------------------------------------------------------------------
 
-export interface ActivityItem {
-  /** « log » = une ligne du journal ; « done » = œuvre terminée sans journal (dates MAL, films vus sans date). */
-  kind: "log" | "done";
-  at: string;
-  logKind: string | null;
-  season: number | null;
-  episode: number | null;
-  chapter: number | null;
-  volume: number | null;
-  logRating: number | null;
-  /** Épisode (titre Letterboxd « Sherlock: The Great Game ») ou point d'avancée d'une session de jeu. */
-  note: string | null;
-  /** Durée d'une session de jeu, en minutes. */
-  minutes: number | null;
-  /** Ajouté sans date de visionnage. */
-  undated: boolean;
-  card: LibraryCard;
-}
-
 export interface TypeOverview {
   statusCounts: Record<LibraryStatus, number>;
   favoriteCount: number;
   rows: Record<LibraryStatus, LibraryCard[]>;
   favorites: LibraryCard[];
-  activity: ActivityItem[];
 }
 
 /** Ordre de chaque rangée : terminés par date de fin, watchlist par date d'ajout, le reste par activité. */
@@ -486,9 +466,8 @@ const ROW_ORDER = `CASE l.list_status
   WHEN 'wishlist' THEN l.created_at
   ELSE ${LAST_ACTIVITY} END`;
 
-/** Tout ce qu'affiche la page d'un type, en une seule série de 4 requêtes. */
 /**
- * Page d'un type, gardée jusqu'au prochain changement de la bibliothèque ou du journal, et une heure au plus
+ * Page d'un type (sauf l'activité, dans activity.ts), en une seule série de 3 requêtes, gardée jusqu'au prochain changement de la bibliothèque ou du journal, et une heure au plus
  * (sorties affichées sur les vignettes).
  */
 export async function getTypeOverview(db: D1Database, userId: UserId, type: MediaType): Promise<TypeOverview> {
@@ -497,7 +476,7 @@ export async function getTypeOverview(db: D1Database, userId: UserId, type: Medi
 }
 
 async function computeTypeOverview(db: D1Database, userId: UserId, type: MediaType): Promise<TypeOverview> {
-  const [counts, rows, favorites, activity] = await db.batch<Record<string, unknown>>([
+  const [counts, rows, favorites] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT l.list_status AS key, COUNT(*) AS n, SUM(l.is_favorite) AS fav FROM library_entries l
@@ -521,22 +500,6 @@ async function computeTypeOverview(db: D1Database, userId: UserId, type: MediaTy
          ORDER BY l.rating DESC NULLS LAST, ${LAST_ACTIVITY} DESC LIMIT ?`,
       )
       .bind(userId, type, ROW_SIZE),
-    db
-      .prepare(
-        `SELECT * FROM (
-           SELECT 'log' AS item_kind, p.logged_at AS at, p.kind AS log_kind, p.season, p.episode, p.chapter, p.volume AS log_volume,
-                  p.rating AS log_rating, p.note AS log_note, p.duration_minutes AS log_minutes, p.undated AS log_undated, ${CARD_COLUMNS}
-           FROM progress_log p
-           JOIN library_entries l ON l.id = p.entry_id JOIN media m ON m.id = l.media_id
-           WHERE l.user_id = ?1 AND l.media_type = ?2 AND p.kind <> 'pause'
-           UNION ALL
-           SELECT 'done', l.completed_at, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, ${CARD_COLUMNS}
-           FROM library_entries l JOIN media m ON m.id = l.media_id
-           WHERE l.user_id = ?1 AND l.media_type = ?2 AND l.completed_at IS NOT NULL
-             AND NOT EXISTS (SELECT 1 FROM progress_log p WHERE p.entry_id = l.id)
-         ) ORDER BY at DESC LIMIT 12`,
-      )
-      .bind(userId, type),
   ]);
 
   const statusCounts = zeroCounts(LIBRARY_STATUSES);
@@ -552,39 +515,11 @@ async function computeTypeOverview(db: D1Database, userId: UserId, type: MediaTy
   >;
   for (const row of rows.results as unknown as CardRow[]) byStatus[row.status].push(toCard(row));
 
-  type ActivityRow = CardRow & {
-    item_kind: "log" | "done";
-    at: string;
-    log_kind: string | null;
-    season: number | null;
-    episode: number | null;
-    chapter: number | null;
-    log_volume: number | null;
-    log_rating: number | null;
-    log_note: string | null;
-    log_minutes: number | null;
-    log_undated: number;
-  };
-
   return {
     statusCounts,
     favoriteCount,
     rows: byStatus,
     favorites: (favorites.results as unknown as CardRow[]).map(toCard),
-    activity: (activity.results as unknown as ActivityRow[]).map((row) => ({
-      kind: row.item_kind,
-      at: row.at,
-      logKind: row.log_kind,
-      season: row.season,
-      episode: row.episode,
-      chapter: row.chapter,
-      volume: row.log_volume,
-      logRating: row.log_rating,
-      note: row.log_note,
-      minutes: row.log_minutes,
-      undated: row.log_undated === 1,
-      card: toCard(row),
-    })),
   };
 }
 
