@@ -29,10 +29,10 @@ const parse = (value: unknown) => {
 const expand = (rows: Record<string, unknown>[]) =>
   rows.map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.endsWith("_json") ? k.slice(0, -5) : k, k.endsWith("_json") ? parse(v) : v])));
 
-/** Toutes tes données (JSON) : compte, réglages (partage compris), bibliothèque avec l'œuvre, journal, critiques de saison, plateformes, rappels, focus, top 3, amis. */
+/** Toutes tes données (JSON) : compte, réglages (partage compris), bibliothèque avec l'œuvre, journal, critiques de saison, plateformes, rappels, focus, top 3, amis, commentaires et petits mots écrits. */
 export async function exportAccount(db: D1Database, userId: UserId): Promise<Record<string, unknown>> {
   const mine = "SELECT id FROM library_entries WHERE user_id = ?1";
-  const [user, entries, journal, seasons, ownership, reminders, focus, manual, tops, friends] = await db.batch<Record<string, unknown>>([
+  const [user, entries, journal, seasons, ownership, reminders, focus, manual, tops, friends, comments, notes] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT username, email, created_at, timezone, timezone_auto, watch_region, news_kinds, search_adult, default_sorts_json, privacy_json
@@ -59,6 +59,8 @@ export async function exportAccount(db: D1Database, userId: UserId): Promise<Rec
          WHERE f.requester_id = ?1 OR f.addressee_id = ?1 ORDER BY f.created_at`,
       )
       .bind(userId),
+    db.prepare("SELECT log_id, season_review_id, body, created_at FROM review_comments WHERE author_id = ?1 ORDER BY id").bind(userId),
+    db.prepare("SELECT entry_id, body, created_at, updated_at FROM list_notes WHERE author_id = ?1 ORDER BY id").bind(userId),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -73,6 +75,8 @@ export async function exportAccount(db: D1Database, userId: UserId): Promise<Rec
     addedByMe: expand(manual.results),
     tops: tops.results,
     friends: friends.results,
+    comments: comments.results,
+    notes: notes.results,
   };
 }
 

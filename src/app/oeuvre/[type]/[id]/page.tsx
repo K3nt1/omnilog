@@ -1,5 +1,7 @@
 import { FriendsOnWork } from "@/components/friends/FriendsOnWork";
 import { HideToggle } from "@/components/friends/HideToggle";
+import { ListNotes } from "@/components/friends/ListNotes";
+import { notesFor } from "@/lib/comments";
 import { friendsOnWork } from "@/lib/friends";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
@@ -254,7 +256,14 @@ export default async function FichePage({ params }: Props) {
   const f = data.fiche ?? ficheFromStore(type, id, stored.media!);
   const entry = stored.entry;
   const me = await requirePageUser();
-  const friends = stored.media ? await friendsOnWork(getCloudflareContext().env.DB, me.id, stored.media.id) : [];
+  const db = getCloudflareContext().env.DB;
+  const friends = stored.media ? await friendsOnWork(db, me.id, stored.media.id) : [];
+  // Petits mots : ceux laissés sur ton œuvre, et ceux sur l'œuvre de chaque ami.
+  const [myNotes, ...friendNotes] = await Promise.all([
+    entry ? notesFor(db, me.id, entry.id, true) : Promise.resolve([]),
+    ...friends.map((fr) => notesFor(db, me.id, fr.entryId, false)),
+  ]);
+  const notesByEntry = Object.fromEntries(friends.map((fr, i) => [fr.entryId, friendNotes[i]]));
   const poster = entry?.customPosterUrl ?? stored.media?.posterUrl ?? f.posterUrl;
   const backdrop = entry?.customBackdropUrl ?? f.backdropUrl ?? stored.media?.backdropUrl;
   const year = yearOf(f.releaseDate);
@@ -590,7 +599,14 @@ export default async function FichePage({ params }: Props) {
           </Section>
         )}
 
-        <FriendsOnWork friends={friends} type={type} />
+        {entry && myNotes.length > 0 && (
+          <section id="petits-mots" className="scroll-mt-24">
+            <h2 className="mb-3 text-xl font-semibold">Petits mots de mes amis</h2>
+            <ListNotes entryId={entry.id} notes={myNotes} canWrite={false} />
+          </section>
+        )}
+
+        <FriendsOnWork friends={friends} type={type} notes={notesByEntry} />
 
         <Journal
           lines={stored.journal}

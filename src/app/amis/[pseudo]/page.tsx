@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CommentThread } from "@/components/friends/CommentThread";
 import { FriendButton } from "@/components/friends/FriendButton";
 import { MediaCard } from "@/components/MediaCard";
 import { Pagination } from "@/components/Pagination";
@@ -183,6 +184,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
                     {item.loggedAt ? dateLabel(item.loggedAt) : "Sans date"}
                   </p>
                   {item.review && <RichText text={item.review} className="whitespace-pre-line text-white/80" />}
+                  {item.review && <CommentThread target={item.id} count={item.comments} />}
                 </div>
               </li>
             ))}
