@@ -10,7 +10,7 @@ import { asUserId, type UserId } from "./user";
 export const COMMENT_MAX = 1000;
 export const NOTE_MAX = 500;
 /** Commentaires et petits mots par compte et par jour, au plus. */
-const DAILY_LIMIT = 50;
+const DAILY_LIMIT = 100;
 
 export class CommentError extends Error {
   constructor(
