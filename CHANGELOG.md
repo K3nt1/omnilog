@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.15.0](https://github.com/K3nt1/omnilog/compare/v0.14.1...v0.15.0) (2026-12-05)
+
+
+### ✨ Nouveautés
+
+* **activite:** activité des amis, regroupements et « Mes amis » sur la fiche ([#152](https://github.com/K3nt1/omnilog/issues/152)) ([9ec312f](https://github.com/K3nt1/omnilog/commit/9ec312f0a77094724a051162e5c0d62a47386555))
+* **amis:** demandes d'amis, partage, profils et top 3 ([#151](https://github.com/K3nt1/omnilog/issues/151)) ([8a4375f](https://github.com/K3nt1/omnilog/commit/8a4375fe7ceb8d72ff7755a5217e8d6a70abf59a))
+* **commentaires:** commentaires sous les critiques et petits mots sur les listes ([#153](https://github.com/K3nt1/omnilog/issues/153)) ([b90530b](https://github.com/K3nt1/omnilog/commit/b90530bbec7301bd5a1a3b04b0cd6c313098f8eb))
+* **comptes:** consommation des API et œuvres ajoutées à la main partagées ([#148](https://github.com/K3nt1/omnilog/issues/148)) ([b59f511](https://github.com/K3nt1/omnilog/commit/b59f5114b15928a20199337a85edaec8d5c41247))
+* **comptes:** demandes d'accès, administration et Mon compte ([#147](https://github.com/K3nt1/omnilog/issues/147)) ([c6be2f3](https://github.com/K3nt1/omnilog/commit/c6be2f3c5bc2be19a43ed79bdfce33ca1e48058b))
+* **comptes:** identification Access et données isolées par compte ([#146](https://github.com/K3nt1/omnilog/issues/146)) ([f124ea3](https://github.com/K3nt1/omnilog/commit/f124ea30895619198747c9fa8f22b3fa4335519b))
+* **import:** imports JustWatch et AniList, tutoriels complets et idées ([#150](https://github.com/K3nt1/omnilog/issues/150)) ([9490417](https://github.com/K3nt1/omnilog/commit/9490417f3ca078067cd45fc454b22d1140fec413))
+
+
+### 🐛 Corrections
+
+* **commentaires:** commentaires visibles sous ses propres critiques sur la fiche ([#154](https://github.com/K3nt1/omnilog/issues/154)) ([924e2b7](https://github.com/K3nt1/omnilog/commit/924e2b7f4bec9225e89d6f21bc830bc2ac984771))
+* **focus:** remplacer le focus se voit tout de suite partout ([#149](https://github.com/K3nt1/omnilog/issues/149)) ([1dc127a](https://github.com/K3nt1/omnilog/commit/1dc127a8928a9602751653054af28c62c910e34a))
+
 ## [0.14.1](https://github.com/K3nt1/omnilog/compare/v0.14.0...v0.14.1) (2026-11-29)
 
 
