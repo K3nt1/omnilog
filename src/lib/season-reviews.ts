@@ -12,6 +12,8 @@ export interface SeasonReviewLine {
   rating: number | null;
   review: string | null;
   createdAt: string;
+  /** Commentaires de tes amis sous la critique. */
+  comments: number;
 }
 
 export interface SeasonReviewRow {
@@ -22,6 +24,7 @@ export interface SeasonReviewRow {
   rating: number | null;
   review: string | null;
   created_at: string;
+  comments?: number;
 }
 
 export const toSeasonReviewLine = (r: SeasonReviewRow): SeasonReviewLine => ({
@@ -32,13 +35,15 @@ export const toSeasonReviewLine = (r: SeasonReviewRow): SeasonReviewLine => ({
   rating: r.rating,
   review: r.review,
   createdAt: r.created_at,
+  comments: r.comments ?? 0,
 });
 
 /** Critiques de saison d'une œuvre (requête à mettre dans le lot de la fiche), la plus récente d'abord. */
 export function seasonReviewsStatement(db: D1Database, userId: UserId, source: string, externalId: string): D1PreparedStatement {
   return db
     .prepare(
-      `SELECT r.id, r.season, r.logged_at, r.undated, r.rating, r.review, r.created_at
+      `SELECT r.id, r.season, r.logged_at, r.undated, r.rating, r.review, r.created_at,
+              (SELECT COUNT(*) FROM review_comments c WHERE c.season_review_id = r.id) AS comments
        FROM season_reviews r
        JOIN library_entries l ON l.id = r.entry_id JOIN media m ON m.id = l.media_id
        WHERE l.user_id = ? AND m.type = 'tv' AND m.source = ? AND m.external_id = ?
