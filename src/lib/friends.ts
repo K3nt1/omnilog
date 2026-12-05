@@ -258,6 +258,8 @@ export interface FriendReview {
   rating: number | null;
   review: string | null;
   loggedAt: string | null;
+  /** Commentaires sous la critique. */
+  comments: number;
 }
 
 /** Notes et critiques d'un ami (journal et critiques de saison, sans ses œuvres masquées), les plus récentes d'abord ; `entryId` : d'une seule œuvre. */
@@ -275,14 +277,14 @@ export async function friendReviews(
     const { results } = await db
       .prepare(
         // Colonnes renommées : celles de la carte (note de l'œuvre, critique…) porteraient le même nom.
-        `SELECT x.item_id AS x_id, x.kind AS x_kind, x.season AS x_season, x.rating AS x_rating, x.review AS x_review, x.logged_at AS x_at, ${CARD_COLUMNS_SQL} FROM (
+        `SELECT x.item_id AS x_id, x.kind AS x_kind, x.season AS x_season, x.rating AS x_rating, x.review AS x_review, x.logged_at AS x_at, x.comments AS x_comments, ${CARD_COLUMNS_SQL} FROM (
            SELECT 'l' || p.id AS item_id, 'log' AS kind, NULL AS season, p.rating, p.review, CASE WHEN p.undated = 1 THEN NULL ELSE p.logged_at END AS logged_at,
-                  p.entry_id, p.logged_at AS sort_at
+                  p.entry_id, p.logged_at AS sort_at, (SELECT COUNT(*) FROM review_comments c WHERE c.log_id = p.id) AS comments
            FROM progress_log p JOIN library_entries l2 ON l2.id = p.entry_id
            WHERE l2.user_id = ?1 AND l2.hidden_from_friends = 0 AND (p.rating IS NOT NULL OR (p.review IS NOT NULL AND p.review <> ''))
            UNION ALL
            SELECT 's' || r.id, 'season', r.season, r.rating, r.review, CASE WHEN r.undated = 1 THEN NULL ELSE r.logged_at END,
-                  r.entry_id, COALESCE(r.logged_at, r.created_at)
+                  r.entry_id, COALESCE(r.logged_at, r.created_at), (SELECT COUNT(*) FROM review_comments c WHERE c.season_review_id = r.id)
            FROM season_reviews r JOIN library_entries l3 ON l3.id = r.entry_id
            WHERE l3.user_id = ?1 AND l3.hidden_from_friends = 0
          ) x JOIN library_entries l ON l.id = x.entry_id JOIN media m ON m.id = l.media_id
@@ -299,6 +301,7 @@ export async function friendReviews(
       rating: (row.x_rating as number | null) ?? null,
       review: (row.x_review as string | null) || null,
       loggedAt: (row.x_at as string | null) ?? null,
+      comments: Number(row.x_comments ?? 0),
     }));
   });
   const items = data.slice(0, PROFILE_PAGE_SIZE).map((item) => ({
@@ -307,6 +310,7 @@ export async function friendReviews(
     rating: options.ratings ? item.rating : null,
     review: options.reviews ? item.review : null,
     card: { ...item.card, rating: options.ratings ? item.card.rating : null },
+    comments: item.comments ?? 0,
   }));
   return { items: items.filter((i) => i.rating !== null || i.review !== null), more: data.length > PROFILE_PAGE_SIZE };
 }
@@ -334,7 +338,7 @@ export interface FriendOnWork {
   status: LibraryStatus | null;
   rating: number | null;
   /** Sa dernière critique (texte), saison comprise. */
-  lastReview: { text: string; rating: number | null; season: number | null; at: string | null } | null;
+  lastReview: { id: string; text: string; rating: number | null; season: number | null; at: string | null; comments: number } | null;
   /** Nombre de notes et critiques qu'il montre sur cette œuvre (pour « voir ses N critiques »). */
   reviewCount: number;
 }
@@ -352,11 +356,13 @@ export async function friendsOnWork(db: D1Database, me: UserId, mediaId: number)
               (SELECT COUNT(*) FROM season_reviews r WHERE r.entry_id = l.id AND r.review IS NOT NULL AND r.review <> '') AS season_reviews,
               (SELECT COUNT(*) FROM season_reviews r WHERE r.entry_id = l.id AND r.rating IS NOT NULL) AS season_ratings,
               (SELECT COUNT(*) FROM season_reviews r WHERE r.entry_id = l.id AND (r.rating IS NOT NULL OR (r.review IS NOT NULL AND r.review <> ''))) AS season_any,
-              (SELECT json_object('text', y.review, 'rating', y.rating, 'season', y.season, 'at', y.at) FROM (
-                 SELECT p.review, p.rating, NULL AS season, CASE WHEN p.undated = 1 THEN NULL ELSE p.logged_at END AS at, p.logged_at AS sort_at
+              (SELECT json_object('id', y.id, 'text', y.review, 'rating', y.rating, 'season', y.season, 'at', y.at, 'comments', y.comments) FROM (
+                 SELECT 'l' || p.id AS id, p.review, p.rating, NULL AS season, CASE WHEN p.undated = 1 THEN NULL ELSE p.logged_at END AS at, p.logged_at AS sort_at,
+                        (SELECT COUNT(*) FROM review_comments c WHERE c.log_id = p.id) AS comments
                  FROM progress_log p WHERE p.entry_id = l.id AND p.review IS NOT NULL AND p.review <> ''
                  UNION ALL
-                 SELECT r.review, r.rating, r.season, CASE WHEN r.undated = 1 THEN NULL ELSE r.logged_at END, r.logged_at
+                 SELECT 's' || r.id, r.review, r.rating, r.season, CASE WHEN r.undated = 1 THEN NULL ELSE r.logged_at END, r.logged_at,
+                        (SELECT COUNT(*) FROM review_comments c WHERE c.season_review_id = r.id)
                  FROM season_reviews r WHERE r.entry_id = l.id AND r.review IS NOT NULL AND r.review <> ''
                ) y ORDER BY y.sort_at DESC LIMIT 1) AS last_review
        FROM library_entries l JOIN users u ON u.id = l.user_id
@@ -382,7 +388,7 @@ export async function friendsOnWork(db: D1Database, me: UserId, mediaId: number)
   for (const row of results) {
     const privacy = parsePrivacy(row.privacy_json);
     const shareStatus = row.status === "planned" ? privacy.lists : row.status === "wishlist" ? privacy.wishlist : privacy.library;
-    const last = row.last_review ? (JSON.parse(row.last_review) as { text: string; rating: number | null; season: number | null; at: string | null }) : null;
+    const last = row.last_review ? (JSON.parse(row.last_review) as NonNullable<FriendOnWork["lastReview"]>) : null;
     const reviewCount =
       privacy.ratings && privacy.reviews
         ? row.log_any + row.season_any

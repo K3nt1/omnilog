@@ -1,12 +1,18 @@
 import Link from "next/link";
+import { NOTE_STATUSES, type ListNote } from "@/lib/comments";
 import type { FriendOnWork } from "@/lib/friends";
 import { profileHref } from "@/lib/friends-shared";
 import { dateLabel, starsLabel, statusLabel } from "@/lib/labels";
 import type { MediaType } from "@/lib/types";
 import { RichText } from "../RichText";
+import { CommentThread } from "./CommentThread";
+import { ListNotes } from "./ListNotes";
 
-/** Fiche : tes amis qui ont cette œuvre, leur statut, leur note et leur dernière critique, puis « voir ses N critiques ». */
-export function FriendsOnWork({ friends, type }: { friends: FriendOnWork[]; type: MediaType }) {
+/**
+ * Fiche : tes amis qui ont cette œuvre, leur statut, leur note et leur dernière critique (à commenter), puis
+ * « voir ses N critiques » ; sur une watchlist / un backlog / des envies, les petits mots et le tien.
+ */
+export function FriendsOnWork({ friends, type, notes }: { friends: FriendOnWork[]; type: MediaType; notes: Record<number, ListNote[]> }) {
   if (friends.length === 0) return null;
   return (
     <section>
@@ -29,7 +35,13 @@ export function FriendsOnWork({ friends, type }: { friends: FriendOnWork[]; type
                   {f.lastReview.at ? dateLabel(f.lastReview.at) : "Sans date"}
                 </p>
                 <RichText text={f.lastReview.text} className="line-clamp-6 whitespace-pre-line text-white/80" />
+                <div className="mt-1.5">
+                  <CommentThread target={f.lastReview.id} count={f.lastReview.comments} />
+                </div>
               </div>
+            )}
+            {(notes[f.entryId]?.length || (f.status && NOTE_STATUSES.includes(f.status))) && (
+              <ListNotes entryId={f.entryId} notes={notes[f.entryId] ?? []} owner={f.username} canWrite={f.status !== null && NOTE_STATUSES.includes(f.status)} />
             )}
             {f.reviewCount > (f.lastReview ? 1 : 0) && (
               <Link href={`${profileHref(f.username)}?onglet=critiques&oeuvre=${f.entryId}`} className="inline-block text-xs text-sky-300 hover:underline">
