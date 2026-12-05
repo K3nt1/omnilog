@@ -90,6 +90,8 @@ export interface JournalLine {
   note: string | null;
   /** Ajouté sans date de visionnage (at = jour de l'ajout). */
   undated: boolean;
+  /** Commentaires de tes amis sous ta critique. */
+  comments: number;
 }
 
 export interface StoredFiche {
@@ -168,6 +170,7 @@ interface JournalRow {
   tags_json: string | null;
   note: string | null;
   undated: number;
+  comments?: number;
 }
 
 /** Liste de textes d'un JSON enregistré (tout autre contenu est ignoré). */
@@ -218,7 +221,7 @@ export async function getStoredFiche(db: D1Database, userId: UserId, type: Media
     db
       .prepare(
         `SELECT p.id, p.kind, p.logged_at, p.season, p.episode, p.chapter, p.volume, p.duration_minutes, p.rating, p.review,
-                p.tags_json, p.note, p.undated
+                p.tags_json, p.note, p.undated, (SELECT COUNT(*) FROM review_comments c WHERE c.log_id = p.id) AS comments
          FROM progress_log p
          JOIN library_entries l ON l.id = p.entry_id JOIN media m ON m.id = l.media_id
          WHERE l.user_id = ? AND m.type = ? AND m.source = ? AND m.external_id = ? AND p.kind <> 'pause'
@@ -306,6 +309,7 @@ export async function getStoredFiche(db: D1Database, userId: UserId, type: Media
     tags: parseJson<string[]>(r.tags_json, []),
     note: r.note,
     undated: r.undated === 1,
+    comments: r.comments ?? 0,
   }));
 
   const region = (userRows.results[0] as { watch_region?: string } | undefined)?.watch_region ?? "FR";

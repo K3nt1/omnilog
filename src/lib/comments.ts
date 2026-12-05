@@ -150,7 +150,10 @@ export async function addComment(db: D1Database, me: UserId, myName: string, tar
     .bind(target.id, me)
     .all<{ author_id: number }>();
   const notify = [...new Set([review.ownerId, ...results.map((r) => asUserId(r.author_id))])].filter((id) => id !== me);
-  const url = `${profileHref(review.ownerName)}?onglet=critiques&oeuvre=${review.entryId}#c-${targetKey(target)}`;
+  // L'auteur retrouve sa critique sur sa fiche (journal) ; les autres, sur son profil.
+  const anchor = `#c-${targetKey(target)}`;
+  const urlFor = (to: UserId) =>
+    to === review.ownerId ? `${ficheHref(review.type, review.externalId)}${anchor}` : `${profileHref(review.ownerName)}?onglet=critiques&oeuvre=${review.entryId}${anchor}`;
   const what = review.season !== null ? `${review.title} (saison ${review.season})` : review.title;
   if (notify.length > 0) {
     await db.batch(
@@ -160,7 +163,7 @@ export async function addComment(db: D1Database, me: UserId, myName: string, tar
           to,
           to === review.ownerId ? `${myName} a commenté ta critique` : `${myName} a répondu sur ${what}`,
           `${to === review.ownerId ? `${what} : ` : ""}${excerpt(text)}`,
-          url,
+          urlFor(to),
         ),
       ),
     );
