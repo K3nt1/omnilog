@@ -52,7 +52,7 @@ export function useDraw(type: string, owned: string | null = null) {
       const json = (await res.json().catch(() => ({}))) as DrawResponse;
       if (!res.ok) throw new Error(json.error ?? "Tirage impossible.");
       const picked = json.picked ?? { title: "", posterUrl: null };
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.animations === "off";
       // Le défilement passe deux fois par les autres affiches avant de s'arrêter sur l'œuvre tirée.
       const others = json.others ?? [];
       const reel = reduced || others.length === 0 ? [picked] : [...others, ...others.slice(0, 6), picked];

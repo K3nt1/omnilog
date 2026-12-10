@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PrivacySettings } from "@/components/friends/PrivacySettings";
+import { AppearanceSettings } from "@/components/theme/AppearanceSettings";
 import { GeneralSettings } from "@/components/settings/GeneralSettings";
 import { NotificationsCard } from "@/components/settings/NotificationsCard";
 import { NewsSettings } from "@/components/settings/NewsSettings";
@@ -47,6 +48,9 @@ export default async function SettingsPage() {
       </Card>
       <Card title="Nouveautés">
         <NewsSettings key={newsKinds} mask={newsKinds} region={settings.watchRegion} />
+      </Card>
+      <Card title="Apparence">
+        <AppearanceSettings />
       </Card>
       <Card title="Partage avec mes amis">
         <PrivacySettings initial={privacy} />

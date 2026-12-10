@@ -35,7 +35,7 @@ export async function exportAccount(db: D1Database, userId: UserId): Promise<Rec
   const [user, entries, journal, seasons, ownership, reminders, focus, manual, tops, friends, comments, notes] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `SELECT username, email, created_at, timezone, timezone_auto, watch_region, news_kinds, search_adult, default_sorts_json, privacy_json
+        `SELECT username, email, created_at, timezone, timezone_auto, watch_region, news_kinds, search_adult, default_sorts_json, privacy_json, themes_json, animations
          FROM users WHERE id = ?1`,
       )
       .bind(userId),

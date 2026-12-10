@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { AppSetup } from "@/components/AppSetup";
 import { Nav } from "@/components/Nav";
+import { getCurrentUser } from "@/lib/auth";
+import { DEFAULT_APPEARANCE, themeBootScript, type Appearance } from "@/lib/theme";
 import { APP_VERSION } from "@/lib/version";
 import "./globals.css";
 
@@ -35,14 +37,26 @@ export const viewport: Viewport = {
 	themeColor: "#0a0a0a",
 };
 
-export default function RootLayout({
+/** Apparence du compte (thème de chaque page, animations) ; par défaut si personne n'est connecté. */
+async function appearance(): Promise<Appearance> {
+	try {
+		return (await getCurrentUser())?.appearance ?? DEFAULT_APPEARANCE;
+	} catch {
+		return DEFAULT_APPEARANCE;
+	}
+}
+
+export default async function RootLayout({
 	children,
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
+	const theme = themeBootScript(await appearance());
 	return (
-		<html lang="fr" className="overflow-x-clip">
+		// Le script ci-dessous pose le thème sur <html> avant l'affichage (data-page, data-ambiance, data-theme…).
+		<html lang="fr" className="overflow-x-clip" data-theme="systeme" suppressHydrationWarning>
 			<head>
+				<script dangerouslySetInnerHTML={{ __html: theme }} />
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
 				{/*
 				  Manifeste de l'app installable (public/manifest.webmanifest). Le navigateur le télécharge sans cookies par défaut :

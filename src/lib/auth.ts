@@ -1,5 +1,6 @@
 // Qui fait la requête ? Le jeton Cloudflare Access (vérifié, voir access-jwt.ts) donne un email, qui désigne un compte.
 // Ton email (secret OWNER_EMAIL) désigne toujours le compte 1, l'administrateur.
+import { DEFAULT_APPEARANCE } from "./theme";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -21,7 +22,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const { env } = getCloudflareContext();
   if (!token && process.env.NODE_ENV === "development") {
     // « next dev » en local, sans Access devant : ton compte.
-    return { id: OWNER_USER_ID, email: "dev@localhost", username: "dev", isAdmin: true };
+    return { id: OWNER_USER_ID, email: "dev@localhost", username: "dev", isAdmin: true, appearance: DEFAULT_APPEARANCE };
   }
   return userFromToken(env, token);
 });
