@@ -1,6 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { addSearchHref } from "@/lib/labels";
 import { FocusBanner } from "@/components/FocusBanner";
 import { LibraryBrowser } from "@/components/LibraryBrowser";
 import { cookies } from "next/headers";
@@ -30,7 +31,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
     <main className="mx-auto max-w-7xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">Bibliothèque</h1>
-        <Link href="/recherche" className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-black hover:bg-white/90">
+        <Link href={addSearchHref(query.search, query.type)} className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-black hover:bg-white/90">
           + Ajouter une œuvre
         </Link>
       </div>
