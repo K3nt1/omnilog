@@ -7,6 +7,7 @@ import { FocusBanner } from "@/components/FocusBanner";
 import { TopThree } from "@/components/friends/TopThree";
 import { getTops } from "@/lib/friends";
 import { NewsList } from "@/components/NewsList";
+import { TypeSearchBar } from "@/components/TypeSearchBar";
 import { ActivityCard } from "@/components/activity/ActivityCard";
 import { getFeed, type FeedScope } from "@/lib/activity";
 import { getFocusOverview, getTypeOverview } from "@/lib/browse";
@@ -14,6 +15,7 @@ import { getSettings } from "@/lib/settings";
 import type { LibraryCard } from "@/lib/browse-shared";
 import { listNews } from "@/lib/news";
 import {
+  addSearchHref,
   STATUS_SLUGS,
   statusLabel,
   TYPE_LABELS,
@@ -111,28 +113,14 @@ export default async function TypePage({ params, searchParams }: Props) {
           {TYPE_LABELS[type]} <span className="text-xl font-normal text-white/50">{nf.format(total)}</span>
         </h1>
         <div className="flex flex-wrap items-center gap-2">
-          <form action={`${base}/liste`} className="flex">
-            <input
-              type="search"
-              name="q"
-              placeholder={`Chercher dans mes ${TYPE_LABELS[type].toLowerCase()}…`}
-              aria-label={`Chercher dans mes ${TYPE_LABELS[type].toLowerCase()}`}
-              className="w-56 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm outline-none focus:border-white/40"
-            />
-          </form>
-          <Link href={listHref(null)} className="rounded-lg bg-white/10 px-4 py-2 text-sm hover:bg-white/20">
-            Toute la liste
-          </Link>
-          <Link href="/recherche" className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-black hover:bg-white/90">
-            + Ajouter
-          </Link>
+          <TypeSearchBar type={type} listPath={listHref(null)} />
         </div>
       </div>
 
       {total === 0 ? (
         <p className="rounded-xl border border-dashed border-white/15 p-10 text-center text-white/60">
           Pas encore de {TYPE_LABELS[type].toLowerCase()} dans ta bibliothèque.{" "}
-          <Link href="/recherche" className="underline">
+          <Link href={addSearchHref(null, type)} className="underline">
             Ajouter une œuvre
           </Link>
         </p>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { LibraryPage } from "@/lib/browse";
 import { sortsFor, type LibraryQuery, type ViewPrefs } from "@/lib/browse-shared";
-import { STATUS_ORDER, statusLabel, TYPE_LABELS } from "@/lib/labels";
+import { addSearchHref, STATUS_ORDER, statusLabel, TYPE_LABELS } from "@/lib/labels";
 import { hasFilters, libraryHref } from "@/lib/library-url";
 import { GAME_ONLY_STATUSES, MEDIA_TYPES, statusesFor, type MediaType } from "@/lib/types";
 import { LibraryControls } from "./LibraryControls";
@@ -133,7 +133,7 @@ export function LibraryBrowser({ basePath, query, data, fixedType, prefs }: Prop
           {statusTotal === 0 && !filtered ? (
             <>
               Rien ici pour l&apos;instant.{" "}
-              <Link href="/recherche" className="underline">
+              <Link href={addSearchHref(query.search, query.type)} className="underline">
                 Ajouter une œuvre
               </Link>
             </>
