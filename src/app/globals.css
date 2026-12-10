@@ -1,38 +1,119 @@
 @import "tailwindcss";
 
+/*
+ * Thème clair / sombre, page par page (v0.16) : le script de layout.tsx pose sur <html>
+ * data-theme (systeme | jour | nuit), data-ambiance et data-animations avant l'affichage.
+ * Toute l'interface est écrite en blanc / noir / neutral : ces couleurs suivent le papier et l'encre du thème.
+ */
 :root {
-	--background: #ffffff;
-	--foreground: #171717;
+	--paper: #0a0a0a;
+	--paper-2: #171717;
+	--paper-3: #404040;
+	--ink: #ffffff;
+	color-scheme: dark;
 }
 
-@theme inline {
-	--color-background: var(--background);
-	--color-foreground: var(--foreground);
+/* Version jour : les accents clairs (pensés pour un fond sombre) prennent leur nuance foncée (700). */
+:root[data-theme="jour"] {
+	--paper: #f4f4f1;
+	--paper-2: #ffffff;
+	--paper-3: #d6d6d1;
+	--ink: #111114;
+	color-scheme: light;
+	--color-sky-100: oklch(44.3% 0.11 240.79);
+	--color-sky-200: oklch(50% 0.134 242.749);
+	--color-sky-300: oklch(50% 0.134 242.749);
+	--color-sky-400: oklch(50% 0.134 242.749);
+	--color-amber-100: oklch(47.3% 0.137 46.201);
+	--color-amber-200: oklch(55.5% 0.163 48.998);
+	--color-amber-300: oklch(55.5% 0.163 48.998);
+	--color-amber-400: oklch(55.5% 0.163 48.998);
+	--color-emerald-200: oklch(50.8% 0.118 165.612);
+	--color-emerald-300: oklch(50.8% 0.118 165.612);
+	--color-emerald-400: oklch(50.8% 0.118 165.612);
+	--color-rose-300: oklch(51.4% 0.222 16.935);
+	--color-rose-400: oklch(51.4% 0.222 16.935);
+	--color-red-200: oklch(50.5% 0.213 27.518);
+	--color-red-300: oklch(50.5% 0.213 27.518);
+	--color-red-400: oklch(50.5% 0.213 27.518);
+	--color-violet-200: oklch(49.1% 0.27 292.581);
+	--color-violet-300: oklch(49.1% 0.27 292.581);
+	--color-violet-400: oklch(49.1% 0.27 292.581);
+	--color-pink-300: oklch(52.5% 0.223 3.958);
+	--color-pink-400: oklch(52.5% 0.223 3.958);
+}
+
+/* « Système » : la version jour quand l'appareil est en clair. */
+@media (prefers-color-scheme: light) {
+	:root[data-theme="systeme"] {
+		--paper: #f4f4f1;
+		--paper-2: #ffffff;
+		--paper-3: #d6d6d1;
+		--ink: #111114;
+		color-scheme: light;
+		--color-sky-100: oklch(44.3% 0.11 240.79);
+		--color-sky-200: oklch(50% 0.134 242.749);
+		--color-sky-300: oklch(50% 0.134 242.749);
+		--color-sky-400: oklch(50% 0.134 242.749);
+		--color-amber-100: oklch(47.3% 0.137 46.201);
+		--color-amber-200: oklch(55.5% 0.163 48.998);
+		--color-amber-300: oklch(55.5% 0.163 48.998);
+		--color-amber-400: oklch(55.5% 0.163 48.998);
+		--color-emerald-200: oklch(50.8% 0.118 165.612);
+		--color-emerald-300: oklch(50.8% 0.118 165.612);
+		--color-emerald-400: oklch(50.8% 0.118 165.612);
+		--color-rose-300: oklch(51.4% 0.222 16.935);
+		--color-rose-400: oklch(51.4% 0.222 16.935);
+		--color-red-200: oklch(50.5% 0.213 27.518);
+		--color-red-300: oklch(50.5% 0.213 27.518);
+		--color-red-400: oklch(50.5% 0.213 27.518);
+		--color-violet-200: oklch(49.1% 0.27 292.581);
+		--color-violet-300: oklch(49.1% 0.27 292.581);
+		--color-violet-400: oklch(49.1% 0.27 292.581);
+		--color-pink-300: oklch(52.5% 0.223 3.958);
+		--color-pink-400: oklch(52.5% 0.223 3.958);
+}
+}
+
+@theme {
+	--color-white: var(--ink);
+	--color-black: var(--paper);
+	--color-neutral-950: var(--paper);
+	--color-neutral-900: var(--paper-2);
+	--color-neutral-700: var(--paper-3);
 	--font-sans: var(--font-geist-sans);
 	--font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--background: #0a0a0a;
-		--foreground: #ededed;
-	}
-}
-
 body {
-	background: var(--background);
-	color: var(--foreground);
+	background: var(--paper);
+	color: var(--ink);
 	font-family: Arial, Helvetica, sans-serif;
 }
 
-/* Thème sombre : barres de défilement et listes déroulantes natives en sombre (sinon blanches sous Windows). */
-:root {
-	color-scheme: dark;
+/* Animations coupées (Réglages) ou mouvement réduit demandé par l'appareil : rien ne bouge. */
+:root[data-animations="off"] *,
+:root[data-animations="off"] *::before,
+:root[data-animations="off"] *::after {
+	animation-duration: 0.01ms !important;
+	animation-iteration-count: 1 !important;
+	transition-duration: 0.01ms !important;
+	scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
 }
 
 select option {
-	background-color: #171717;
-	color: #ededed;
+	background-color: var(--paper-2);
+	color: var(--ink);
 }
 
 /* Rangées qui défilent horizontalement : barre fine et discrète, visible au survol. */
@@ -41,7 +122,7 @@ select option {
 	scrollbar-color: transparent transparent;
 }
 .scroll-row:hover {
-	scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+	scrollbar-color: color-mix(in srgb, var(--ink) 25%, transparent) transparent;
 }
 .scroll-row::-webkit-scrollbar {
 	height: 6px;
@@ -51,5 +132,5 @@ select option {
 	border-radius: 9999px;
 }
 .scroll-row:hover::-webkit-scrollbar-thumb {
-	background: rgb(255 255 255 / 0.25);
+	background: color-mix(in srgb, var(--ink) 25%, transparent);
 }

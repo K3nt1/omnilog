@@ -1,6 +1,7 @@
 // Comptes : retrouver le compte d'un email vérifié (jeton Cloudflare Access, voir access-jwt.ts).
 // Sans dépendance à Next.js (testable seul) ; la requête en cours est lue dans auth.ts.
 import { verifyAccessJwt, type FetchCerts } from "./access-jwt";
+import { parseThemes } from "./theme";
 import { asUserId, OWNER_USER_ID, type CurrentUser } from "./user";
 
 interface UserRow {
@@ -8,6 +9,8 @@ interface UserRow {
   email: string | null;
   username: string | null;
   is_admin: number;
+  themes_json: string | null;
+  animations: number;
 }
 
 const toUser = (row: UserRow, email: string): CurrentUser => ({
@@ -15,6 +18,7 @@ const toUser = (row: UserRow, email: string): CurrentUser => ({
   email,
   username: row.username,
   isAdmin: row.is_admin === 1,
+  appearance: { themes: parseThemes(row.themes_json), animations: row.animations !== 0 },
 });
 
 const normalizeEmail = (value: string | undefined | null) => (value ?? "").trim().toLowerCase();
@@ -25,13 +29,13 @@ export async function userForEmail(db: D1Database, email: string, ownerEmail: st
   if (!wanted) return null;
   const owner = normalizeEmail(ownerEmail);
   if (owner && wanted === owner) {
-    const row = await db.prepare("SELECT id, email, username, is_admin FROM users WHERE id = ?").bind(OWNER_USER_ID).first<UserRow>();
+    const row = await db.prepare("SELECT id, email, username, is_admin, themes_json, animations FROM users WHERE id = ?").bind(OWNER_USER_ID).first<UserRow>();
     if (!row) return null;
     // Ton email est noté dans ta ligne (une seule écriture, la première fois ou s'il change).
     if (row.email !== wanted) await db.prepare("UPDATE users SET email = ? WHERE id = ?").bind(wanted, OWNER_USER_ID).run();
     return toUser({ ...row, is_admin: 1 }, wanted);
   }
-  const row = await db.prepare("SELECT id, email, username, is_admin FROM users WHERE email = ?").bind(wanted).first<UserRow>();
+  const row = await db.prepare("SELECT id, email, username, is_admin, themes_json, animations FROM users WHERE email = ?").bind(wanted).first<UserRow>();
   return row ? toUser(row, wanted) : null;
 }
 

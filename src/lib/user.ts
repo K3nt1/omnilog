@@ -1,6 +1,8 @@
 // Comptes (migration 0023) : l'identifiant d'un compte est un type à part, pour que le vérificateur de types
 // refuse un nombre quelconque (un identifiant d'œuvre ou d'entrée passé par erreur à la place du compte).
 
+import type { Appearance } from "./theme";
+
 export type UserId = number & { readonly __brand: "UserId" };
 
 /** Seul endroit où un nombre devient un compte : la ligne users vient d'être lue (ou c'est un test). */
@@ -15,6 +17,8 @@ export interface CurrentUser {
   /** null tant que le pseudo n'est pas choisi (page « Choisis ton pseudo », PR 1b). */
   username: string | null;
   isAdmin: boolean;
+  /** Thème de chaque page et animations (migration 0031). */
+  appearance: Appearance;
 }
 
 /** Pseudo valide : 3 à 20 caractères, lettres, chiffres, « _ », « - » et « . ». */

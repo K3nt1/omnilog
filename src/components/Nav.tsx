@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ThemeButton } from "./theme/ThemeButton";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { TYPE_LABELS, TYPE_SLUGS } from "@/lib/labels";
@@ -204,6 +205,9 @@ export function Nav({ version }: { version: string }) {
                 </div>
               )}
             </div>
+          </div>
+          <div className="ml-auto pl-2 md:ml-2">
+            <ThemeButton />
           </div>
         </nav>
       </header>
