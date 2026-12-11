@@ -16,7 +16,7 @@ export default async function AccountPage() {
   return (
     <ReseauPage width="max-w-5xl">
       <PageHero title="Mon compte">Ton pseudo, tes données, et la porte de sortie si un jour tu veux partir.</PageHero>
-      <div className="monter grid items-start gap-4 lg:grid-cols-2" style={{ animationDelay: "0.1s" }}>
+      <div className="monter grid grid-cols-1 items-start gap-4 lg:grid-cols-2" style={{ animationDelay: "0.1s" }}>
       <SectionCard title="Pseudo">
         <UsernameForm current={user.username} />
         <p className="text-xs text-white/50">Connecté avec {user.email} (visible de toi seul).</p>

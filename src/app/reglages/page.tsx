@@ -33,7 +33,7 @@ export default async function SettingsPage() {
   return (
     <ReseauPage width="max-w-5xl">
       <PageHero title="Réglages">L&apos;app, les notifications, ce que tu partages avec tes amis et l&apos;apparence de chaque page.</PageHero>
-      <div className="monter grid items-start gap-4 lg:grid-cols-2" style={{ animationDelay: "0.1s" }}>
+      <div className="monter grid grid-cols-1 items-start gap-4 lg:grid-cols-2" style={{ animationDelay: "0.1s" }}>
       <SectionCard title="App et notifications">
         <NotificationsCard />
       </SectionCard>
