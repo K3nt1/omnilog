@@ -192,7 +192,8 @@ export async function dailyQuestMessage(db: D1Database, userId: UserId, since: s
   const lines = MEDIA_TYPES.flatMap((t) => {
     const card = overview.cards[t];
     if (!card) return [];
-    const where = positionLine(card);
+    // Un jeu : seulement là où tu en es, si tu l'as noté (« niveau 2, manche 3 ») ; pas le nombre de sessions ni le temps de jeu.
+    const where = positionLine(card.type === "game" ? { ...card, sessionsCount: 0, playtimeMinutes: null } : card);
     return [`${card.title}${where ? ` (${where})` : ""}`];
   });
   // Les nouveautés arrivées depuis la dernière quête, en résumé.
@@ -213,7 +214,7 @@ export async function reminderMessage(db: D1Database, r: Reminder): Promise<{ ti
   const row = await db
     .prepare(
       `SELECT m.title, m.type, m.external_id, l.status, l.current_season, l.current_episode, l.current_chapter, l.current_volume,
-              l.pause_seconds, l.pause_page
+              l.pause_seconds, l.pause_page, l.game_checkpoint
        FROM library_entries l JOIN media m ON m.id = l.media_id WHERE l.id = ?`,
     )
     .bind(r.entryId)
@@ -231,6 +232,7 @@ export async function reminderMessage(db: D1Database, r: Reminder): Promise<{ ti
           currentVolume: row.current_volume as number | null,
           pauseSeconds: row.pause_seconds as number | null,
           pausePage: row.pause_page as number | null,
+          gameCheckpoint: row.game_checkpoint as string | null,
         })
       : "";
   return {
