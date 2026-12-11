@@ -14,15 +14,9 @@ import { getFocusOverview, getTypeOverview } from "@/lib/browse";
 import { getSettings } from "@/lib/settings";
 import type { LibraryCard } from "@/lib/browse-shared";
 import { listNews } from "@/lib/news";
-import {
-  addSearchHref,
-  STATUS_SLUGS,
-  statusLabel,
-  TYPE_LABELS,
-  TYPE_SLUGS,
-  typeFromSlug,
-} from "@/lib/labels";
-import type { LibraryStatus } from "@/lib/types";
+import { addSearchHref, STATUS_ORDER, STATUS_SLUGS, statusLabel, TYPE_LABELS, TYPE_SLUGS, typeFromSlug } from "@/lib/labels";
+import { statusesFor, type LibraryStatus } from "@/lib/types";
+import { TypeBackdrop, TypeTitle } from "@/components/ambiance/Types";
 import { requirePageUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -47,8 +41,8 @@ function Row({ title, count, cards, href }: { title: string; count: number; card
   return (
     <section>
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="text-xl font-semibold">
-          {title} <span className="text-base font-normal text-white/50">{nf.format(count)}</span>
+        <h2 className="type-titre text-xl font-semibold">
+          {title} <span className="font-sans text-base font-normal tracking-normal text-white/50">{nf.format(count)}</span>
         </h2>
         <Link href={href} className="text-sm text-white/60 hover:text-white">
           {count > cards.length ? `Tout voir (${nf.format(count)}) →` : "Ouvrir en grille →"}
@@ -106,14 +100,43 @@ export default async function TypePage({ params, searchParams }: Props) {
     />
   );
 
+  // Phrase d'accueil et pastilles : les statuts qui ont des œuvres (en cours d'abord).
+  const filled = STATUS_ORDER.filter((st) => statusesFor(type).includes(st) && overview.statusCounts[st] > 0);
+  const inProgress = overview.statusCounts.in_progress;
+  const line =
+    total === 0
+      ? null
+      : [
+          inProgress > 0 ? `${nf.format(inProgress)} ${statusLabel("in_progress", type, inProgress > 1).toLowerCase()}` : null,
+          `${nf.format(total)} au total`,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+          .concat(".");
+
   return (
-    <main className="mx-auto max-w-7xl space-y-10 px-4 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">
-          {TYPE_LABELS[type]} <span className="text-xl font-normal text-white/50">{nf.format(total)}</span>
-        </h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <TypeSearchBar type={type} listPath={listHref(null)} />
+    <TypeBackdrop type={type} className="mx-auto max-w-7xl space-y-10 px-4 py-8">
+      <div className="flex flex-wrap items-center gap-8 pt-2">
+        <div className="min-w-0 flex-1 basis-[26rem]">
+          <TypeTitle type={type} label={TYPE_LABELS[type]} line={line} />
+        </div>
+        <div className="flex min-w-0 flex-1 basis-[22rem] flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <TypeSearchBar type={type} listPath={listHref(null)} />
+          </div>
+          {filled.length > 0 && (
+            <nav aria-label="Par statut" className="flex flex-wrap gap-2">
+              {filled.map((st, i) => (
+                <Link
+                  key={st}
+                  href={listHref(st)}
+                  className={`rounded-md px-3.5 py-2 text-sm ${i === 0 ? "bg-accent font-semibold text-black hover:opacity-90" : "border border-dashed border-accent/60 hover:border-solid"}`}
+                >
+                  {statusLabel(st, type, true)} · {nf.format(overview.statusCounts[st])}
+                </Link>
+              ))}
+            </nav>
+          )}
         </div>
       </div>
 
@@ -133,7 +156,7 @@ export default async function TypePage({ params, searchParams }: Props) {
           {news.length > 0 && (
             <section>
               <div className="mb-3 flex items-baseline justify-between gap-3">
-                <h2 className="text-xl font-semibold">Nouveautés</h2>
+                <h2 className="type-titre text-xl font-semibold">Nouveautés</h2>
                 <Link href="/aujourdhui" className="text-sm text-white/60 hover:text-white">
                   Toutes les nouveautés →
                 </Link>
@@ -145,7 +168,7 @@ export default async function TypePage({ params, searchParams }: Props) {
           {(feed.items.length > 0 || scope !== "all") && (
             <section>
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-                <h2 className="text-xl font-semibold">Activité récente</h2>
+                <h2 className="type-titre text-xl font-semibold">Activité récente</h2>
                 {(feed.friendCount > 0 || scope !== "all") && (
                   <nav className="flex rounded-lg bg-white/10 p-0.5" aria-label="Activité de qui">
                     {SCOPES.map(([value, label, slug]) => (
@@ -185,6 +208,6 @@ export default async function TypePage({ params, searchParams }: Props) {
           {ROWS_AFTER_FAVORITES.map(statusRow)}
         </>
       )}
-    </main>
+    </TypeBackdrop>
   );
 }

@@ -175,6 +175,242 @@
 	}
 }
 
+/*
+ * Ambiances des six types (et de leurs fiches) : salle de ciné, salon guide TV, ruelle de nuit, planche en trames,
+ * pop art, salle d'arcade. --hero : police du grand titre ; --display : titres de section ; --accent-2, --accent-3 : couleurs secondaires.
+ */
+:root[data-ambiance="films"] {
+	--paper: #100b0a;
+	--paper-2: #1d1512;
+	--paper-3: #3d3022;
+	--ink: #f3e6cf;
+	--accent: #e2bd72;
+	--accent-2: #ffe2a8;
+	--accent-3: #c8b392;
+	--glow: rgb(255 226 170 / 0.16);
+	--display: var(--font-bebas);
+	--hero: var(--font-limelight);
+	color-scheme: dark;
+}
+:root[data-ambiance="films"][data-theme="jour"] {
+	--paper: #f7f0e2;
+	--paper-2: #fffaf0;
+	--paper-3: #e0d2b6;
+	--ink: #2a1c10;
+	--accent: #8d5c10;
+	--accent-2: #7a4a0c;
+	--accent-3: #6b5838;
+	--glow: rgb(226 189 114 / 0.28);
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="films"][data-theme="systeme"] {
+		--paper: #f7f0e2;
+		--paper-2: #fffaf0;
+		--paper-3: #e0d2b6;
+		--ink: #2a1c10;
+		--accent: #8d5c10;
+		--accent-2: #7a4a0c;
+		--accent-3: #6b5838;
+		--glow: rgb(226 189 114 / 0.28);
+		color-scheme: light;
+	}
+}
+:root[data-ambiance="series"] {
+	--paper: #0d1a1c;
+	--paper-2: #142729;
+	--paper-3: #2a4144;
+	--ink: #e6f0ee;
+	--accent: #ff9a76;
+	--accent-2: #b9fbe6;
+	--accent-3: #a7c2bd;
+	--glow: rgb(255 154 118 / 0.14);
+	--display: var(--font-dm-serif);
+	--hero: var(--font-dm-serif);
+	color-scheme: dark;
+}
+:root[data-ambiance="series"][data-theme="jour"] {
+	--paper: #eef5f3;
+	--paper-2: #ffffff;
+	--paper-3: #c9dbd7;
+	--ink: #10292b;
+	--accent: #c24a22;
+	--accent-2: #0b5d4f;
+	--accent-3: #4c6964;
+	--glow: rgb(194 74 34 / 0.12);
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="series"][data-theme="systeme"] {
+		--paper: #eef5f3;
+		--paper-2: #ffffff;
+		--paper-3: #c9dbd7;
+		--ink: #10292b;
+		--accent: #c24a22;
+		--accent-2: #0b5d4f;
+		--accent-3: #4c6964;
+		--glow: rgb(194 74 34 / 0.12);
+		color-scheme: light;
+	}
+}
+:root[data-ambiance="animes"] {
+	--paper: #0b0c1f;
+	--paper-2: #14163a;
+	--paper-3: #2c2f5a;
+	--ink: #e9ecff;
+	--accent: #ff5fa8;
+	--accent-2: #4fe0ff;
+	--accent-3: #b9bde6;
+	--glow: rgb(79 224 255 / 0.1);
+	--neon: 0 0 10px rgb(255 95 168 / 0.7), 0 0 30px rgb(255 95 168 / 0.35);
+	--hero-color: #ffe1f0;
+	--display: var(--font-dela);
+	--hero: var(--font-dela);
+	color-scheme: dark;
+}
+:root[data-ambiance="animes"][data-theme="jour"] {
+	--paper: #f3f4fb;
+	--paper-2: #ffffff;
+	--paper-3: #cfd2ef;
+	--ink: #161a3a;
+	--accent: #c42a72;
+	--accent-2: #0b7f9a;
+	--accent-3: #4a4f7a;
+	--glow: rgb(11 127 154 / 0.1);
+	--neon: none;
+	--hero-color: #7a1546;
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="animes"][data-theme="systeme"] {
+		--paper: #f3f4fb;
+		--paper-2: #ffffff;
+		--paper-3: #cfd2ef;
+		--ink: #161a3a;
+		--accent: #c42a72;
+		--accent-2: #0b7f9a;
+		--accent-3: #4a4f7a;
+		--glow: rgb(11 127 154 / 0.1);
+		--neon: none;
+		--hero-color: #7a1546;
+		color-scheme: light;
+	}
+}
+:root[data-ambiance="mangas"] {
+	--paper: #141311;
+	--paper-2: #1f1d1a;
+	--paper-3: #3a3733;
+	--ink: #ece8df;
+	--accent: #ece8df;
+	--accent-2: #ece8df;
+	--accent-3: #b5b0a6;
+	--trame: #4a4640;
+	--display: var(--font-shippori);
+	--hero: var(--font-shippori);
+	color-scheme: dark;
+}
+:root[data-ambiance="mangas"][data-theme="jour"] {
+	--paper: #f5f2eb;
+	--paper-2: #ffffff;
+	--paper-3: #cfcabd;
+	--ink: #141414;
+	--accent: #141414;
+	--accent-2: #141414;
+	--accent-3: #4a4a4a;
+	--trame: #cfcfcf;
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="mangas"][data-theme="systeme"] {
+		--paper: #f5f2eb;
+		--paper-2: #ffffff;
+		--paper-3: #cfcabd;
+		--ink: #141414;
+		--accent: #141414;
+		--accent-2: #141414;
+		--accent-3: #4a4a4a;
+		--trame: #cfcfcf;
+		color-scheme: light;
+	}
+}
+:root[data-ambiance="comics"] {
+	--paper: #121726;
+	--paper-2: #1d2335;
+	--paper-3: #3a4158;
+	--ink: #f4f0e6;
+	--accent: #6d9cff;
+	--accent-2: #ffd84a;
+	--accent-3: #ef4130;
+	--bulle: #1d2335;
+	--trait: #070a12;
+	--display: var(--font-bangers);
+	--hero: var(--font-bangers);
+	color-scheme: dark;
+}
+:root[data-ambiance="comics"][data-theme="jour"] {
+	--paper: #fbf6ea;
+	--paper-2: #ffffff;
+	--paper-3: #d9d2c0;
+	--ink: #141414;
+	--accent: #2d6cdf;
+	--accent-2: #ffd84a;
+	--accent-3: #ef4130;
+	--bulle: #ffffff;
+	--trait: #141414;
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="comics"][data-theme="systeme"] {
+		--paper: #fbf6ea;
+		--paper-2: #ffffff;
+		--paper-3: #d9d2c0;
+		--ink: #141414;
+		--accent: #2d6cdf;
+		--accent-2: #ffd84a;
+		--accent-3: #ef4130;
+		--bulle: #ffffff;
+		--trait: #141414;
+		color-scheme: light;
+	}
+}
+:root[data-ambiance="jeux"] {
+	--paper: #100726;
+	--paper-2: #1d0b45;
+	--paper-3: #3a2a6e;
+	--ink: #f4f0ff;
+	--accent: #ff3fd2;
+	--accent-2: #3fe3e8;
+	--accent-3: #ffd23f;
+	--grille: rgb(255 63 210 / 0.35);
+	--display: var(--font-press-start);
+	--hero: var(--font-press-start);
+	color-scheme: dark;
+}
+:root[data-ambiance="jeux"][data-theme="jour"] {
+	--paper: #f6f2ff;
+	--paper-2: #ffffff;
+	--paper-3: #d6cdf0;
+	--ink: #1d1040;
+	--accent: #b0158e;
+	--accent-2: #0a7c80;
+	--accent-3: #8a6a00;
+	--grille: rgb(176 21 142 / 0.2);
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="jeux"][data-theme="systeme"] {
+		--paper: #f6f2ff;
+		--paper-2: #ffffff;
+		--paper-3: #d6cdf0;
+		--ink: #1d1040;
+		--accent: #b0158e;
+		--accent-2: #0a7c80;
+		--accent-3: #8a6a00;
+		--grille: rgb(176 21 142 / 0.2);
+		color-scheme: light;
+	}
+}
+
 @theme {
 	--color-white: var(--ink);
 	--color-black: var(--paper);
@@ -184,6 +420,11 @@
 	/* Police du texte : celle de l'ambiance (--sans), sinon Inter. */
 	--font-sans: var(--sans, var(--font-inter));
 	--font-hand: var(--font-caveat);
+	/* Police du grand titre d'une page (ambiances des types), sinon celle des titres. */
+	--font-hero: var(--hero, var(--display, var(--font-space-grotesk)));
+	--font-crt: var(--font-vt323);
+	--color-accent-2: var(--accent-2, var(--accent));
+	--color-accent-3: var(--accent-3, var(--accent));
 	--font-mono: var(--font-geist-mono);
 	/* Police des titres : celle de l'ambiance (--display), sinon Space Grotesk. */
 	--font-display: var(--display, var(--font-space-grotesk));
@@ -299,3 +540,43 @@ select option {
 .chaleur-balance { animation: chaleur-balance 5s ease-in-out infinite; transform-origin: top center; }
 .polaroid { transform: rotate(var(--tilt, 0deg)); transition: transform 0.25s ease, box-shadow 0.25s ease; }
 .polaroid:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgb(0 0 0 / 0.18); }
+
+/* Titres de section des pages de type et des fiches (« Dernières séances », « Saison 2 »…), selon l'ambiance. */
+:root[data-ambiance="films"] .type-titre { font-family: var(--font-bebas); font-weight: 400; font-size: 1.875rem; line-height: 1; letter-spacing: 0.06em; color: var(--accent); }
+:root[data-ambiance="series"] .type-titre { font-family: var(--font-dm-serif); font-weight: 400; font-size: 1.75rem; color: var(--accent); }
+:root[data-ambiance="animes"] .type-titre { font-size: 0.95rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-2); }
+:root[data-ambiance="mangas"] .type-titre { font-family: var(--font-shippori); font-weight: 800; font-size: 1.75rem; }
+:root[data-ambiance="comics"] .type-titre { display: inline-block; padding: 0.15rem 0.75rem; background: var(--trait); color: var(--accent-2); font-family: var(--font-bangers); font-weight: 400; font-size: 1.75rem; letter-spacing: 0.05em; }
+:root[data-ambiance="jeux"] .type-titre { font-family: var(--font-press-start); font-weight: 400; font-size: 0.8rem; line-height: 1.6; color: var(--accent-2); }
+
+/* Grands titres de type, effets propres à chaque ambiance. */
+.titre-neon { color: var(--hero-color); text-shadow: var(--neon); }
+.titre-pop { color: var(--accent-2); -webkit-text-stroke: 2px #141414; text-shadow: 5px 5px 0 #141414; }
+.titre-arcade { color: var(--accent); text-shadow: 3px 3px 0 var(--accent-2); }
+.trames { background-image: radial-gradient(var(--trame) 1px, transparent 1.2px); background-size: 6px 6px; }
+
+@keyframes cine-faisceau { 0%, 100% { opacity: 0.5; } 50% { opacity: 0.9; } }
+@keyframes cine-ampoule { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }
+@keyframes salon-balayage { from { transform: translateY(-100%); } to { transform: translateY(330%); } }
+@keyframes ruelle-pluie { from { transform: translateY(-120px); } to { transform: translateY(520px); } }
+@keyframes ruelle-neon { 0%, 100% { opacity: 1; } 50% { opacity: 0.82; } }
+@keyframes planche-lignes { to { transform: rotate(360deg); } }
+@keyframes planche-encre { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes pop-bulle { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+@keyframes pop-boum { 0% { transform: scale(0) rotate(-30deg); } 100% { transform: scale(1) rotate(0deg); } }
+@keyframes arcade-clignote { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
+@keyframes arcade-sol { from { background-position: 0 0; } to { background-position: 0 60px; } }
+.cine-faisceau { animation: cine-faisceau 6s ease-in-out infinite; }
+.cine-ampoule { animation: cine-ampoule 3s ease-in-out infinite; }
+.salon-balayage { animation: salon-balayage 7s linear infinite; }
+.ruelle-pluie { animation: ruelle-pluie 1.6s linear infinite; }
+.ruelle-neon { animation: ruelle-neon 4s ease-in-out infinite; }
+.planche-lignes { animation: planche-lignes 90s linear infinite; }
+.planche-encre { animation: planche-encre 0.8s ease-out both; }
+.pop-bulle { animation: pop-bulle 4s ease-in-out infinite; }
+.pop-boum { animation: pop-boum 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 0.3s both; }
+.arcade-clignote { animation: arcade-clignote 1.6s steps(1) infinite; }
+.arcade-sol { animation: arcade-sol 2.4s linear infinite; }
+
+/* Pseudo d'un ami dans l'activité : écrit à la main sur Amis, en simple gras ailleurs (pages de type). */
+:root:not([data-ambiance="chaleur"]) .activite-pseudo { font-family: inherit; font-size: 0.75rem; font-weight: 700; color: var(--accent); }

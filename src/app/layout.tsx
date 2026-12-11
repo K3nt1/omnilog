@@ -1,5 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, Fraunces, Geist_Mono, Inter, Nunito, Space_Grotesk } from "next/font/google";
+import {
+	Bangers,
+	Bebas_Neue,
+	Caveat,
+	Dela_Gothic_One,
+	DM_Serif_Display,
+	Fraunces,
+	Geist_Mono,
+	Inter,
+	Limelight,
+	Nunito,
+	Press_Start_2P,
+	Shippori_Mincho_B1,
+	Space_Grotesk,
+	VT323,
+} from "next/font/google";
 import Link from "next/link";
 import { AppSetup } from "@/components/AppSetup";
 import { Nav } from "@/components/Nav";
@@ -38,6 +53,17 @@ const caveat = Caveat({
 	subsets: ["latin"],
 	weight: ["600"],
 });
+
+// Ambiances des six types : chargées seulement quand une page les affiche (pas de préchargement sur les autres pages).
+const limelight = Limelight({ variable: "--font-limelight", subsets: ["latin"], weight: "400", preload: false });
+const bebas = Bebas_Neue({ variable: "--font-bebas", subsets: ["latin"], weight: "400", preload: false });
+const dmSerif = DM_Serif_Display({ variable: "--font-dm-serif", subsets: ["latin"], weight: "400", preload: false });
+const vt323 = VT323({ variable: "--font-vt323", subsets: ["latin"], weight: "400", preload: false });
+const dela = Dela_Gothic_One({ variable: "--font-dela", subsets: ["latin"], weight: "400", preload: false });
+const shippori = Shippori_Mincho_B1({ variable: "--font-shippori", subsets: ["latin"], weight: ["700", "800"], preload: false });
+const bangers = Bangers({ variable: "--font-bangers", subsets: ["latin"], weight: "400", preload: false });
+const pressStart = Press_Start_2P({ variable: "--font-press-start", subsets: ["latin"], weight: "400", preload: false });
+const typeFonts = [limelight, bebas, dmSerif, vt323, dela, shippori, bangers, pressStart].map((f) => f.variable).join(" ");
 
 const geistMono = Geist_Mono({
 	variable: "--font-geist-mono",
@@ -81,7 +107,7 @@ export default async function RootLayout({
 	return (
 		// Le script ci-dessous pose le thème sur <html> avant l'affichage (data-page, data-ambiance, data-theme…).
 		// Les polices sont déclarées sur <html> : les variables des ambiances (--display…) y sont lues.
-		<html lang="fr" className={`${inter.variable} ${spaceGrotesk.variable} ${fraunces.variable} ${nunito.variable} ${caveat.variable} ${geistMono.variable} overflow-x-clip`} data-theme="systeme" suppressHydrationWarning>
+		<html lang="fr" className={`${inter.variable} ${spaceGrotesk.variable} ${fraunces.variable} ${nunito.variable} ${caveat.variable} ${typeFonts} ${geistMono.variable} overflow-x-clip`} data-theme="systeme" suppressHydrationWarning>
 			<head>
 				<script dangerouslySetInnerHTML={{ __html: theme }} />
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
