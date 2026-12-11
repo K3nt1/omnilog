@@ -32,3 +32,9 @@ updates:
       # eslint-config-next 16 (plugins import, jsx-a11y, react) n'accepte qu'eslint <= 9
       - dependency-name: "eslint"
         versions: [">= 10"]
+      # Next.js 16.5 casse toutes les pages sur Cloudflare Workers tant qu'OpenNext ne le gère pas
+      # (opennextjs/opennextjs-cloudflare#1530) : à retirer quand une version d'@opennextjs/cloudflare le prend en charge.
+      - dependency-name: "next"
+        versions: [">= 16.5"]
+      - dependency-name: "eslint-config-next"
+        versions: [">= 16.5"]
