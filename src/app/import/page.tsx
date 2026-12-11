@@ -244,7 +244,7 @@ export default function ImportPage() {
         n&apos;est créé en double, les entrées existantes sont mises à jour. Les imports se font plus facilement sur un ordinateur.
       </PageHero>
       <WelcomeBanner />
-      <nav aria-label="Par où commencer" className="monter mb-8 rounded-[14px] border border-white/15 bg-black/75 p-5 text-sm backdrop-blur-sm">
+      <nav aria-label="Par où commencer" className="monter mb-8 rounded-[14px] border border-white/15 bg-black/85 p-5 text-sm">
         <p className="mb-2 font-semibold">Par où commencer ? Choisis le site où sont tes listes :</p>
         <ul className="grid gap-1 sm:grid-cols-2">
           <li>🎬 Films (et séries) : <a href="#letterboxd" className="text-sky-300 hover:underline">Letterboxd</a> · <a href="#justwatch" className="text-sky-300 hover:underline">JustWatch</a></li>

@@ -26,7 +26,7 @@ export default async function FeedbackPage() {
   return (
     <ReseauPage width="max-w-5xl">
       <PageHero title="Idées et réclamations">Une idée pour Omnilog, quelque chose qui ne marche pas, une fiche fausse ? Écris-le ici : l&apos;administrateur est prévenu tout de suite, et tu suis l&apos;état de ton envoi juste à côté.</PageHero>
-      <div className="monter grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" style={{ animationDelay: "0.1s" }}>
+      <div className="monter grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" style={{ animationDelay: "0.1s" }}>
       <SectionCard title="Nouvel envoi">
         <FeedbackForm />
       </SectionCard>
