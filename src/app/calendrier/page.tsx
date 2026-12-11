@@ -14,6 +14,7 @@ import { MEDIA_TYPES } from "@/lib/types";
 import { requirePageUser } from "@/lib/auth";
 import { profileHref } from "@/lib/friends-shared";
 import { FriendBlocked } from "@/components/friends/FriendBlocked";
+import { Ephemeride } from "@/components/ambiance/Papier";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Calendrier" };
@@ -57,70 +58,73 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   };
 
   const monthTitle = new Date(`${state.month}-15T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
-  const tab = (active: boolean) => `rounded-md px-3 py-1 text-sm ${active ? "bg-white font-semibold text-black" : "text-white/70 hover:text-white"}`;
+  const tab = (active: boolean) => `rounded-full px-3.5 py-1.5 text-sm ${active ? "bg-neutral-900 font-semibold shadow-sm" : "text-white/70 hover:text-white"}`;
   const chip = (active: boolean) =>
     `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${active ? "border-white bg-white text-black" : "border-white/15 text-white/75 hover:border-white/40"}`;
-  const nav = "grid h-8 w-8 place-items-center rounded-lg bg-white/10 text-lg hover:bg-white/20";
+  const nav = "grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-neutral-900 text-lg hover:border-white/35";
   const allTypes = state.types.length === MEDIA_TYPES.length;
 
   return (
     <main className="mx-auto max-w-7xl space-y-4 px-4 py-8">
-      <div className="flex flex-wrap items-center gap-4">
-        <h1 className="text-3xl font-bold">
-          {friend ? (
-            <>
-              Calendrier de{" "}
-              <Link href={profileHref(friend.member.username)} className="text-sky-300 hover:underline">
-                {friend.member.username}
-              </Link>
-            </>
-          ) : (
-            "Calendrier"
-          )}
-        </h1>
-        <div className="flex rounded-lg bg-white/10 p-0.5">
-          <Link href={calendarHref(state, { view: "mois" })} className={tab(state.view === "mois")}>
-            Mois
-          </Link>
-          <Link href={calendarHref(state, { view: "annee" })} className={tab(state.view === "annee")}>
-            Année
-          </Link>
+      <section className="flex flex-wrap items-end gap-6 pb-2">
+        <div className="hidden sm:block">
+          <Ephemeride day={today} size="sm" />
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2">
-          <Link
-            href={state.view === "mois" ? calendarHref(state, { month: shiftMonth(state.month, -1), day: null }) : calendarHref(state, { year: state.year - 1 })}
-            className={nav}
-            aria-label="Précédent"
-          >
-            ‹
-          </Link>
-          <h2 className="w-44 text-center text-lg font-semibold first-letter:uppercase">{state.view === "mois" ? monthTitle : state.year}</h2>
-          <Link
-            href={state.view === "mois" ? calendarHref(state, { month: shiftMonth(state.month, 1), day: null }) : calendarHref(state, { year: state.year + 1 })}
-            className={nav}
-            aria-label="Suivant"
-          >
-            ›
-          </Link>
-          {(state.view === "mois" ? state.month !== today.slice(0, 7) : state.year !== Number(today.slice(0, 4))) && (
-            <Link href={calendarHref(state, { month: today.slice(0, 7), year: Number(today.slice(0, 4)), day: today })} className="ml-1 text-xs text-sky-300 hover:underline">
-              Aujourd&apos;hui
+        <div className="monter min-w-0 flex-1 basis-80">
+          <h1 className="text-sm font-semibold uppercase tracking-[0.12em] text-accent">
+            {friend ? (
+              <>
+                Calendrier de{" "}
+                <Link href={profileHref(friend.member.username)} className="underline-offset-2 hover:underline">
+                  {friend.member.username}
+                </Link>
+              </>
+            ) : (
+              "Calendrier"
+            )}
+          </h1>
+          <p className="mt-1 font-display text-5xl font-semibold leading-none first-letter:uppercase sm:text-6xl">{state.view === "mois" ? monthTitle : state.year}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Link
+              href={state.view === "mois" ? calendarHref(state, { month: shiftMonth(state.month, -1), day: null }) : calendarHref(state, { year: state.year - 1 })}
+              className={nav}
+              aria-label="Précédent"
+            >
+              ‹
             </Link>
-          )}
-        </div>
-        {state.view === "mois" && (
-          <div className="flex flex-wrap gap-2 sm:ml-auto">
-            {ACTIONS.map(([action, label]) => (
-              <Link key={action} href={calendarHref(state, { action })} scroll={false} className={chip(state.action === action)}>
-                {label}
+            <Link
+              href={state.view === "mois" ? calendarHref(state, { month: shiftMonth(state.month, 1), day: null }) : calendarHref(state, { year: state.year + 1 })}
+              className={nav}
+              aria-label="Suivant"
+            >
+              ›
+            </Link>
+            <div className="ml-1 flex rounded-full bg-white/[0.07] p-0.5">
+              <Link href={calendarHref(state, { view: "mois" })} className={tab(state.view === "mois")}>
+                Mois
               </Link>
-            ))}
+              <Link href={calendarHref(state, { view: "annee" })} className={tab(state.view === "annee")}>
+                Année
+              </Link>
+            </div>
+            {(state.view === "mois" ? state.month !== today.slice(0, 7) : state.year !== Number(today.slice(0, 4))) && (
+              <Link href={calendarHref(state, { month: today.slice(0, 7), year: Number(today.slice(0, 4)), day: today })} className="ml-1 text-sm text-accent hover:underline">
+                Aujourd&apos;hui
+              </Link>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      </section>
+
+      {state.view === "mois" && (
+        <div className="flex flex-wrap gap-2">
+          {ACTIONS.map(([action, label]) => (
+            <Link key={action} href={calendarHref(state, { action })} scroll={false} className={chip(state.action === action)}>
+              {label}
+            </Link>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {MEDIA_TYPES.map((t) => (

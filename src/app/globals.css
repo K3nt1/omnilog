@@ -97,6 +97,33 @@
 	}
 }
 
+/* Ambiance « papier » (Aujourd'hui, Calendrier) : éphéméride crème et encre le jour, papier brun à la lampe la nuit. */
+:root[data-ambiance="papier"] {
+	--paper: #1c1915;
+	--paper-2: #27231e;
+	--paper-3: #3a342d;
+	--ink: #f1ebdf;
+	--accent: #e8664c;
+	--display: var(--font-fraunces);
+	--texture: radial-gradient(color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px);
+}
+:root[data-ambiance="papier"][data-theme="jour"] {
+	--paper: #f3eee4;
+	--paper-2: #ffffff;
+	--paper-3: #d8d1c4;
+	--ink: #1d1b18;
+	--accent: #c8402a;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="papier"][data-theme="systeme"] {
+		--paper: #f3eee4;
+		--paper-2: #ffffff;
+		--paper-3: #d8d1c4;
+		--ink: #1d1b18;
+		--accent: #c8402a;
+	}
+}
+
 @theme {
 	--color-white: var(--ink);
 	--color-black: var(--paper);
@@ -105,11 +132,16 @@
 	--color-neutral-700: var(--paper-3);
 	--font-sans: var(--font-inter);
 	--font-mono: var(--font-geist-mono);
-	--font-display: var(--font-space-grotesk);
+	/* Police des titres : celle de l'ambiance (--display), sinon Space Grotesk. */
+	--font-display: var(--display, var(--font-space-grotesk));
+	--color-accent: var(--accent, #38bdf8);
 }
 
 body {
-	background: var(--paper);
+	background-color: var(--paper);
+	/* Grain discret de certaines ambiances (papier). */
+	background-image: var(--texture, none);
+	background-size: 4px 4px;
 	color: var(--ink);
 	font-family: var(--font-inter), system-ui, sans-serif;
 }
@@ -183,3 +215,20 @@ select option {
 .reseau-pouls { animation: reseau-pouls 4s ease-in-out infinite; }
 .reseau-signal { stroke-dasharray: 6 234; animation: reseau-signal 5s linear infinite; }
 .monter { animation: monter 0.6s ease-out both; }
+
+/* Éphéméride (Aujourd'hui, Calendrier) : la feuille se déplie à l'ouverture, puis se soulève de temps en temps. */
+@keyframes ephemeride-depli {
+	0% { transform: perspective(600px) rotateX(-75deg); opacity: 0; }
+	100% { transform: perspective(600px) rotateX(0); opacity: 1; }
+}
+@keyframes ephemeride-souleve {
+	0%, 100% { transform: rotate(0); }
+	50% { transform: rotate(-1.2deg); }
+}
+@keyframes jour-pulse {
+	0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent); }
+	50% { box-shadow: 0 0 0 6px transparent; }
+}
+.ephemeride-depli { animation: ephemeride-depli 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: top center; }
+.ephemeride-souleve { animation: ephemeride-souleve 6s ease-in-out infinite; transform-origin: top left; }
+.jour-pulse { animation: jour-pulse 2.4s ease-in-out infinite; }

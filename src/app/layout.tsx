@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Inter, Space_Grotesk } from "next/font/google";
+import { Fraunces, Geist_Mono, Inter, Space_Grotesk } from "next/font/google";
 import Link from "next/link";
 import { AppSetup } from "@/components/AppSetup";
 import { Nav } from "@/components/Nav";
@@ -18,6 +18,13 @@ const spaceGrotesk = Space_Grotesk({
 	variable: "--font-space-grotesk",
 	subsets: ["latin"],
 	weight: ["500", "700"],
+});
+
+// Titres de l'ambiance « papier » (Aujourd'hui, Calendrier).
+const fraunces = Fraunces({
+	variable: "--font-fraunces",
+	subsets: ["latin"],
+	weight: ["400", "600", "700"],
 });
 
 const geistMono = Geist_Mono({
@@ -61,7 +68,8 @@ export default async function RootLayout({
 	const theme = themeBootScript(await appearance());
 	return (
 		// Le script ci-dessous pose le thème sur <html> avant l'affichage (data-page, data-ambiance, data-theme…).
-		<html lang="fr" className="overflow-x-clip" data-theme="systeme" suppressHydrationWarning>
+		// Les polices sont déclarées sur <html> : les variables des ambiances (--display…) y sont lues.
+		<html lang="fr" className={`${inter.variable} ${spaceGrotesk.variable} ${fraunces.variable} ${geistMono.variable} overflow-x-clip`} data-theme="systeme" suppressHydrationWarning>
 			<head>
 				<script dangerouslySetInnerHTML={{ __html: theme }} />
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
@@ -73,7 +81,7 @@ export default async function RootLayout({
 				{/* Chrome peut proposer l'installation avant que React ne démarre : on garde l'invitation dès le début. */}
 				<script dangerouslySetInnerHTML={{ __html: INSTALL_PROMPT_SCRIPT }} />
 			</head>
-			<body className={`${inter.variable} ${spaceGrotesk.variable} ${geistMono.variable} min-h-screen overflow-x-clip bg-neutral-950 pb-[calc(4rem+env(safe-area-inset-bottom))] text-white antialiased md:pb-0`}>
+			<body className={`min-h-screen overflow-x-clip bg-neutral-950 pb-[calc(4rem+env(safe-area-inset-bottom))] text-white antialiased md:pb-0`}>
 				<AppSetup />
 				<Nav version={APP_VERSION} />
 				{children}
