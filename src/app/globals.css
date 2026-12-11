@@ -10,6 +10,7 @@
 	--paper-2: #171717;
 	--paper-3: #404040;
 	--ink: #ffffff;
+	--accent: #38bdf8;
 	color-scheme: dark;
 }
 
@@ -19,6 +20,7 @@
 	--paper-2: #ffffff;
 	--paper-3: #d6d6d1;
 	--ink: #111114;
+	--accent: #0369a1;
 	color-scheme: light;
 	--color-sky-100: oklch(44.3% 0.11 240.79);
 	--color-sky-200: oklch(50% 0.134 242.749);
@@ -124,17 +126,68 @@
 	}
 }
 
+/* Ambiance « chaleur » (Amis, profils) : crème et terracotta le jour, brun chaud de soirée la nuit. Nunito, prénoms en Caveat. */
+:root[data-ambiance="chaleur"] {
+	--paper: #2a1d17;
+	--paper-2: #3a2a22;
+	--paper-3: #4d3a2f;
+	--ink: #f6e8da;
+	--accent: #ef8a5f;
+	--sans: var(--font-nunito);
+	--display: var(--font-nunito);
+	--glow-1: rgb(240 140 80 / 0.16);
+	--glow-2: rgb(150 200 150 / 0.1);
+	/* Teintes des avatars (un par membre, selon son pseudo). */
+	--tone-0: #ef8a5f;
+	--tone-1: #9cc7a3;
+	--tone-2: #e8b85a;
+	--tone-3: #b9a0e6;
+	--tone-4: #7fc0d6;
+}
+:root[data-ambiance="chaleur"][data-theme="jour"] {
+	--paper: #fbf1e4;
+	--paper-2: #ffffff;
+	--paper-3: #e6d8c6;
+	--ink: #3b2a22;
+	--accent: #c2542d;
+	--glow-1: rgb(240 160 90 / 0.35);
+	--glow-2: rgb(150 190 150 / 0.22);
+	--tone-0: #c2542d;
+	--tone-1: #4f7656;
+	--tone-2: #a8741a;
+	--tone-3: #8a6bb8;
+	--tone-4: #3f7f96;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="chaleur"][data-theme="systeme"] {
+		--paper: #fbf1e4;
+		--paper-2: #ffffff;
+		--paper-3: #e6d8c6;
+		--ink: #3b2a22;
+		--accent: #c2542d;
+		--glow-1: rgb(240 160 90 / 0.35);
+		--glow-2: rgb(150 190 150 / 0.22);
+		--tone-0: #c2542d;
+		--tone-1: #4f7656;
+		--tone-2: #a8741a;
+		--tone-3: #8a6bb8;
+		--tone-4: #3f7f96;
+	}
+}
+
 @theme {
 	--color-white: var(--ink);
 	--color-black: var(--paper);
 	--color-neutral-950: var(--paper);
 	--color-neutral-900: var(--paper-2);
 	--color-neutral-700: var(--paper-3);
-	--font-sans: var(--font-inter);
+	/* Police du texte : celle de l'ambiance (--sans), sinon Inter. */
+	--font-sans: var(--sans, var(--font-inter));
+	--font-hand: var(--font-caveat);
 	--font-mono: var(--font-geist-mono);
 	/* Police des titres : celle de l'ambiance (--display), sinon Space Grotesk. */
 	--font-display: var(--display, var(--font-space-grotesk));
-	--color-accent: var(--accent, #38bdf8);
+	--color-accent: var(--accent);
 }
 
 body {
@@ -143,7 +196,7 @@ body {
 	background-image: var(--texture, none);
 	background-size: 4px 4px;
 	color: var(--ink);
-	font-family: var(--font-inter), system-ui, sans-serif;
+	font-family: var(--sans, var(--font-inter)), system-ui, sans-serif;
 }
 
 /* Animations coupées (Réglages) ou mouvement réduit demandé par l'appareil : rien ne bouge. */
@@ -232,3 +285,17 @@ select option {
 .ephemeride-depli { animation: ephemeride-depli 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: top center; }
 .ephemeride-souleve { animation: ephemeride-souleve 6s ease-in-out infinite; transform-origin: top left; }
 .jour-pulse { animation: jour-pulse 2.4s ease-in-out infinite; }
+
+/* Ambiance « chaleur » : halos qui respirent, guirlande d'amis qui se balance, polaroïds qui se redressent au survol. */
+@keyframes chaleur-halo {
+	0%, 100% { opacity: 0.55; transform: scale(1); }
+	50% { opacity: 0.9; transform: scale(1.06); }
+}
+@keyframes chaleur-balance {
+	0%, 100% { transform: rotate(-3deg); }
+	50% { transform: rotate(3deg); }
+}
+.chaleur-halo { animation: chaleur-halo 8s ease-in-out infinite; }
+.chaleur-balance { animation: chaleur-balance 5s ease-in-out infinite; transform-origin: top center; }
+.polaroid { transform: rotate(var(--tilt, 0deg)); transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.polaroid:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgb(0 0 0 / 0.18); }

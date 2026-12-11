@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Avatar, ChaleurPage, Label, Panel, warmChip } from "@/components/ambiance/Chaleur";
 import { CommentThread } from "@/components/friends/CommentThread";
 import { FriendButton } from "@/components/friends/FriendButton";
 import { MediaCard } from "@/components/MediaCard";
@@ -39,15 +40,37 @@ function visibleStatuses(privacy: Privacy): LibraryStatus[] {
 
 function Poster({ card, rank, className = "w-24 sm:w-28" }: { card: LibraryCard; rank?: number; className?: string }) {
   return (
-    <Link href={ficheHref(card.type, card.externalId)} title={card.title} className={`relative block aspect-[2/3] shrink-0 overflow-hidden rounded-lg bg-white/10 ${className}`}>
+    <Link
+      href={ficheHref(card.type, card.externalId)}
+      title={card.title}
+      className={`relative block aspect-[2/3] shrink-0 overflow-hidden bg-white/10 ${className}`}
+    >
       {card.posterUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={card.posterUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
       ) : (
         <span className="flex h-full items-center justify-center p-2 text-center text-xs text-white/60">{card.title}</span>
       )}
-      {rank !== undefined && <span className="absolute left-1 top-1 rounded bg-black/75 px-1.5 text-xs font-bold">{rank}</span>}
+      {rank !== undefined && <span className="absolute left-1 top-1 rounded-full bg-accent px-1.5 text-xs font-black text-[#fff]">{rank}</span>}
     </Link>
+  );
+}
+
+const ROTS = ["-2deg", "1.5deg", "-1deg"];
+
+/** Un polaroïd : l'affiche dans un cadre blanc, le titre écrit à la main. */
+function Polaroid({ card, index, children }: { card: LibraryCard; index: number; children?: React.ReactNode }) {
+  return (
+    <li
+      className="polaroid w-[6.5rem] shrink-0 bg-neutral-900 p-2 pb-2.5 shadow-[0_6px_16px_rgb(0_0_0/0.14)] sm:w-28"
+      style={{ "--tilt": ROTS[index % 3] } as React.CSSProperties}
+    >
+      <Poster card={card} className="w-full" />
+      <p className="mt-1.5 truncate font-hand text-[19px] leading-none" title={card.title}>
+        {card.title}
+      </p>
+      {children}
+    </li>
   );
 }
 
@@ -55,27 +78,26 @@ function TopsGrid({ tops, title }: { tops: Partial<Record<MediaType, TopItem[]>>
   const types = MEDIA_TYPES.filter((t) => (tops[t]?.length ?? 0) > 0);
   if (types.length === 0) return null;
   return (
-    <section className="space-y-3">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+    <Panel>
+      <Label>{title}</Label>
+      <div className="flex flex-wrap gap-x-8 gap-y-5">
         {types.map((t) => (
-          <div key={t}>
-            <h3 className={`mb-2 text-sm font-semibold ${TYPE_TEXT[t]}`}>{TYPE_LABELS[t]}</h3>
-            <ol className="flex gap-3">
-              {(tops[t] ?? []).map(({ rank, card }) => (
-                <li key={card.entryId} className="w-24 sm:w-28">
-                  <Poster card={card} rank={rank} className="w-full" />
-                  <p className="mt-1 truncate text-xs" title={card.title}>
-                    {card.title}
+          <div key={t} className="min-w-0">
+            <h3 className={`mb-3 text-sm font-extrabold ${TYPE_TEXT[t]}`}>{TYPE_LABELS[t]}</h3>
+            <ol className="flex gap-3.5">
+              {(tops[t] ?? []).map(({ rank, card }, i) => (
+                <Polaroid key={card.entryId} card={card} index={i}>
+                  <p className="mt-0.5 text-[11px] text-white/60">
+                    n° {rank}
+                    {card.rating !== null && <span className="ml-1.5 text-amber-300">★ {starsLabel(card.rating)}</span>}
                   </p>
-                  {card.rating !== null && <p className="text-xs text-amber-300">★ {starsLabel(card.rating)}</p>}
-                </li>
+                </Polaroid>
               ))}
             </ol>
           </div>
         ))}
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -95,36 +117,41 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const friend = relation === "friend" || self;
   const base = profileHref(member.username);
 
-  const header = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="text-3xl font-bold">{member.username}</h1>
-        <p className="text-sm text-white/50">
-          {self
-            ? "Ton profil, tel que tes amis le voient."
-            : relation === "friend" && since
-              ? `Amis depuis ${new Date(since).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" })}`
-              : "Membre d'Omnilog"}
-        </p>
+  const sinceLabel = since ? new Date(since).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }) : null;
+  const header = (links?: React.ReactNode) => (
+    <section className="monter flex flex-wrap items-center gap-6 pt-2">
+      <div className="chaleur-balance bg-neutral-900 px-2.5 pb-2 pt-2.5 shadow-[0_10px_24px_rgb(0_0_0/0.16)]" style={{ animationDuration: "6s" }}>
+        <Avatar username={member.username} size={120} round={false} />
+        <p className="mt-1.5 max-w-[120px] truncate text-center font-hand text-2xl leading-none">{member.username}</p>
       </div>
-      <FriendButton username={member.username} relation={relation} />
-    </div>
+      <div className="min-w-0 flex-1 basis-72">
+        <h1 className="break-words font-display text-5xl font-black leading-none sm:text-6xl">{self ? "Mon profil" : member.username}</h1>
+        <p className="mt-1.5 font-hand text-[26px] leading-tight text-accent">
+          {self ? "tel que tes amis te voient" : relation === "friend" ? "un ami à toi" : "membre d'Omnilog"}
+        </p>
+        {relation === "friend" && sinceLabel && <p className="mt-2 text-sm text-white/60">Amis depuis {sinceLabel}</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {links}
+        <FriendButton username={member.username} relation={relation} />
+      </div>
+    </section>
   );
 
   if (!friend) {
     const tops = await getTops(env.DB, member.id, "other", false);
     return (
-      <main className="mx-auto max-w-5xl space-y-8 px-4 py-8">
-        {header}
+      <ChaleurPage width="max-w-5xl">
+        {header()}
         <TopsGrid tops={tops} title="Son top 1" />
-        <p className="rounded-xl border border-dashed border-white/15 p-6 text-center text-sm text-white/60">
+        <p className="rounded-[14px] border-2 border-dashed border-white/20 p-6 text-center text-white/70">
           {relation === "received"
             ? `${member.username} veut être ton ami : accepte pour voir sa bibliothèque, ses notes et son activité.`
             : relation === "sent"
               ? `Ta demande est envoyée : quand ${member.username} l'aura acceptée, tu verras sa bibliothèque, ses notes et son activité.`
               : `Deviens ami avec ${member.username} pour voir sa bibliothèque, ses notes et son activité.`}
         </p>
-      </main>
+      </ChaleurPage>
     );
   }
 
@@ -138,9 +165,9 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     privacy.focus ? friendFocus(env.DB, member.id, privacy.ratings) : Promise.resolve([]),
   ]);
 
-  const tabLink = (active: boolean) => `rounded-md px-3 py-1 text-sm ${active ? "bg-white font-semibold text-black" : "text-white/70 hover:text-white"}`;
-  const chip = (active: boolean) =>
-    `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${active ? "border-white bg-white text-black" : "border-white/15 text-white/75 hover:border-white/40"}`;
+  const tabLink = (active: boolean) =>
+    `rounded-full px-[18px] py-2 text-sm ${active ? "bg-neutral-900 font-extrabold shadow-sm" : "font-bold text-white/60 hover:text-white"}`;
+  const chip = warmChip;
   const href = (change: Record<string, string | null>) => {
     const p = new URLSearchParams();
     const keep = { onglet: tab === "critiques" ? "critiques" : null, oeuvre: tab === "critiques" ? (first(query.oeuvre) ?? null) : null };
@@ -160,7 +187,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         {entryId && (
           <p className="text-sm text-white/60">
             {items[0] ? <>Sur « {items[0].card.title} » · </> : null}
-            <Link href={`${base}?onglet=critiques`} className="text-sky-300 hover:underline">
+            <Link href={`${base}?onglet=critiques`} className="font-bold text-accent hover:underline">
               Toutes ses critiques
             </Link>
           </p>
@@ -170,7 +197,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         ) : (
           <ul className="space-y-3">
             {items.map((item) => (
-              <li key={item.id} className="flex gap-3 rounded-lg bg-white/5 p-3 ring-1 ring-white/10">
+              <li key={item.id} className="flex gap-3 rounded-[18px] bg-neutral-900/70 p-4">
                 <Poster card={item.card} className="w-14" />
                 <div className="min-w-0 flex-1 space-y-1 text-sm">
                   <p>
@@ -180,7 +207,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
                     {item.kind === "season" && item.season !== null && <span className="text-white/60"> · Saison {item.season}</span>}
                   </p>
                   <p className="text-xs text-white/50">
-                    {item.rating !== null && <span className="mr-2 text-amber-300">★ {starsLabel(item.rating)}</span>}
+                    {item.rating !== null && <span className="mr-2 font-bold text-amber-300">★ {starsLabel(item.rating)}</span>}
                     {item.loggedAt ? dateLabel(item.loggedAt) : "Sans date"}
                   </p>
                   {item.review && <RichText text={item.review} className="whitespace-pre-line text-white/80" />}
@@ -192,14 +219,14 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         )}
         <div className="flex justify-between text-sm">
           {page > 1 ? (
-            <Link href={href({ page: page > 2 ? String(page - 1) : null })} className="text-sky-300 hover:underline">
+            <Link href={href({ page: page > 2 ? String(page - 1) : null })} className="font-bold text-accent hover:underline">
               ← Plus récentes
             </Link>
           ) : (
             <span />
           )}
           {more && (
-            <Link href={href({ page: String(page + 1) })} className="text-sky-300 hover:underline">
+            <Link href={href({ page: String(page + 1) })} className="font-bold text-accent hover:underline">
               Plus anciennes →
             </Link>
           )}
@@ -240,7 +267,12 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               Tout
             </Link>
             {typeStatuses.map((s) => (
-              <Link key={s} href={href({ type: TYPE_SLUGS[type], statut: STATUS_SLUGS[s] })} scroll={false} className={chip(chosen.length === 1 && chosen[0] === s)}>
+              <Link
+                key={s}
+                href={href({ type: TYPE_SLUGS[type], statut: STATUS_SLUGS[s] })}
+                scroll={false}
+                className={chip(chosen.length === 1 && chosen[0] === s)}
+              >
                 {statusLabel(s, type, true)}
               </Link>
             ))}
@@ -261,46 +293,53 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   }
 
   const de = `?de=${encodeURIComponent(member.username)}`;
+  const pill = (primary: boolean) =>
+    `inline-flex min-h-10 items-center rounded-full px-4 text-sm font-bold ${primary ? "bg-accent text-[#fff] hover:opacity-90" : "border border-white/25 bg-neutral-900 hover:border-white/50"}`;
+  const links = (
+    <>
+      {self && (
+        <Link href="/reglages" className={pill(false)}>
+          Ce que je partage
+        </Link>
+      )}
+      {privacy.calendar && (
+        <Link href={self ? "/calendrier" : `/calendrier${de}`} className={pill(self)}>
+          {self ? "Mon calendrier" : "Son calendrier"}
+        </Link>
+      )}
+      {privacy.bilan && (
+        <Link href={self ? "/bilan" : `/bilan${de}`} className={pill(false)}>
+          {self ? "Mon bilan" : "Son bilan"}
+        </Link>
+      )}
+    </>
+  );
   return (
-    <main className="mx-auto max-w-7xl space-y-8 px-4 py-8">
-      {header}
+    <ChaleurPage width="max-w-7xl">
+      {header(links)}
 
-      {(privacy.calendar || privacy.bilan) && (
-        <nav className="flex flex-wrap gap-2">
-          {privacy.calendar && (
-            <Link href={self ? "/calendrier" : `/calendrier${de}`} className="rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
-              📅 {self ? "Mon calendrier" : "Son calendrier"}
-            </Link>
+      {(focus.length > 0 || MEDIA_TYPES.some((t) => (tops[t]?.length ?? 0) > 0)) && (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          {focus.length > 0 && (
+            <Panel>
+              <Label>En ce moment</Label>
+              <ul className="flex gap-3.5 overflow-x-auto px-1 pb-2 pt-1">
+                {focus.map((card, i) => (
+                  <Polaroid key={card.entryId} card={card} index={i}>
+                    <p className={`mt-0.5 text-[11px] ${TYPE_TEXT[card.type]}`}>{TYPE_LABELS[card.type]}</p>
+                  </Polaroid>
+                ))}
+              </ul>
+            </Panel>
           )}
-          {privacy.bilan && (
-            <Link href={self ? "/bilan" : `/bilan${de}`} className="rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
-              🎁 {self ? "Mon bilan" : "Son bilan"}
-            </Link>
-          )}
-        </nav>
+          <div className={focus.length > 0 ? "" : "lg:col-span-2"}>
+            <TopsGrid tops={tops} title="Top 3" />
+          </div>
+        </div>
       )}
-
-      {focus.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-xl font-semibold">🎯 En ce moment</h2>
-          <ul className="flex gap-3 overflow-x-auto pb-1">
-            {focus.map((card) => (
-              <li key={card.entryId} className="w-24 shrink-0 sm:w-28">
-                <Poster card={card} className="w-full" />
-                <p className={`mt-1 text-[11px] ${TYPE_TEXT[card.type]}`}>{TYPE_LABELS[card.type]}</p>
-                <p className="truncate text-xs" title={card.title}>
-                  {card.title}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <TopsGrid tops={tops} title="Top 3" />
 
       <section className="space-y-4">
-        <div className="flex rounded-lg bg-white/10 p-0.5 sm:w-fit">
+        <div className="flex w-fit max-w-full rounded-full bg-white/[0.08] p-1">
           <Link href={base} className={tabLink(tab === "bibliotheque")}>
             Bibliothèque
           </Link>
@@ -312,6 +351,6 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         </div>
         {body}
       </section>
-    </main>
+    </ChaleurPage>
   );
 }
