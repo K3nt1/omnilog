@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Geist_Mono, Inter, Space_Grotesk } from "next/font/google";
+import { Caveat, Fraunces, Geist_Mono, Inter, Nunito, Space_Grotesk } from "next/font/google";
 import Link from "next/link";
 import { AppSetup } from "@/components/AppSetup";
 import { Nav } from "@/components/Nav";
@@ -25,6 +25,18 @@ const fraunces = Fraunces({
 	variable: "--font-fraunces",
 	subsets: ["latin"],
 	weight: ["400", "600", "700"],
+});
+
+// Ambiance « chaleur » (Amis, profils) : texte en Nunito, prénoms en Caveat.
+const nunito = Nunito({
+	variable: "--font-nunito",
+	subsets: ["latin"],
+	weight: ["400", "700", "800", "900"],
+});
+const caveat = Caveat({
+	variable: "--font-caveat",
+	subsets: ["latin"],
+	weight: ["600"],
 });
 
 const geistMono = Geist_Mono({
@@ -69,7 +81,7 @@ export default async function RootLayout({
 	return (
 		// Le script ci-dessous pose le thème sur <html> avant l'affichage (data-page, data-ambiance, data-theme…).
 		// Les polices sont déclarées sur <html> : les variables des ambiances (--display…) y sont lues.
-		<html lang="fr" className={`${inter.variable} ${spaceGrotesk.variable} ${fraunces.variable} ${geistMono.variable} overflow-x-clip`} data-theme="systeme" suppressHydrationWarning>
+		<html lang="fr" className={`${inter.variable} ${spaceGrotesk.variable} ${fraunces.variable} ${nunito.variable} ${caveat.variable} ${geistMono.variable} overflow-x-clip`} data-theme="systeme" suppressHydrationWarning>
 			<head>
 				<script dangerouslySetInnerHTML={{ __html: theme }} />
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Relation } from "@/lib/friends-shared";
 
-const btn = "rounded-lg px-3 py-1 text-sm disabled:opacity-50";
+const btn = "inline-flex min-h-10 items-center rounded-full px-4 text-sm font-bold disabled:opacity-50";
 
 /** Boutons d'amitié selon le lien : demander, accepter / refuser, annuler, retirer. */
 export function FriendButton({ username, relation }: { username: string; relation: Relation }) {
@@ -37,16 +37,16 @@ export function FriendButton({ username, relation }: { username: string; relatio
   return (
     <div className="flex flex-wrap items-center gap-2">
       {relation === "none" && (
-        <button type="button" disabled={busy} onClick={() => act("request")} className={`${btn} bg-sky-500 font-medium text-black hover:bg-sky-400`}>
+        <button type="button" disabled={busy} onClick={() => act("request")} className={`${btn} bg-accent text-[#fff] hover:opacity-90`}>
           + Demander en ami
         </button>
       )}
       {relation === "received" && (
         <>
-          <button type="button" disabled={busy} onClick={() => act("accept")} className={`${btn} bg-emerald-500 font-medium text-black hover:bg-emerald-400`}>
+          <button type="button" disabled={busy} onClick={() => act("accept")} className={`${btn} bg-accent text-[#fff] hover:opacity-90`}>
             Accepter
           </button>
-          <button type="button" disabled={busy} onClick={() => act("remove")} className={`${btn} bg-white/10 hover:bg-white/20`}>
+          <button type="button" disabled={busy} onClick={() => act("remove")} className={`${btn} border border-white/25 hover:border-white/50`}>
             Refuser
           </button>
         </>
@@ -54,7 +54,7 @@ export function FriendButton({ username, relation }: { username: string; relatio
       {relation === "sent" && (
         <>
           <span className="text-xs text-white/50">Demande envoyée</span>
-          <button type="button" disabled={busy} onClick={() => act("remove")} className={`${btn} bg-white/10 hover:bg-white/20`}>
+          <button type="button" disabled={busy} onClick={() => act("remove")} className={`${btn} border border-white/25 hover:border-white/50`}>
             Annuler
           </button>
         </>
@@ -63,15 +63,15 @@ export function FriendButton({ username, relation }: { username: string; relatio
         (confirmRemove ? (
           <>
             <span className="text-xs text-white/60">Retirer {username} de tes amis ?</span>
-            <button type="button" disabled={busy} onClick={() => act("remove")} className={`${btn} bg-red-500/80 text-black hover:bg-red-400`}>
+            <button type="button" disabled={busy} onClick={() => act("remove")} className={`${btn} bg-red-600 text-[#fff] hover:bg-red-500`}>
               Retirer
             </button>
-            <button type="button" disabled={busy} onClick={() => setConfirmRemove(false)} className={`${btn} bg-white/10 hover:bg-white/20`}>
+            <button type="button" disabled={busy} onClick={() => setConfirmRemove(false)} className={`${btn} border border-white/25 hover:border-white/50`}>
               Non
             </button>
           </>
         ) : (
-          <button type="button" onClick={() => setConfirmRemove(true)} className={`${btn} bg-white/10 text-white/70 hover:bg-white/20`}>
+          <button type="button" onClick={() => setConfirmRemove(true)} className={`${btn} border border-white/25 hover:border-white/50`}>
             ✓ Amis
           </button>
         ))}

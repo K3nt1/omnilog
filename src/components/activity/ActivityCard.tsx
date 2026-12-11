@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { ActivityNumber, FeedItem } from "@/lib/activity";
 import type { LibraryCard } from "@/lib/browse-shared";
-import { profileHref } from "@/lib/friends-shared";
 import { dateLabel, durationLabel, episodeName, ficheHref, issueLabel, starsLabel, statusLabel, TYPE_SINGULAR } from "@/lib/labels";
 import type { MediaType } from "@/lib/types";
 import { htmlToPlain } from "../RichText";
+import { Handwritten } from "../ambiance/Chaleur";
 
 type Log = Exclude<FeedItem, { kind: "add" }>;
 type Add = Extract<FeedItem, { kind: "add" }>;
@@ -57,11 +57,7 @@ export function activityWhen(item: Log): string {
 
 function Who({ item }: { item: FeedItem }) {
   if (!item.who) return null;
-  return (
-    <Link href={profileHref(item.who.username)} className="text-xs font-semibold text-sky-300 hover:underline">
-      {item.who.username}
-    </Link>
-  );
+  return <Handwritten username={item.who.username} className="text-2xl" />;
 }
 
 function Thumb({ card, className }: { card: LibraryCard; className: string }) {
@@ -76,27 +72,36 @@ function Thumb({ card, className }: { card: LibraryCard; className: string }) {
 }
 
 /** Une ligne d'activité : vu / lu / joué, terminé, noté, critiqué (avec le pseudo de l'ami s'il ne s'agit pas de toi). */
-function LogCard({ item, showType }: { item: Log; showType: boolean }) {
+function LogCard({ item, showType, tilt }: { item: Log; showType: boolean; tilt?: string }) {
   const what = activityWhat(item);
   const href = ficheHref(item.card.type, item.card.externalId);
   return (
-    <div className="flex h-full gap-3 rounded-lg bg-white/5 p-2 ring-1 ring-white/10">
-      <Thumb card={item.card} className="h-28 w-[4.75rem]" />
-      <div className="min-w-0 py-0.5 text-sm">
-        <Who item={item} />
-        <p className="line-clamp-2 font-medium leading-tight">
-          <Link href={href} className="hover:underline">
-            {item.card.title}
-          </Link>
-          {showType && <span className="ml-1 text-xs font-normal text-white/40">{TYPE_SINGULAR[item.card.type]}</span>}
-        </p>
-        {what && <p className="mt-1 line-clamp-2 text-xs text-sky-300">{what}</p>}
-        <p className="mt-1 text-xs text-white/60">{activityWhen(item)}</p>
-        {item.logKind === "session" && item.note && <p className="line-clamp-2 text-xs text-white/60">Où {item.who ? "il en est" : "j'en suis"} : {item.note}</p>}
-        {item.rating !== null && <p className="mt-0.5 text-xs text-amber-300">★ {starsLabel(item.rating)}</p>}
-        {item.review && <p className="mt-1 line-clamp-3 border-l-2 border-sky-400/40 pl-2 text-xs italic text-white/60">{excerpt(item.review)}</p>}
+    <article
+      className="polaroid h-full rounded bg-neutral-900 p-3 shadow-[0_8px_20px_rgb(0_0_0/0.12)]"
+      style={tilt ? ({ "--tilt": tilt } as React.CSSProperties) : undefined}
+    >
+      <div className="flex gap-3">
+        <Thumb card={item.card} className="h-28 w-[4.75rem]" />
+        <div className="min-w-0 py-0.5 text-sm">
+          <Who item={item} />
+          <p className="mt-0.5 line-clamp-2 font-extrabold leading-tight">
+            <Link href={href} className="hover:underline">
+              {item.card.title}
+            </Link>
+            {showType && <span className="ml-1 text-xs font-normal text-white/40">{TYPE_SINGULAR[item.card.type]}</span>}
+          </p>
+          {what && <p className="mt-1 line-clamp-2 text-[13px]">{what}</p>}
+          <p className="mt-1 text-xs text-white/60">{activityWhen(item)}</p>
+          {item.logKind === "session" && item.note && (
+            <p className="line-clamp-2 text-xs text-white/60">
+              Où {item.who ? "il en est" : "j'en suis"} : {item.note}
+            </p>
+          )}
+          {item.rating !== null && <p className="mt-0.5 text-[13px] text-amber-300">★ {starsLabel(item.rating)}</p>}
+        </div>
       </div>
-    </div>
+      {item.review && <p className="mt-2 line-clamp-3 font-hand text-xl leading-tight">« {excerpt(item.review)} »</p>}
+    </article>
   );
 }
 
@@ -106,8 +111,8 @@ function AddCard({ item }: { item: Add }) {
   const shown = item.cards.slice(0, 5);
   const single = n === 1 ? item.cards[0] : null;
   return (
-    <div className="flex h-full flex-col gap-2 rounded-lg bg-white/[0.03] p-2 ring-1 ring-white/10">
-      <p className="text-xs text-white/60">
+    <div className="flex h-full flex-col gap-2 rounded-[14px] border-2 border-dashed border-white/20 p-3">
+      <p className="text-sm text-white/70">
         {item.who ? <Who item={item} /> : <span className="font-semibold text-white/80">Moi</span>}{" "}
         {single ? (
           <>
@@ -129,6 +134,7 @@ function AddCard({ item }: { item: Add }) {
   );
 }
 
-export function ActivityCard({ item, showType = false }: { item: FeedItem; showType?: boolean }) {
-  return item.kind === "add" ? <AddCard item={item} /> : <LogCard item={item} showType={showType} />;
+/** `tilt` : inclinaison du polaroïd (fil d'activité de la page Amis). */
+export function ActivityCard({ item, showType = false, tilt }: { item: FeedItem; showType?: boolean; tilt?: string }) {
+  return item.kind === "add" ? <AddCard item={item} /> : <LogCard item={item} showType={showType} tilt={tilt} />;
 }
