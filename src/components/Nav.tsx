@@ -101,7 +101,7 @@ export function Nav({ version }: { version: string }) {
     pathname.startsWith("/bibliotheque") || TYPE_LINKS.some((l) => pathname === l.href || pathname.startsWith(`${l.href}/`) || pathname.startsWith(`/oeuvre${l.href}/`));
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const top = (active: boolean) =>
-    `shrink-0 rounded-lg px-3 py-1.5 text-sm transition ${active ? "bg-white text-black" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
+    `shrink-0 rounded-full px-3.5 py-2 text-sm transition ${active ? "bg-white/[0.13] text-white" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
   const item = "flex items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-sm text-white/85 hover:bg-white/10";
   const fr = (n: number) => n.toLocaleString("fr-FR");
 
@@ -117,10 +117,10 @@ export function Nav({ version }: { version: string }) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-neutral-950/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-black/80 backdrop-blur">
         <nav className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2">
-          <Link href="/" className="mr-3 shrink-0 text-lg font-bold">
-            Omnilog
+          <Link href="/" className="mr-3 shrink-0 font-display text-xl font-bold tracking-wide">
+            omnilog
           </Link>
 
           {/* Ordinateur et tablette */}
@@ -176,7 +176,7 @@ export function Nav({ version }: { version: string }) {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="🔍 Rechercher un film, une série…"
                 aria-label="Rechercher"
-                className="w-56 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm outline-none placeholder:text-white/40 focus:border-white/40 lg:w-72"
+                className="h-10 w-56 rounded-full border border-white/20 bg-black/50 px-4 text-sm outline-none placeholder:text-white/50 focus:border-white/45 lg:w-72"
               />
             </form>
             <div data-menu="tools" className="relative">
@@ -186,7 +186,7 @@ export function Nav({ version }: { version: string }) {
                 aria-haspopup="menu"
                 aria-label="Importer, réglages"
                 onClick={() => toggleMenu("tools")}
-                className={`grid h-8 w-8 place-items-center rounded-lg ${isActive("/import") || isActive("/reglages") ? "bg-white text-black" : "bg-white/10 hover:bg-white/20"}`}
+                className={`grid h-9 w-9 place-items-center rounded-full ${isActive("/import") || isActive("/reglages") ? "bg-white text-black" : "bg-white/10 hover:bg-white/20"}`}
               >
                 ⚙
               </button>

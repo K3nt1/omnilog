@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PageHero, ReseauPage } from "@/components/ambiance/Reseau";
 import { useMemo, useRef, useState } from "react";
 import { buildLetterboxdFilms, type LetterboxdSummary } from "@/lib/import/letterboxd-parse";
 import { parseMalXml } from "@/lib/import/mal-parse";
@@ -237,15 +238,13 @@ export default function ImportPage() {
   const errors = (source: Source) => sourceResults(source).filter((r) => r.status === "error");
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
+    <ReseauPage>
+      <PageHero title="Importer mes listes">
+        Les fichiers sont lus dans ton navigateur, puis envoyés par petits paquets. Tu peux relancer un import à tout moment : rien
+        n&apos;est créé en double, les entrées existantes sont mises à jour. Les imports se font plus facilement sur un ordinateur.
+      </PageHero>
       <WelcomeBanner />
-      <h1 className="mb-2 text-3xl font-bold">Importer mes listes</h1>
-      <p className="mb-4 text-sm text-white/60">
-        Les fichiers sont lus dans ton navigateur, puis envoyés par petits paquets. Tu peux relancer un import à tout
-        moment : rien n&apos;est créé en double, les entrées existantes sont mises à jour. Les imports se font plus
-        facilement sur un ordinateur.
-      </p>
-      <nav aria-label="Par où commencer" className="mb-8 rounded-xl bg-white/5 p-4 text-sm ring-1 ring-white/10">
+      <nav aria-label="Par où commencer" className="monter mb-8 rounded-[14px] border border-white/15 bg-black/75 p-5 text-sm backdrop-blur-sm">
         <p className="mb-2 font-semibold">Par où commencer ? Choisis le site où sont tes listes :</p>
         <ul className="grid gap-1 sm:grid-cols-2">
           <li>🎬 Films (et séries) : <a href="#letterboxd" className="text-sky-300 hover:underline">Letterboxd</a> · <a href="#justwatch" className="text-sky-300 hover:underline">JustWatch</a></li>
@@ -527,7 +526,7 @@ export default function ImportPage() {
           </ul>
         </section>
       )}
-    </main>
+    </ReseauPage>
   );
 }
 

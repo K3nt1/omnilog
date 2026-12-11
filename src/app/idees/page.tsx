@@ -1,4 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { PageHero, ReseauPage } from "@/components/ambiance/Reseau";
 import type { Metadata } from "next";
 import { FeedbackForm } from "@/components/account/FeedbackForm";
 import { SectionCard } from "@/components/SectionCard";
@@ -23,14 +24,9 @@ export default async function FeedbackPage() {
   const { env } = getCloudflareContext();
   const mine = await listMyFeedback(env.DB, user.id);
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <div>
-        <h1 className="text-3xl font-bold">Idées et réclamations</h1>
-        <p className="mt-1 text-sm text-white/60">
-          Une idée pour Omnilog, quelque chose qui ne marche pas, une fiche fausse ? Écris-le ici : l&apos;administrateur est prévenu
-          tout de suite, et tu suis l&apos;état de ton envoi juste en dessous.
-        </p>
-      </div>
+    <ReseauPage width="max-w-5xl">
+      <PageHero title="Idées et réclamations">Une idée pour Omnilog, quelque chose qui ne marche pas, une fiche fausse ? Écris-le ici : l&apos;administrateur est prévenu tout de suite, et tu suis l&apos;état de ton envoi juste à côté.</PageHero>
+      <div className="monter grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" style={{ animationDelay: "0.1s" }}>
       <SectionCard title="Nouvel envoi">
         <FeedbackForm />
       </SectionCard>
@@ -55,6 +51,7 @@ export default async function FeedbackPage() {
           </ul>
         )}
       </SectionCard>
-    </main>
+      </div>
+    </ReseauPage>
   );
 }
