@@ -75,20 +75,43 @@
 }
 }
 
+/* Ambiance « réseau » (pages communes) : noir profond la nuit, gris très clair le jour. */
+:root[data-ambiance="reseau"] {
+	--paper: #050506;
+	--paper-2: #0f0f12;
+	--paper-3: #2a2a30;
+	--ink: #e8e8ea;
+}
+:root[data-ambiance="reseau"][data-theme="jour"] {
+	--paper: #f3f3ef;
+	--paper-2: #ffffff;
+	--paper-3: #d6d6d1;
+	--ink: #1b1b1f;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="reseau"][data-theme="systeme"] {
+		--paper: #f3f3ef;
+		--paper-2: #ffffff;
+		--paper-3: #d6d6d1;
+		--ink: #1b1b1f;
+	}
+}
+
 @theme {
 	--color-white: var(--ink);
 	--color-black: var(--paper);
 	--color-neutral-950: var(--paper);
 	--color-neutral-900: var(--paper-2);
 	--color-neutral-700: var(--paper-3);
-	--font-sans: var(--font-geist-sans);
+	--font-sans: var(--font-inter);
 	--font-mono: var(--font-geist-mono);
+	--font-display: var(--font-space-grotesk);
 }
 
 body {
 	background: var(--paper);
 	color: var(--ink);
-	font-family: Arial, Helvetica, sans-serif;
+	font-family: var(--font-inter), system-ui, sans-serif;
 }
 
 /* Animations coupées (Réglages) ou mouvement réduit demandé par l'appareil : rien ne bouge. */
@@ -134,3 +157,29 @@ select option {
 .scroll-row:hover::-webkit-scrollbar-thumb {
 	background: color-mix(in srgb, var(--ink) 25%, transparent);
 }
+
+/* Réseau animé (haut des pages communes) : il dérive, les nœuds respirent, un signal parcourt le chemin. */
+@keyframes reseau-derive-a {
+	0%, 100% { transform: translate(0, 0); }
+	50% { transform: translate(18px, -10px); }
+}
+@keyframes reseau-derive-b {
+	0%, 100% { transform: translate(0, 0); }
+	50% { transform: translate(-14px, 12px); }
+}
+@keyframes reseau-pouls {
+	0%, 100% { opacity: 0.35; }
+	50% { opacity: 1; }
+}
+@keyframes reseau-signal {
+	to { stroke-dashoffset: -240; }
+}
+@keyframes monter {
+	from { opacity: 0; transform: translateY(12px); }
+	to { opacity: 1; transform: none; }
+}
+.reseau-a { animation: reseau-derive-a 18s ease-in-out infinite; }
+.reseau-b { animation: reseau-derive-b 22s ease-in-out infinite; }
+.reseau-pouls { animation: reseau-pouls 4s ease-in-out infinite; }
+.reseau-signal { stroke-dasharray: 6 234; animation: reseau-signal 5s linear infinite; }
+.monter { animation: monter 0.6s ease-out both; }

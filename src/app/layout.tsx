@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Inter, Space_Grotesk } from "next/font/google";
 import Link from "next/link";
 import { AppSetup } from "@/components/AppSetup";
 import { Nav } from "@/components/Nav";
@@ -8,9 +8,16 @@ import { DEFAULT_APPEARANCE, themeBootScript, type Appearance } from "@/lib/them
 import { APP_VERSION } from "@/lib/version";
 import "./globals.css";
 
-const geistSans = Geist({
-	variable: "--font-geist-sans",
+// Texte courant (toutes les pages) et titres du style « réseau » (v0.16).
+const inter = Inter({
+	variable: "--font-inter",
 	subsets: ["latin"],
+});
+
+const spaceGrotesk = Space_Grotesk({
+	variable: "--font-space-grotesk",
+	subsets: ["latin"],
+	weight: ["500", "700"],
 });
 
 const geistMono = Geist_Mono({
@@ -66,7 +73,7 @@ export default async function RootLayout({
 				{/* Chrome peut proposer l'installation avant que React ne démarre : on garde l'invitation dès le début. */}
 				<script dangerouslySetInnerHTML={{ __html: INSTALL_PROMPT_SCRIPT }} />
 			</head>
-			<body className={`${geistSans.variable} ${geistMono.variable} min-h-screen overflow-x-clip bg-neutral-950 pb-[calc(4rem+env(safe-area-inset-bottom))] text-white antialiased md:pb-0`}>
+			<body className={`${inter.variable} ${spaceGrotesk.variable} ${geistMono.variable} min-h-screen overflow-x-clip bg-neutral-950 pb-[calc(4rem+env(safe-area-inset-bottom))] text-white antialiased md:pb-0`}>
 				<AppSetup />
 				<Nav version={APP_VERSION} />
 				{children}

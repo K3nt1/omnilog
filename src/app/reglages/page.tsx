@@ -1,4 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { PageHero, ReseauPage } from "@/components/ambiance/Reseau";
+import { SectionCard } from "@/components/SectionCard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PrivacySettings } from "@/components/friends/PrivacySettings";
@@ -18,15 +20,6 @@ import { requirePageUser } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Réglages" };
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-3 rounded-xl bg-white/5 p-4 ring-1 ring-white/10 sm:p-5">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 /** Réglages : app et notifications, rappels, nouveautés, partage avec les amis, tri, fuseau horaire et pays. */
 export default async function SettingsPage() {
   const { id: userId } = await requirePageUser();
@@ -38,30 +31,31 @@ export default async function SettingsPage() {
     getPrivacy(env.DB, userId),
   ]);
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <h1 className="text-3xl font-bold">Réglages</h1>
-      <Card title="App et notifications">
+    <ReseauPage width="max-w-5xl">
+      <PageHero title="Réglages">L&apos;app, les notifications, ce que tu partages avec tes amis et l&apos;apparence de chaque page.</PageHero>
+      <div className="monter grid items-start gap-4 lg:grid-cols-2" style={{ animationDelay: "0.1s" }}>
+      <SectionCard title="App et notifications">
         <NotificationsCard />
-      </Card>
-      <Card title="Rappels">
+      </SectionCard>
+      <SectionCard title="Rappels">
         <RemindersEditor reminders={reminders} />
-      </Card>
-      <Card title="Nouveautés">
+      </SectionCard>
+      <SectionCard title="Nouveautés">
         <NewsSettings key={newsKinds} mask={newsKinds} region={settings.watchRegion} />
-      </Card>
-      <Card title="Apparence">
+      </SectionCard>
+      <SectionCard title="Apparence">
         <AppearanceSettings />
-      </Card>
-      <Card title="Partage avec mes amis">
+      </SectionCard>
+      <SectionCard title="Partage avec mes amis">
         <PrivacySettings initial={privacy} />
-      </Card>
-      <Card title="Tri par défaut">
+      </SectionCard>
+      <SectionCard title="Tri par défaut">
         <SortSettings defaultSorts={settings.defaultSorts} />
-      </Card>
-      <Card title="Général">
+      </SectionCard>
+      <SectionCard title="Général">
         <GeneralSettings key={`${settings.timezone}-${settings.timezoneAuto}-${settings.watchRegion}-${settings.searchAdult}`} settings={settings} regions={REGIONS} />
-      </Card>
-      <Card title="À propos">
+      </SectionCard>
+      <SectionCard title="À propos">
         <p className="text-sm">
           Omnilog <strong>v{APP_VERSION}</strong> ·{" "}
           <a href="https://github.com/K3nt1/omnilog/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer" className="text-sky-300 hover:underline">
@@ -74,7 +68,8 @@ export default async function SettingsPage() {
             Idées et réclamations
           </Link>
         </p>
-      </Card>
-    </main>
+      </SectionCard>
+      </div>
+    </ReseauPage>
   );
 }
