@@ -471,6 +471,45 @@
 	}
 }
 
+/* Ambiance « réveillon » (Bilan) : nuit bleu marine, or, feux d'artifice et confettis ; le jour, un matin du 1er janvier. */
+:root[data-ambiance="reveillon"] {
+	--paper: #0b1030;
+	--paper-2: #141a44;
+	--paper-3: #2a3160;
+	--ink: #f8f0dc;
+	--accent: #f2c46d;
+	--accent-2: #ff9fb0;
+	--accent-3: #8fd3ff;
+	--glow: rgb(120 110 200 / 0.25);
+	--display: var(--font-playfair);
+	--hero: var(--font-playfair);
+	color-scheme: dark;
+}
+:root[data-ambiance="reveillon"][data-theme="jour"] {
+	--paper: #fbf6ea;
+	--paper-2: #ffffff;
+	--paper-3: #e6dcc4;
+	--ink: #1a1f3d;
+	--accent: #9a6a12;
+	--accent-2: #b23a55;
+	--accent-3: #1f6fa8;
+	--glow: rgb(242 196 109 / 0.3);
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="reveillon"][data-theme="systeme"] {
+		--paper: #fbf6ea;
+		--paper-2: #ffffff;
+		--paper-3: #e6dcc4;
+		--ink: #1a1f3d;
+		--accent: #9a6a12;
+		--accent-2: #b23a55;
+		--accent-3: #1f6fa8;
+		--glow: rgb(242 196 109 / 0.3);
+		color-scheme: light;
+	}
+}
+
 @theme {
 	--color-white: var(--ink);
 	--color-black: var(--paper);
@@ -664,3 +703,12 @@ select option {
 :root[data-ambiance="videoclub"] .rayon > li:hover > * { transform: translateY(-6px) rotate(-1.2deg); }
 :root[data-ambiance="videoclub"] nav[aria-label="Pagination"] { font-family: var(--font-bungee); }
 :root[data-ambiance="videoclub"] .type-titre { font-family: var(--font-bungee); font-weight: 400; font-size: 0.9rem; display: inline-block; padding: 0.25rem 0.75rem; border: 2px solid var(--accent-2); border-radius: 4px; color: var(--accent-2); }
+
+/* Réveillon : feux d'artifice, confettis qui tombent, barres du graphique qui montent. */
+@keyframes reveillon-bouquet { 0% { transform: scale(0.2); opacity: 0; } 15% { opacity: 1; } 70% { opacity: 0.8; } 100% { transform: scale(1.15); opacity: 0; } }
+@keyframes reveillon-confetti { from { transform: translateY(-40px) rotate(0); } to { transform: translateY(700px) rotate(540deg); } }
+@keyframes reveillon-barre { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.reveillon-bouquet { animation: reveillon-bouquet 3.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.reveillon-confetti { animation: reveillon-confetti 9s linear infinite; }
+.reveillon-barre { animation: reveillon-barre 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-box: fill-box; transform-origin: bottom; }
+:root[data-ambiance="reveillon"] .type-titre { font-family: var(--font-playfair); font-style: italic; font-weight: 400; font-size: 2rem; }
