@@ -1,6 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { TypeBackdrop } from "@/components/ambiance/Types";
 import { notFound } from "next/navigation";
 import { LibraryBrowser } from "@/components/LibraryBrowser";
 import { getLibraryPage } from "@/lib/browse";
@@ -33,20 +34,22 @@ export default async function TypeListPage({ params, searchParams }: Props) {
   const base = `/${TYPE_SLUGS[type]}`;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8">
+    <TypeBackdrop type={type} className="mx-auto max-w-7xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-bold">{TYPE_LABELS[type]}</h1>
+        <h1 className={`font-hero leading-none text-accent ${type === "game" ? "text-2xl uppercase" : type === "manga" ? "text-4xl font-extrabold" : "text-4xl"}`}>
+          {TYPE_LABELS[type]}
+        </h1>
         <Link href={base} className="text-sm text-white/60 underline hover:text-white">
           ← Vue d&apos;ensemble
         </Link>
         <Link
           href={addSearchHref(query.search, type)}
-          className="ml-auto rounded-lg bg-white px-4 py-2 text-sm font-medium text-black hover:bg-white/90"
+          className="ml-auto rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-black hover:opacity-90"
         >
           + Ajouter
         </Link>
       </div>
       <LibraryBrowser basePath={`${base}/liste`} query={query} data={data} fixedType prefs={prefs} />
-    </main>
+    </TypeBackdrop>
   );
 }

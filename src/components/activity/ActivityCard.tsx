@@ -57,7 +57,7 @@ export function activityWhen(item: Log): string {
 
 function Who({ item }: { item: FeedItem }) {
   if (!item.who) return null;
-  return <Handwritten username={item.who.username} className="text-2xl" />;
+  return <Handwritten username={item.who.username} className="activite-pseudo text-2xl" />;
 }
 
 function Thumb({ card, className }: { card: LibraryCard; className: string }) {

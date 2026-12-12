@@ -78,7 +78,7 @@ export function TopThree({ type, initial }: { type: MediaType; initial: LibraryC
   return (
     <section>
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="text-xl font-semibold">Mon top 3</h2>
+        <h2 className="type-titre text-xl font-semibold">Mon top 3</h2>
         {!editing && (
           <button type="button" onClick={() => setEditing(true)} className="text-sm text-white/60 hover:text-white">
             {initial.length > 0 ? "Modifier" : "Choisir"}
