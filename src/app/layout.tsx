@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import {
 	Bangers,
+	Bungee,
 	Bebas_Neue,
 	Caveat,
 	Dela_Gothic_One,
@@ -63,7 +64,8 @@ const dela = Dela_Gothic_One({ variable: "--font-dela", subsets: ["latin"], weig
 const shippori = Shippori_Mincho_B1({ variable: "--font-shippori", subsets: ["latin"], weight: ["700", "800"], preload: false });
 const bangers = Bangers({ variable: "--font-bangers", subsets: ["latin"], weight: "400", preload: false });
 const pressStart = Press_Start_2P({ variable: "--font-press-start", subsets: ["latin"], weight: "400", preload: false });
-const typeFonts = [limelight, bebas, dmSerif, vt323, dela, shippori, bangers, pressStart].map((f) => f.variable).join(" ");
+const bungee = Bungee({ variable: "--font-bungee", subsets: ["latin"], weight: "400", preload: false });
+const typeFonts = [bungee, limelight, bebas, dmSerif, vt323, dela, shippori, bangers, pressStart].map((f) => f.variable).join(" ");
 
 const geistMono = Geist_Mono({
 	variable: "--font-geist-mono",

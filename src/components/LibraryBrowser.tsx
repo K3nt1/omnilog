@@ -42,6 +42,25 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
   );
 }
 
+/** Plaque de rayon suspendue (Bibliothèque, ambiance vidéoclub) : jaune et lumineuse quand le rayon est choisi. */
+function Plaque({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link href={href} scroll={false} aria-current={active ? "true" : undefined} className="flex shrink-0 flex-col items-center">
+      <span aria-hidden="true" className="flex gap-7">
+        <span className="h-3.5 w-px bg-white/40" />
+        <span className="h-3.5 w-px bg-white/40" />
+      </span>
+      <span
+        className={`rounded px-3.5 py-2 font-display text-[13px] ${
+          active ? "bg-accent-3 text-black shadow-[0_0_18px_color-mix(in_srgb,var(--accent-3)_45%,transparent)]" : "bg-neutral-700 hover:bg-neutral-700/70"
+        }`}
+      >
+        {children}
+      </span>
+    </Link>
+  );
+}
+
 const Count = ({ n }: { n: number }) => <span className="ml-1 opacity-60">{nf.format(n)}</span>;
 
 interface Props {
@@ -52,10 +71,12 @@ interface Props {
   fixedType: boolean;
   /** Grille ou liste, taille des affiches (cookie). */
   prefs: ViewPrefs;
+  /** Bibliothèque (vidéoclub) : rayons en plaques suspendues, filtres « au comptoir ». */
+  vitrine?: boolean;
 }
 
 /** Grille filtrable : filtres par type, statut, favoris, note ; recherche ; tri ; pagination. */
-export function LibraryBrowser({ basePath, query, data, fixedType, prefs }: Props) {
+export function LibraryBrowser({ basePath, query, data, fixedType, prefs, vitrine = false }: Props) {
   const href = (change: Partial<LibraryQuery>) => libraryHref(basePath, query, change, fixedType);
   const statusTotal = Object.values(data.statusCounts).reduce((a, b) => a + b, 0);
   const typeTotal = Object.values(data.typeCounts).reduce((a, b) => a + b, 0);
@@ -64,7 +85,19 @@ export function LibraryBrowser({ basePath, query, data, fixedType, prefs }: Prop
 
   return (
     <div className="space-y-4">
-      {!fixedType && (
+      {!fixedType && vitrine && (
+        <nav aria-label="Rayons" className="flex gap-3 overflow-x-auto pb-1">
+          <Plaque href={href({ type: null })} active={query.type === null}>
+            Tout le magasin
+          </Plaque>
+          {MEDIA_TYPES.map((t) => (
+            <Plaque key={t} href={href({ type: t })} active={query.type === t}>
+              {TYPE_LABELS[t]}
+            </Plaque>
+          ))}
+        </nav>
+      )}
+      {!fixedType && !vitrine && (
         <div className="flex gap-2 overflow-x-auto pb-1">
           <Chip href={href({ type: null })} active={query.type === null}>
             Tout <Count n={typeTotal} />
@@ -77,7 +110,10 @@ export function LibraryBrowser({ basePath, query, data, fixedType, prefs }: Prop
         </div>
       )}
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div
+        className={`flex items-center gap-2 overflow-x-auto pb-1 ${vitrine ? "rounded-[10px] border-t-[3px] border-[var(--bois)] bg-gradient-to-b from-neutral-700 to-neutral-900 px-4 py-3" : ""}`}
+      >
+        {vitrine && <span className="shrink-0 font-display text-xs text-accent-3">AU COMPTOIR</span>}
         <Chip href={href({ status: null })} active={query.status === null}>
           Tous statuts <Count n={statusTotal} />
         </Chip>

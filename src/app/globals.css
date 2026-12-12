@@ -411,6 +411,66 @@
 	}
 }
 
+/* Ambiance « vidéoclub » (Bibliothèque) : néons rose et cyan, plaques de rayon, étagères en bois. Le jour, les néons sont éteints. */
+:root[data-ambiance="videoclub"] {
+	--paper: #151b26;
+	--paper-2: #1f2633;
+	--paper-3: #2a3242;
+	--ink: #f2eee6;
+	--accent: #ff4f9a;
+	--accent-2: #5fe1e6;
+	--accent-3: #ffd23f;
+	--bois: #7a4a2b;
+	--bois-clair: #9a6438;
+	--bois-sombre: #4e2e18;
+	--hero-color: #ffd6e8;
+	--neon: 0 0 8px #ff4f9a, 0 0 26px rgb(255 79 154 / 0.6);
+	--enseigne: 0 0 16px rgb(95 225 230 / 0.45), inset 0 0 10px rgb(95 225 230 / 0.25);
+	--points-1: rgb(95 225 230 / 0.07);
+	--points-2: rgb(255 79 154 / 0.06);
+	--display: var(--font-bungee);
+	--hero: var(--font-bungee);
+	color-scheme: dark;
+}
+:root[data-ambiance="videoclub"][data-theme="jour"] {
+	--paper: #f1ece2;
+	--paper-2: #ffffff;
+	--paper-3: #d6cfbf;
+	--ink: #1d222c;
+	--accent: #a3124f;
+	--accent-2: #0a7c80;
+	--accent-3: #8a6a00;
+	--bois: #9a6438;
+	--bois-clair: #c08a5a;
+	--bois-sombre: #6e4426;
+	--hero-color: #a3124f;
+	--neon: none;
+	--enseigne: none;
+	--points-1: rgb(10 124 128 / 0.1);
+	--points-2: rgb(163 18 79 / 0.08);
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="videoclub"][data-theme="systeme"] {
+		--paper: #f1ece2;
+		--paper-2: #ffffff;
+		--paper-3: #d6cfbf;
+		--ink: #1d222c;
+		--accent: #a3124f;
+		--accent-2: #0a7c80;
+		--accent-3: #8a6a00;
+		--bois: #9a6438;
+		--bois-clair: #c08a5a;
+		--bois-sombre: #6e4426;
+		--hero-color: #a3124f;
+		--neon: none;
+		--enseigne: none;
+		--points-1: rgb(10 124 128 / 0.1);
+		--points-2: rgb(163 18 79 / 0.08);
+		color-scheme: light;
+	}
+}
+
 @theme {
 	--color-white: var(--ink);
 	--color-black: var(--paper);
@@ -561,7 +621,7 @@ select option {
 @keyframes ruelle-pluie { from { transform: translateY(-120px); } to { transform: translateY(520px); } }
 @keyframes ruelle-neon { 0%, 100% { opacity: 1; } 50% { opacity: 0.82; } }
 @keyframes planche-lignes { to { transform: rotate(360deg); } }
-@keyframes planche-encre { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes planche-encre { from { clip-path: inset(-0.2em 100% -0.35em -0.1em); } to { clip-path: inset(-0.2em -0.1em -0.35em -0.1em); } }
 @keyframes pop-bulle { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
 @keyframes pop-boum { 0% { transform: scale(0) rotate(-30deg); } 100% { transform: scale(1) rotate(0deg); } }
 @keyframes arcade-clignote { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
@@ -580,3 +640,27 @@ select option {
 
 /* Pseudo d'un ami dans l'activité : écrit à la main sur Amis, en simple gras ailleurs (pages de type). */
 :root:not([data-ambiance="chaleur"]) .activite-pseudo { font-family: inherit; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
+
+/* Vidéoclub : enseigne qui grésille, « OUVERT » qui respire, étagère en bois sous chaque rangée de boîtiers. */
+@keyframes videoclub-gresille { 0%, 92%, 96%, 100% { opacity: 1; } 94% { opacity: 0.55; } }
+@keyframes videoclub-ouvert { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+.videoclub-gresille { animation: videoclub-gresille 7s linear infinite; }
+.videoclub-ouvert { animation: videoclub-ouvert 2.4s ease-in-out infinite; }
+:root[data-ambiance="videoclub"] .rayon { row-gap: 1.75rem; }
+:root[data-ambiance="videoclub"] .rayon > li { padding-bottom: 1.4rem; }
+:root[data-ambiance="videoclub"] .rayon > li::after {
+	content: "";
+	position: absolute;
+	left: -0.75rem;
+	right: -0.75rem;
+	bottom: 0;
+	height: 0.8rem;
+	z-index: -1;
+	border-radius: 2px;
+	background: linear-gradient(180deg, var(--bois-clair), var(--bois) 60%, var(--bois-sombre));
+	box-shadow: 0 8px 14px rgb(0 0 0 / 0.3);
+}
+:root[data-ambiance="videoclub"] .rayon > li > * { transition: transform 0.2s ease; }
+:root[data-ambiance="videoclub"] .rayon > li:hover > * { transform: translateY(-6px) rotate(-1.2deg); }
+:root[data-ambiance="videoclub"] nav[aria-label="Pagination"] { font-family: var(--font-bungee); }
+:root[data-ambiance="videoclub"] .type-titre { font-family: var(--font-bungee); font-weight: 400; font-size: 0.9rem; display: inline-block; padding: 0.25rem 0.75rem; border: 2px solid var(--accent-2); border-radius: 4px; color: var(--accent-2); }
