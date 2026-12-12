@@ -44,7 +44,10 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         <div className="monter mb-6 flex flex-wrap items-center justify-between gap-6">
           <div className="min-w-0">
             <h1 className="videoclub-gresille break-words font-hero text-5xl uppercase leading-none text-[var(--hero-color)] [text-shadow:var(--neon)] sm:text-6xl">
-              Bibliothèque
+              {/* Sur téléphone, le titre passe à la ligne après « Biblio » plutôt qu'au milieu d'une syllabe. */}
+              Biblio
+              <wbr />
+              thèque
             </h1>
             <p className="mt-2.5 text-white/70">
               {nf.format(total)} œuvre{total > 1 ? "s" : ""} en rayon · films, séries, animés, mangas, jeux et comics

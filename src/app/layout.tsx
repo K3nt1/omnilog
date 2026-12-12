@@ -11,6 +11,7 @@ import {
 	Inter,
 	Limelight,
 	Nunito,
+	Playfair_Display,
 	Press_Start_2P,
 	Shippori_Mincho_B1,
 	Space_Grotesk,
@@ -65,7 +66,8 @@ const shippori = Shippori_Mincho_B1({ variable: "--font-shippori", subsets: ["la
 const bangers = Bangers({ variable: "--font-bangers", subsets: ["latin"], weight: "400", preload: false });
 const pressStart = Press_Start_2P({ variable: "--font-press-start", subsets: ["latin"], weight: "400", preload: false });
 const bungee = Bungee({ variable: "--font-bungee", subsets: ["latin"], weight: "400", preload: false });
-const typeFonts = [bungee, limelight, bebas, dmSerif, vt323, dela, shippori, bangers, pressStart].map((f) => f.variable).join(" ");
+const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], weight: ["400", "700"], style: ["normal", "italic"], preload: false });
+const typeFonts = [playfair, bungee, limelight, bebas, dmSerif, vt323, dela, shippori, bangers, pressStart].map((f) => f.variable).join(" ");
 
 const geistMono = Geist_Mono({
 	variable: "--font-geist-mono",
