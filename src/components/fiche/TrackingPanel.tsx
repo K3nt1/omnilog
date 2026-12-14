@@ -5,22 +5,26 @@ import { useState, useTransition } from "react";
 import type { EntryPatch, LibraryEntry } from "@/lib/entry";
 import { dateLabel, STATUS_ORDER, statusLabel } from "@/lib/labels";
 import { statusesFor, type MediaType } from "@/lib/types";
-import { htmlToPlain, RichText } from "../RichText";
+import { isBlankRich, sanitizeRich } from "@/lib/rich-text";
+import { RichText } from "../RichText";
+import { RichEditor } from "../rich/RichEditor";
 import { StarRating } from "./StarRating";
 
 /** « Mon suivi » : statut, favori, note, dates, critique. Chaque changement est enregistré tout de suite. */
 export function TrackingPanel({ entry, type }: { entry: LibraryEntry; type: MediaType }) {
   const router = useRouter();
   const [state, setState] = useState(entry);
-  // Critique : affichée mise en forme ; le champ de modification montre sa version texte.
-  const [review, setReview] = useState(htmlToPlain(entry.review ?? ""));
+  // Critique : affichée mise en forme, modifiée dans l'éditeur (gras, italique, souligné, barré).
+  const [review, setReview] = useState(entry.review ?? "");
+  // Remet l'éditeur à zéro (Annuler, enregistrement).
+  const [editorKey, setEditorKey] = useState(0);
   const [editingReview, setEditingReview] = useState(!entry.review);
   // Données relues du serveur (après un visionnage ajouté ou supprimé, une progression…) : le panneau les reprend.
   const [fromServer, setFromServer] = useState(entry);
   if (entry !== fromServer) {
     setFromServer(entry);
     setState(entry);
-    if (!editingReview) setReview(htmlToPlain(entry.review ?? ""));
+    if (!editingReview) setReview(entry.review ?? "");
   }
   const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -49,7 +53,7 @@ export function TrackingPanel({ entry, type }: { entry: LibraryEntry; type: Medi
     }
   }
 
-  const reviewChanged = review.trim() !== htmlToPlain(state.review ?? "");
+  const reviewChanged = sanitizeRich(review) !== sanitizeRich(state.review ?? "");
   const field = "rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm outline-none focus:border-white/40";
 
   return (
@@ -135,16 +139,18 @@ export function TrackingPanel({ entry, type }: { entry: LibraryEntry; type: Medi
         </div>
       ) : (
         <>
-          <label className="mt-3 block text-sm text-white/70">
-            Critique
-            <textarea
-              value={review}
-              onChange={(e) => setReview(e.target.value)}
-              rows={review.length > 300 ? 8 : 3}
+          <div className="mt-3 text-sm text-white/70">
+            <p className="mb-1">Critique</p>
+            <RichEditor
+              value={state.review ?? ""}
+              resetKey={editorKey}
+              onChange={setReview}
               placeholder="Ce que tu en as pensé…"
-              className={`${field} mt-1 block w-full resize-y text-white`}
+              label="Critique"
+              minRows={state.review && state.review.length > 300 ? 8 : 3}
+              className="text-white"
             />
-          </label>
+          </div>
           {(reviewChanged || state.review) && (
             <div className="mt-2 flex gap-2">
               {reviewChanged && (
@@ -152,8 +158,9 @@ export function TrackingPanel({ entry, type }: { entry: LibraryEntry; type: Medi
                   type="button"
                   disabled={saving}
                   onClick={async () => {
-                    await save({ review: review.trim() || null });
-                    setEditingReview(!review.trim());
+                    await save({ review: isBlankRich(review) ? null : review });
+                    setEditingReview(isBlankRich(review));
+                    setEditorKey((k) => k + 1);
                   }}
                   className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-black hover:bg-white/90 disabled:opacity-50"
                 >
@@ -163,8 +170,9 @@ export function TrackingPanel({ entry, type }: { entry: LibraryEntry; type: Medi
               <button
                 type="button"
                 onClick={() => {
-                  setReview(htmlToPlain(state.review ?? ""));
+                  setReview(state.review ?? "");
                   setEditingReview(!state.review);
+                  setEditorKey((k) => k + 1);
                 }}
                 className="rounded-lg px-3 py-1.5 text-sm text-white/60 hover:text-white"
               >

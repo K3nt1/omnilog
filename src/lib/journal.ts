@@ -8,6 +8,8 @@ export interface JournalPatch {
   date?: string | null;
   rating?: number | null; // 1 à 10
   review?: string | null;
+  /** La critique dévoile la suite : les amis qui n'en sont pas là voient d'abord une alerte. */
+  spoiler?: boolean;
   tags?: string[];
 }
 
@@ -67,8 +69,8 @@ export async function addJournalLine(db: D1Database, userId: UserId, entryId: nu
   const statements: D1PreparedStatement[] = [
     db
       .prepare(
-        `INSERT INTO progress_log (entry_id, kind, logged_at, rating, review, tags_json, undated)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO progress_log (entry_id, kind, logged_at, rating, review, review_spoiler, tags_json, undated)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         entryId,
@@ -76,6 +78,7 @@ export async function addJournalLine(db: D1Database, userId: UserId, entryId: nu
         patch.date ? atDate(patch.date) : new Date().toISOString(),
         patch.rating ?? null,
         patch.review?.trim() || null,
+        patch.spoiler && patch.review?.trim() ? 1 : 0,
         patch.tags && patch.tags.length > 0 ? JSON.stringify(patch.tags) : null,
         undated ? 1 : 0,
       ),
@@ -104,6 +107,7 @@ export async function updateJournalLine(db: D1Database, userId: UserId, logId: n
   else if (patch.date !== undefined) parts.push(["logged_at = ?", atDate(patch.date)], ["undated = ?", 0]);
   if (patch.rating !== undefined) parts.push(["rating = ?", patch.rating]);
   if (patch.review !== undefined) parts.push(["review = ?", patch.review?.trim() || null]);
+  if (patch.spoiler !== undefined) parts.push(["review_spoiler = ?", patch.spoiler ? 1 : 0]);
   if (patch.tags !== undefined) parts.push(["tags_json = ?", patch.tags.length > 0 ? JSON.stringify(patch.tags) : null]);
   if (parts.length === 0) return true;
   const line = await db

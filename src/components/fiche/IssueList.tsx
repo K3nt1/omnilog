@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { ComicIssueResponse } from "@/lib/fiche/types";
 import { dateLabel } from "@/lib/labels";
-import { htmlToPlain, RichText } from "../RichText";
+import { RichText } from "../RichText";
+import { isBlankRich } from "@/lib/rich-text";
+import { RichEditor, SpoilerCheckbox } from "../rich/RichEditor";
 import { PROGRESS_EVENT, useAction } from "../useAction";
 import { DateInput, datedBody } from "./DateInput";
 import { StarRating } from "./StarRating";
@@ -22,7 +24,8 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
   const { run, busy, error } = useAction();
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState<number | null>(issue.read?.rating ?? null);
-  const [review, setReview] = useState(issue.read?.review ? htmlToPlain(issue.read.review) : "");
+  const [review, setReview] = useState(issue.read?.review ?? "");
+  const [spoiler, setSpoiler] = useState(issue.read?.spoiler === true);
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const done = (ok: boolean) => {
     if (ok) setOpen(false);
@@ -32,7 +35,7 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
       kind: "markIssue",
       issue: number,
       ...datedBody(date),
-      ...(withDetails ? { rating, review: review.trim() || null } : {}),
+      ...(withDetails ? { rating, review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) } : {}),
     }).then(done);
   const save = (patch: Record<string, unknown>) => run("save", `/api/journal/${issue.read!.logId}`, patch, "PATCH").then(done);
   const button = "rounded-md px-2 py-1 text-xs disabled:opacity-50";
@@ -78,17 +81,12 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
               <DateInput value={date} onChange={setDate} />
             </div>
           )}
-          <textarea
-            value={review}
-            onChange={(ev) => setReview(ev.target.value)}
-            rows={3}
-            placeholder="Ta critique du numéro…"
-            className="block w-full rounded border border-white/15 bg-white/5 px-2 py-1 text-sm outline-none focus:border-white/40"
-          />
+          <RichEditor value={issue.read?.review ?? ""} onChange={setReview} placeholder="Ta critique du numéro…" label="Critique" minRows={2} />
+          {!isBlankRich(review) && <SpoilerCheckbox checked={spoiler} onChange={setSpoiler} />}
           <button
             type="button"
             disabled={busy !== null}
-            onClick={() => (issue.read ? save({ review: review.trim() || null }) : mark(true))}
+            onClick={() => (issue.read ? save({ review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) }) : mark(true))}
             className={`${button} bg-white font-medium text-black hover:bg-white/90`}
           >
             {issue.read ? "Enregistrer" : "✓ Lu, avec note et critique"}

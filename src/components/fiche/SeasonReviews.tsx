@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { dateLabel, starsLabel } from "@/lib/labels";
 import type { SeasonReviewLine } from "@/lib/season-reviews";
-import { htmlToPlain, RichText } from "../RichText";
+import { RichText } from "../RichText";
 import { useAction } from "../useAction";
 import { LineForm } from "./LineForm";
 
@@ -31,6 +31,7 @@ export function SeasonReviewItem({ review, prefix }: { review: SeasonReviewLine;
         <span className="font-medium">{whenLabel(review)}</span>
         {prefix && <span className="text-sky-300">{prefix}</span>}
         {review.rating !== null && <span className="text-amber-300">★ {starsLabel(review.rating)}</span>}
+        {review.review && review.spoiler && <span className="rounded bg-amber-400/15 px-1.5 text-xs text-amber-200">⚠️ spoiler</span>}
         {!editing && (
           <span className="ml-auto flex gap-3 text-xs">
             <button type="button" onClick={() => setEditing(true)} className="text-sky-300 hover:underline">
@@ -51,13 +52,13 @@ export function SeasonReviewItem({ review, prefix }: { review: SeasonReviewLine;
       </div>
       {editing ? (
         <LineForm
-          initial={{ date: review.undated ? "" : review.at.slice(0, 10), rating: review.rating, review: review.review ? htmlToPlain(review.review) : "", tags: [] }}
+          initial={{ date: review.undated ? "" : review.at.slice(0, 10), rating: review.rating, review: review.review ?? "", spoiler: review.spoiler, tags: [] }}
           submitLabel="Enregistrer"
           knownTags={[]}
           withTags={false}
           busy={busy === "edit"}
           onSubmit={async (v) => {
-            if (await run("edit", `/api/saisons/${review.id}`, { date: v.date, rating: v.rating, review: v.review }, "PATCH")) setEditing(false);
+            if (await run("edit", `/api/saisons/${review.id}`, { date: v.date, rating: v.rating, review: v.review, spoiler: v.spoiler }, "PATCH")) setEditing(false);
           }}
           onCancel={() => setEditing(false)}
         />
@@ -81,7 +82,7 @@ function SeasonReviewForm({ entryId, season, onDone }: { entryId: number; season
         withTags={false}
         busy={busy === "add"}
         onSubmit={async (v) => {
-          if (await run("add", `/api/library/${entryId}/saisons`, { season, date: v.date, rating: v.rating, review: v.review })) onDone();
+          if (await run("add", `/api/library/${entryId}/saisons`, { season, date: v.date, rating: v.rating, review: v.review, spoiler: v.spoiler })) onDone();
         }}
         onCancel={onDone}
       />

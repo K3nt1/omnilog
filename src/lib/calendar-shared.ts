@@ -25,6 +25,8 @@ export interface CalendarActivity {
   note: string | null;
   rating: number | null;
   review: string | null;
+  /** Critique cachée derrière l'alerte « spoiler » pour toi (calendrier d'un ami). */
+  spoiler?: boolean;
   /** Déjà vu / lu / joué avant : « revu », « relu », « rejoué ». */
   again: boolean;
   /** Sortie à venir : ce qui sort (« S02E05 », « #42 », vide pour un film ou un jeu) et l'heure locale si elle est connue. */
@@ -41,6 +43,7 @@ export interface CalendarWork {
   lines: string[];
   rating: number | null;
   review: string | null;
+  spoiler: boolean;
   /** Nombre d'activités (épisodes, numéros…) de l'œuvre ce jour-là. */
   count: number;
   /** Seulement une sortie à venir (affiche grisée, « à venir »). */
@@ -187,6 +190,7 @@ export function groupByDay(activities: CalendarActivity[], importedAdds: Map<str
       lines: workLines(first.type, acts),
       rating: rated?.rating ?? null,
       review: reviewed?.review ?? null,
+      spoiler: reviewed?.spoiler === true,
       count: counted,
       upcoming: acts.every((a) => a.kind === "release"),
     });

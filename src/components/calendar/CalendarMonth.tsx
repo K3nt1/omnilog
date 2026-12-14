@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SpoilerGate } from "../rich/SpoilerGate";
 import type { CalendarDay, VagueRelease } from "@/lib/calendar-shared";
 import { monthWeeks } from "@/lib/calendar-shared";
 import { starsLabel, TYPE_SINGULAR } from "@/lib/labels";
@@ -171,7 +172,13 @@ export function CalendarMonth({
                             </p>
                           ))}
                           {stars && <p className="text-xs text-amber-300">★ {stars}</p>}
-                          {w.review && <p className="mt-1 border-l-2 border-sky-400/40 pl-2 text-xs italic text-white/60">{excerpt(w.review)}</p>}
+                          {w.review && (
+                            <div className="mt-1">
+                              <SpoilerGate hidden={w.spoiler} compact>
+                                <p className="border-l-2 border-sky-400/40 pl-2 text-xs italic text-white/60">{excerpt(w.review)}</p>
+                              </SpoilerGate>
+                            </div>
+                          )}
                         </div>
                       </li>
                     );

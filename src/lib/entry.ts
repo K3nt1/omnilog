@@ -86,6 +86,8 @@ export interface JournalLine {
   minutes: number | null;
   rating: number | null;
   review: string | null;
+  /** Critique marquée « spoiler ». */
+  spoiler: boolean;
   tags: string[];
   note: string | null;
   /** Ajouté sans date de visionnage (at = jour de l'ajout). */
@@ -167,6 +169,7 @@ interface JournalRow {
   duration_minutes: number | null;
   rating: number | null;
   review: string | null;
+  review_spoiler?: number;
   tags_json: string | null;
   note: string | null;
   undated: number;
@@ -220,7 +223,7 @@ export async function getStoredFiche(db: D1Database, userId: UserId, type: Media
       .bind(userId, type, source, externalId),
     db
       .prepare(
-        `SELECT p.id, p.kind, p.logged_at, p.season, p.episode, p.chapter, p.volume, p.duration_minutes, p.rating, p.review,
+        `SELECT p.id, p.kind, p.logged_at, p.season, p.episode, p.chapter, p.volume, p.duration_minutes, p.rating, p.review, p.review_spoiler,
                 p.tags_json, p.note, p.undated, (SELECT COUNT(*) FROM review_comments c WHERE c.log_id = p.id) AS comments
          FROM progress_log p
          JOIN library_entries l ON l.id = p.entry_id JOIN media m ON m.id = l.media_id
@@ -306,6 +309,7 @@ export async function getStoredFiche(db: D1Database, userId: UserId, type: Media
     minutes: r.duration_minutes,
     rating: r.rating,
     review: r.review,
+    spoiler: r.review_spoiler === 1,
     tags: parseJson<string[]>(r.tags_json, []),
     note: r.note,
     undated: r.undated === 1,
@@ -506,6 +510,7 @@ export interface EpisodeLog {
   at: string;
   rating: number | null;
   review: string | null;
+  review_spoiler?: number;
   /** 1 : vu sans date. */
   undated?: number;
 }
@@ -520,7 +525,7 @@ export async function getEpisodeLogs(
     db.prepare("SELECT title, original_title FROM media WHERE type = 'tv' AND source = 'tmdb' AND external_id = ?").bind(externalId),
     db
       .prepare(
-        `SELECT p.id, p.season, p.episode, p.note, p.logged_at AS at, p.rating, p.review, p.undated
+        `SELECT p.id, p.season, p.episode, p.note, p.logged_at AS at, p.rating, p.review, p.review_spoiler, p.undated
          FROM progress_log p JOIN library_entries l ON l.id = p.entry_id JOIN media m ON m.id = l.media_id
          WHERE l.user_id = ? AND m.type = 'tv' AND m.source = 'tmdb' AND m.external_id = ? AND p.kind = 'episode'
          ORDER BY p.logged_at DESC`,
@@ -536,16 +541,16 @@ export async function getIssueLogs(
   db: D1Database,
   userId: UserId,
   externalId: string,
-): Promise<{ id: number; chapter: number; at: string; rating: number | null; review: string | null; undated: number }[]> {
+): Promise<{ id: number; chapter: number; at: string; rating: number | null; review: string | null; review_spoiler: number; undated: number }[]> {
   const { results } = await db
     .prepare(
-      `SELECT p.id, p.chapter, p.logged_at AS at, p.rating, p.review, p.undated
+      `SELECT p.id, p.chapter, p.logged_at AS at, p.rating, p.review, p.review_spoiler, p.undated
        FROM progress_log p JOIN library_entries l ON l.id = p.entry_id JOIN media m ON m.id = l.media_id
        WHERE l.user_id = ? AND m.type = 'comic' AND m.source = 'comicvine' AND m.external_id = ?
          AND p.kind = 'chapter' AND p.chapter IS NOT NULL
        ORDER BY p.logged_at DESC, p.id DESC`,
     )
     .bind(userId, externalId)
-    .all<{ id: number; chapter: number; at: string; rating: number | null; review: string | null; undated: number }>();
+    .all<{ id: number; chapter: number; at: string; rating: number | null; review: string | null; review_spoiler: number; undated: number }>();
   return results;
 }

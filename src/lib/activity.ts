@@ -9,6 +9,7 @@ import { cachedVersioned, getVersions } from "./data-version";
 import { friendIds } from "./friends";
 import { parsePrivacy, type Privacy } from "./friends-shared";
 import type { LibraryStatus, MediaType } from "./types";
+import { hideSpoilers } from "./spoiler";
 import { asUserId, type UserId } from "./user";
 
 /** Lignes gardées par compte (et par type) : de quoi remplir plusieurs pages du fil. */
@@ -27,6 +28,8 @@ interface RawActivity {
   volume: number | null;
   rating: number | null;
   review: string | null;
+  /** Critique marquée « spoiler » par son auteur. */
+  spoiler: boolean;
   note: string | null;
   minutes: number | null;
   undated: boolean;
@@ -63,6 +66,8 @@ export type FeedItem =
       season: number | null;
       rating: number | null;
       review: string | null;
+      /** Critique cachée derrière l'alerte « spoiler » pour toi (ton ami en est plus loin que toi). */
+      spoiler: boolean;
       note: string | null;
       minutes: number | null;
       undated: boolean;
@@ -97,20 +102,20 @@ async function rawActivity(db: D1Database, userId: UserId, type: MediaType | nul
           `SELECT x.*, ${CARD_COLUMNS_SQL} FROM (
              SELECT 'l' || p.id AS a_id, 'log' AS a_kind, p.logged_at AS a_at, p.kind AS a_log_kind, p.season AS a_season,
                     p.episode AS a_episode, p.chapter AS a_chapter, p.volume AS a_volume, p.rating AS a_rating, p.review AS a_review,
-                    p.note AS a_note, p.duration_minutes AS a_minutes, p.undated AS a_undated,
+                    p.review_spoiler AS a_spoiler, p.note AS a_note, p.duration_minutes AS a_minutes, p.undated AS a_undated,
                     (p.external_ref IS NOT NULL) AS a_imported, p.entry_id AS a_entry
              FROM progress_log p JOIN library_entries l0 ON l0.id = p.entry_id
              WHERE ${own} AND p.kind <> 'pause'
              UNION ALL
-             SELECT 'd' || l0.id, 'done', l0.completed_at, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, l0.imported, l0.id
+             SELECT 'd' || l0.id, 'done', l0.completed_at, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0, l0.imported, l0.id
              FROM library_entries l0
              WHERE ${own} AND l0.completed_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM progress_log p WHERE p.entry_id = l0.id)
              UNION ALL
-             SELECT 's' || r.id, 'season', r.logged_at, NULL, r.season, NULL, NULL, NULL, r.rating, r.review, NULL, NULL, r.undated, 0, r.entry_id
+             SELECT 's' || r.id, 'season', r.logged_at, NULL, r.season, NULL, NULL, NULL, r.rating, r.review, r.review_spoiler, NULL, NULL, r.undated, 0, r.entry_id
              FROM season_reviews r JOIN library_entries l0 ON l0.id = r.entry_id
              WHERE ${own}
              UNION ALL
-             SELECT 'a' || l0.id, 'add', l0.created_at, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, l0.imported, l0.id
+             SELECT 'a' || l0.id, 'add', l0.created_at, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, 0, l0.imported, l0.id
              FROM library_entries l0
              WHERE ${own}
              ORDER BY a_at DESC LIMIT ?3
@@ -130,6 +135,7 @@ async function rawActivity(db: D1Database, userId: UserId, type: MediaType | nul
         volume: (row.a_volume as number | null) ?? null,
         rating: (row.a_rating as number | null) ?? null,
         review: (row.a_review as string | null) || null,
+        spoiler: row.a_spoiler === 1,
         note: (row.a_note as string | null) ?? null,
         minutes: (row.a_minutes as number | null) ?? null,
         undated: row.a_undated === 1,
@@ -228,6 +234,7 @@ export function groupActivity(lines: { who: ActivityAuthor | null; item: RawActi
       season: item.season,
       rating: item.rating,
       review: item.review,
+      spoiler: item.spoiler === true && item.review !== null,
       note: item.note,
       minutes: item.minutes,
       undated: item.undated,
@@ -257,5 +264,19 @@ export async function getFeed(
   const lines = sources.flat().sort((a, b) => (a.item.at < b.item.at ? 1 : a.item.at > b.item.at ? -1 : 0));
   const feed = groupActivity(lines, options.timeZone);
   const offset = options.offset ?? 0;
-  return { items: feed.slice(offset, offset + options.limit), more: feed.length > offset + options.limit, friendCount: friends.length };
+  const items = feed.slice(offset, offset + options.limit);
+  // Critiques « spoiler » de tes amis : cachées derrière l'alerte si tu n'en es pas encore là (les tiennes, jamais).
+  const hidden = await hideSpoilers(db, me, items, (item) =>
+    item.kind === "add" || item.who === null
+      ? null
+      : {
+          spoiler: item.spoiler,
+          review: item.review,
+          mediaId: item.card.mediaId,
+          type: item.card.type,
+          point: { kind: item.kind === "season" ? "season" : "log", logKind: item.logKind, ...item.numbers[0], season: item.season ?? item.numbers[0].season },
+        },
+  );
+  for (const item of items) if (item.kind !== "add") item.spoiler = hidden.get(item) === true;
+  return { items, more: feed.length > offset + options.limit, friendCount: friends.length };
 }

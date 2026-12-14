@@ -1,5 +1,6 @@
 // PATCH /api/library/12  { "status": "completed", "rating": 9, "isFavorite": true, "review": "…", "startedAt": "2026-10-01", "completedAt": null }
 // Modifie ton suivi d'une œuvre depuis sa fiche. Seuls les champs envoyés sont modifiés.
+import { richOrNull } from "@/lib/rich-text";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { updateEntry, type EntryPatch } from "@/lib/entry";
@@ -29,7 +30,7 @@ function parsePatch(body: Record<string, unknown>): EntryPatch | string {
   if ("review" in body) {
     const r = body.review;
     if (r !== null && !(typeof r === "string" && r.length <= 20000)) return "Critique invalide.";
-    patch.review = typeof r === "string" && r.trim() === "" ? null : (r as string | null);
+    patch.review = richOrNull(r as string | null);
   }
   if ("startedAt" in body) {
     if (!isDate(body.startedAt)) return "Date de début invalide.";

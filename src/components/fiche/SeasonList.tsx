@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SeasonEpisodeResponse } from "@/lib/fiche/types";
 import { dateLabel, durationLabel, starsLabel } from "@/lib/labels";
 import type { SeasonInfo } from "@/lib/types";
-import { htmlToPlain, RichText } from "../RichText";
+import { RichText } from "../RichText";
+import { isBlankRich } from "@/lib/rich-text";
+import { RichEditor, SpoilerCheckbox } from "../rich/RichEditor";
 import { PROGRESS_EVENT, useAction } from "../useAction";
 import type { SeasonReviewLine } from "@/lib/season-reviews";
 import { DateInput, datedBody } from "./DateInput";
@@ -31,7 +33,8 @@ function EpisodeActions({
   const { run, busy, error } = useAction();
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState<number | null>(e.watched?.rating ?? null);
-  const [review, setReview] = useState(e.watched?.review ? htmlToPlain(e.watched.review) : "");
+  const [review, setReview] = useState(e.watched?.review ?? "");
+  const [spoiler, setSpoiler] = useState(e.watched?.spoiler === true);
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const done = async (ok: boolean) => {
     if (ok) {
@@ -45,7 +48,7 @@ function EpisodeActions({
       season,
       episode: e.number,
       ...datedBody(date),
-      ...(withDetails ? { rating, review: review.trim() || null } : {}),
+      ...(withDetails ? { rating, review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) } : {}),
     }).then(done);
   const save = (patch: Record<string, unknown>) => run("save", `/api/journal/${e.watched!.logId}`, patch, "PATCH").then(done);
   const button = "rounded-md px-2 py-1 text-xs disabled:opacity-50";
@@ -91,17 +94,12 @@ function EpisodeActions({
               <DateInput value={date} onChange={setDate} />
             </div>
           )}
-          <textarea
-            value={review}
-            onChange={(ev) => setReview(ev.target.value)}
-            rows={3}
-            placeholder="Ta critique de l'épisode…"
-            className="block w-full rounded border border-white/15 bg-white/5 px-2 py-1 text-sm outline-none focus:border-white/40"
-          />
+          <RichEditor value={e.watched?.review ?? ""} onChange={setReview} placeholder="Ta critique de l'épisode…" label="Critique" minRows={2} />
+          {!isBlankRich(review) && <SpoilerCheckbox checked={spoiler} onChange={setSpoiler} />}
           <button
             type="button"
             disabled={busy !== null}
-            onClick={() => (e.watched ? save({ review: review.trim() || null }) : mark(true))}
+            onClick={() => (e.watched ? save({ review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) }) : mark(true))}
             className={`${button} bg-white font-medium text-black hover:bg-white/90`}
           >
             {e.watched ? "Enregistrer" : "✓ Vu, avec note et critique"}
