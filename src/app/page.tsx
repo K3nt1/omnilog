@@ -12,6 +12,7 @@ import { listNews } from "@/lib/news";
 import { getToday } from "@/lib/today";
 import { requirePageUser } from "@/lib/auth";
 import { MEDIA_TYPES } from "@/lib/types";
+import { GuidedTour } from "@/components/tour/GuidedTour";
 
 // Page d'accueil : on arrive directement sur Aujourd'hui (l'ancienne adresse /aujourdhui y redirige).
 export const dynamic = "force-dynamic";
@@ -32,8 +33,10 @@ function dayTitle(day: string, today: string): string {
  * Aujourd'hui : ouverte en touchant une notification. La quête du jour (tes focus, avec leur action rapide),
  * les rappels du jour à cocher, les nouveautés et les sorties de la semaine pour ce que tu suis.
  */
-export default async function TodayPage() {
-  const { id: userId, username } = await requirePageUser();
+export default async function TodayPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { id: userId, username, tourSeen } = await requirePageUser();
+  // Visite guidée : nouveau compte, ou « Revoir la visite » (Réglages → /?visite=1).
+  const replay = (await searchParams).visite === "1";
   const { env } = getCloudflareContext();
   const [today, focus, news] = await Promise.all([getToday(env.DB, userId), getFocusOverview(env.DB, userId), listNews(env.DB, userId, { limit: 40 })]);
   const heading = new Date(`${today.date}T12:00:00Z`).toLocaleDateString("fr-FR", {
@@ -149,6 +152,7 @@ export default async function TodayPage() {
           </div>
         )}
       </section>
+          {(!tourSeen || replay) && <GuidedTour username={username ?? ""} replay={replay} />}
     </main>
   );
 }
