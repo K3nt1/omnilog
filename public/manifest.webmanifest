@@ -4,7 +4,7 @@
   "description": "Films, séries, animes, mangas et jeux : watchlists, progression et rappels.",
   "lang": "fr",
   "id": "/",
-  "start_url": "/aujourdhui",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",
@@ -30,7 +30,7 @@
   "shortcuts": [
     {
       "name": "Aujourd'hui",
-      "url": "/aujourdhui"
+      "url": "/"
     },
     {
       "name": "Bibliothèque",

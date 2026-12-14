@@ -157,7 +157,7 @@ export default async function TypePage({ params, searchParams }: Props) {
             <section>
               <div className="mb-3 flex items-baseline justify-between gap-3">
                 <h2 className="type-titre text-xl font-semibold">Nouveautés</h2>
-                <Link href="/aujourdhui" className="text-sm text-white/60 hover:text-white">
+                <Link href="/" className="text-sm text-white/60 hover:text-white">
                   Toutes les nouveautés →
                 </Link>
               </div>

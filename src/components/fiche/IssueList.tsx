@@ -74,7 +74,7 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
         </div>
       )}
       {open && (
-        <div className="space-y-2 rounded-md bg-black/30 p-2 text-left">
+        <div className="editeur-ouvert space-y-2 rounded-md bg-black/30 p-2 text-left">
           {!issue.read && (
             <div className="flex flex-wrap items-center gap-2">
               <StarRating small value={rating} onChange={setRating} />
@@ -100,7 +100,7 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
 
 function Issue({ issue, entryId, current }: { issue: ComicIssueResponse; entryId: number | null; current: boolean }) {
   return (
-    <li data-current={current || undefined} className={`flex gap-3 py-3 ${current ? "-mx-2 rounded-lg bg-sky-500/10 px-2" : ""}`}>
+    <li data-current={current || undefined} className={`flex flex-wrap gap-3 py-3 sm:flex-nowrap sm:has-[.editeur-ouvert]:flex-wrap ${current ? "-mx-2 rounded-lg bg-sky-500/10 px-2" : ""}`}>
       <div className="aspect-[2/3] w-14 shrink-0 overflow-hidden rounded bg-white/5">
         {issue.coverUrl && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -114,7 +114,8 @@ function Issue({ issue, entryId, current }: { issue: ComicIssueResponse; entryId
         <p className="font-medium">{issue.name ?? `Numéro ${issue.label}`}</p>
         {issue.read?.review && <RichText text={issue.read.review} className="mt-2 border-l-2 border-sky-400/40 pl-3 text-white/80" />}
       </div>
-      <div className="shrink-0 sm:w-44">
+      {/* Critique en cours d'écriture : les actions passent sous le numéro, sur toute la largeur. */}
+      <div className="shrink-0 has-[.editeur-ouvert]:w-full sm:w-44 sm:has-[.editeur-ouvert]:w-full">
         {entryId !== null && issue.number !== null ? (
           <IssueActions entryId={entryId} issue={issue} number={issue.number} />
         ) : issue.read ? (

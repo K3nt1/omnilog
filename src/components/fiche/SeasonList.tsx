@@ -87,7 +87,7 @@ function EpisodeActions({
         </div>
       )}
       {open && (
-        <div className="space-y-2 rounded-md bg-black/30 p-2 text-left">
+        <div className="editeur-ouvert space-y-2 rounded-md bg-black/30 p-2 text-left">
           {!e.watched && (
             <div className="flex flex-wrap items-center gap-2">
               <StarRating small value={rating} onChange={setRating} />
@@ -113,7 +113,7 @@ function EpisodeActions({
 
 function Episode({ season, e, entryId, onChange }: { season: number; e: SeasonEpisodeResponse; entryId: number | null; onChange: () => void }) {
   return (
-    <li className="flex flex-col gap-3 py-3 sm:flex-row">
+    <li className="flex flex-col gap-3 py-3 sm:flex-row sm:flex-wrap">
       <div className="aspect-video w-full shrink-0 overflow-hidden rounded-md bg-white/5 sm:w-44">
         {e.stillUrl && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -130,7 +130,8 @@ function Episode({ season, e, entryId, onChange }: { season: number; e: SeasonEp
         {e.overview && <p className="mt-1 line-clamp-3 text-white/70">{e.overview}</p>}
         {e.watched?.review && <RichText text={e.watched.review} className="mt-2 border-l-2 border-sky-400/40 pl-3 text-white/80" />}
       </div>
-      <div className="shrink-0 sm:w-44">
+      {/* Critique en cours d'écriture : les actions passent sous l'épisode, sur toute la largeur (comme sur téléphone). */}
+      <div className="shrink-0 sm:w-44 sm:has-[.editeur-ouvert]:w-full">
         {entryId !== null ? (
           <EpisodeActions entryId={entryId} season={season} e={e} onChange={onChange} />
         ) : e.watched ? (

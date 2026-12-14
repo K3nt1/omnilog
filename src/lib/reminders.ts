@@ -202,14 +202,14 @@ export async function dailyQuestMessage(db: D1Database, userId: UserId, since: s
   return {
     title: "🎯 Quête du jour",
     body: news ? `${quest}\n${news}` : quest,
-    url: "/aujourdhui",
+    url: "/",
   };
 }
 
 /** Texte d'un rappel sur une œuvre ou d'un rappel libre. */
 export async function reminderMessage(db: D1Database, r: Reminder): Promise<{ title: string; body: string; url: string; tag: string }> {
   if (r.kind === "custom" || !r.entryId) {
-    return { title: `⏰ ${r.label ?? "Rappel"}`, body: "C'est l'heure ! Coche-le sur la page Aujourd'hui.", url: "/aujourdhui", tag: `rappel-${r.id}` };
+    return { title: `⏰ ${r.label ?? "Rappel"}`, body: "C'est l'heure ! Coche-le sur la page Aujourd'hui.", url: "/", tag: `rappel-${r.id}` };
   }
   const row = await db
     .prepare(
@@ -219,7 +219,7 @@ export async function reminderMessage(db: D1Database, r: Reminder): Promise<{ ti
     )
     .bind(r.entryId)
     .first<Record<string, unknown>>();
-  if (!row) return { title: `⏰ ${r.label ?? "Rappel"}`, body: "", url: "/aujourdhui", tag: `rappel-${r.id}` };
+  if (!row) return { title: `⏰ ${r.label ?? "Rappel"}`, body: "", url: "/", tag: `rappel-${r.id}` };
   const type = row.type as MediaType;
   const where =
     row.status === "in_progress" || row.status === "on_hold"

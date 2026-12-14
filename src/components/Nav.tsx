@@ -119,13 +119,16 @@ export function Nav({ version }: { version: string }) {
     <>
       <header className="sticky top-0 z-30 border-b border-white/10 bg-black/80 backdrop-blur">
         <nav className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2">
-          <Link href="/" className="mr-3 shrink-0 font-display text-xl font-bold tracking-wide">
+          <Link href="/" className="mr-3 flex shrink-0 items-center gap-2 font-display text-xl font-bold tracking-wide">
+            {/* Logo Ω : six parts, une par type (films, séries, mangas, animés, jeux, comics). */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icons/logo.svg" alt="" width={28} height={28} className="h-7 w-7" />
             omnilog
           </Link>
 
           {/* Ordinateur et tablette */}
           <div className="hidden flex-1 items-center gap-1 md:flex">
-            <Link href="/aujourdhui" className={top(isActive("/aujourdhui"))}>
+            <Link href="/" className={top(pathname === "/")}>
               Aujourd&apos;hui
               <Badge count={newsCount} />
             </Link>
@@ -241,10 +244,10 @@ export function Nav({ version }: { version: string }) {
           className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/10 bg-neutral-950/95 pb-[env(safe-area-inset-bottom)] pt-1.5 backdrop-blur"
         >
           {tab(
-            "/aujourdhui",
+            "/",
             "☀",
             "Aujourd'hui",
-            isActive("/aujourdhui"),
+            pathname === "/",
             newsCount > 0 ? (
               <span className="absolute -right-3 -top-1 rounded-full bg-sky-500 px-1 text-[9px] font-semibold text-black">{newsCount > 99 ? "99+" : newsCount}</span>
             ) : null,
