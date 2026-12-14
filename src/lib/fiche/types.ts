@@ -114,7 +114,7 @@ export interface SeasonEpisodeResponse {
   airDate: string | null;
   runtimeMinutes: number | null;
   /** Ton visionnage le plus récent de cet épisode, sinon null. */
-  watched: { logId: number; at: string; undated: boolean; rating: number | null; review: string | null; count: number } | null;
+  watched: { logId: number; at: string; undated: boolean; rating: number | null; review: string | null; spoiler: boolean; count: number } | null;
 }
 
 /** Numéro d'une série de comics tel que renvoyé par /api/fiche/comics/:id/numeros. */
@@ -129,5 +129,5 @@ export interface ComicIssueResponse {
   date: string | null;
   url: string | null;
   /** Ta lecture la plus récente de ce numéro, sinon null. */
-  read: { logId: number; at: string; undated: boolean; rating: number | null; review: string | null; count: number } | null;
+  read: { logId: number; at: string; undated: boolean; rating: number | null; review: string | null; spoiler: boolean; count: number } | null;
 }

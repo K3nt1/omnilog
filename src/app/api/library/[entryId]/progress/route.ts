@@ -1,6 +1,7 @@
 // POST /api/library/12/progress  { "kind": "episode" } | { "kind": "pause", "seconds": 4350 } | { "kind": "session", "minutes": 90, "note": "…" } | { "kind": "undo" } …
 // « undated »: true sur une action vu / lu / joué : enregistrée sans date. { "kind": "markSeason", "season": 2 } : saison entière vue.
 // Progression sur une œuvre : épisode vu, chapitre lu, session de jeu, pause, fin, position, annulation.
+import { richOrNull } from "@/lib/rich-text";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { lastChapterOfEntryVolume } from "@/lib/manga";
@@ -54,7 +55,8 @@ function parseAction(body: Record<string, unknown>): ProgressAction | null {
         episode,
         date: date(body.date),
         rating,
-        review: typeof body.review === "string" ? body.review.slice(0, 20000) : undefined,
+        review: typeof body.review === "string" ? (richOrNull(body.review.slice(0, 20000)) ?? "") : undefined,
+        spoiler: body.spoiler === true,
       };
     }
     case "markIssue": {
@@ -67,7 +69,8 @@ function parseAction(body: Record<string, unknown>): ProgressAction | null {
         issue,
         date: date(body.date),
         rating,
-        review: typeof body.review === "string" ? body.review.slice(0, 20000) : undefined,
+        review: typeof body.review === "string" ? (richOrNull(body.review.slice(0, 20000)) ?? "") : undefined,
+        spoiler: body.spoiler === true,
       };
     }
     case "markSeason": {
@@ -82,7 +85,8 @@ function parseAction(body: Record<string, unknown>): ProgressAction | null {
         kind: "complete",
         date: date(body.date),
         rating,
-        review: typeof body.review === "string" ? body.review.slice(0, 20000) : undefined,
+        review: typeof body.review === "string" ? (richOrNull(body.review.slice(0, 20000)) ?? "") : undefined,
+        spoiler: body.spoiler === true,
       };
     }
     default:

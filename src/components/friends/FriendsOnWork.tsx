@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SpoilerGate } from "../rich/SpoilerGate";
 import { NOTE_STATUSES, type ListNote } from "@/lib/comments";
 import type { FriendOnWork } from "@/lib/friends";
 import { profileHref } from "@/lib/friends-shared";
@@ -34,10 +35,12 @@ export function FriendsOnWork({ friends, type, notes }: { friends: FriendOnWork[
                   {f.lastReview.rating !== null && <span className="text-amber-300">★ {starsLabel(f.lastReview.rating)} · </span>}
                   {f.lastReview.at ? dateLabel(f.lastReview.at) : "Sans date"}
                 </p>
-                <RichText text={f.lastReview.text} className="line-clamp-6 whitespace-pre-line text-white/80" />
-                <div className="mt-1.5">
-                  <CommentThread target={f.lastReview.id} count={f.lastReview.comments} />
-                </div>
+                <SpoilerGate hidden={f.lastReview.spoiler}>
+                  <RichText text={f.lastReview.text} className="line-clamp-6 whitespace-pre-line text-white/80" />
+                  <div className="mt-1.5">
+                    <CommentThread target={f.lastReview.id} count={f.lastReview.comments} />
+                  </div>
+                </SpoilerGate>
               </div>
             )}
             {(notes[f.entryId]?.length || (f.status && NOTE_STATUSES.includes(f.status))) && (

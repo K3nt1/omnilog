@@ -144,6 +144,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             friend: friend !== null,
             showRatings: friend ? friend.privacy.ratings : true,
             showReviews: friend ? friend.privacy.reviews : true,
+            viewer: friend ? me.id : undefined,
           })} today={today} />
       ) : (
         <CalendarYear state={state} stats={await getYear(env.DB, userId, state.year, { timeZone: timezone, types: state.types, friend: friend !== null })} today={today} />

@@ -4,7 +4,7 @@ import type { ComicIssueResponse } from "./types";
 
 export function matchIssues(
   issues: CvIssue[],
-  logs: { id: number; chapter: number; at: string; rating: number | null; review: string | null; undated?: number }[],
+  logs: { id: number; chapter: number; at: string; rating: number | null; review: string | null; review_spoiler?: number; undated?: number }[],
 ): ComicIssueResponse[] {
   // logs : du plus récent au plus ancien, donc la première lecture trouvée est la dernière en date.
   const byNumber = new Map<number, typeof logs>();
@@ -33,6 +33,7 @@ export function matchIssues(
             undated: last.undated === 1,
             rating: last.rating,
             review: last.review ?? reviewed?.review ?? null,
+            spoiler: (last.review ? last : reviewed)?.review_spoiler === 1,
             count: reads.length,
           }
         : null,

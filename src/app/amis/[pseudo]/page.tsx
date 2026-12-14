@@ -1,4 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { SpoilerGate } from "@/components/rich/SpoilerGate";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -181,7 +182,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     // ?oeuvre=12 : seulement ses critiques de cette œuvre (lien « Voir ses N critiques » d'une fiche).
     const work = Number.parseInt(first(query.oeuvre) ?? "", 10);
     const entryId = Number.isInteger(work) && work > 0 ? work : null;
-    const { items, more } = await friendReviews(env.DB, member.id, { ratings: privacy.ratings, reviews: privacy.reviews, page, entryId });
+    const { items, more } = await friendReviews(env.DB, member.id, { ratings: privacy.ratings, reviews: privacy.reviews, page, entryId, viewer: self ? null : me.id });
     body = (
       <>
         {entryId && (
@@ -210,8 +211,12 @@ export default async function ProfilePage({ params, searchParams }: Props) {
                     {item.rating !== null && <span className="mr-2 font-bold text-amber-300">★ {starsLabel(item.rating)}</span>}
                     {item.loggedAt ? dateLabel(item.loggedAt) : "Sans date"}
                   </p>
-                  {item.review && <RichText text={item.review} className="whitespace-pre-line text-white/80" />}
-                  {item.review && <CommentThread target={item.id} count={item.comments} />}
+                  {item.review && (
+                    <SpoilerGate hidden={item.spoiler}>
+                      <RichText text={item.review} className="whitespace-pre-line text-white/80" />
+                      <CommentThread target={item.id} count={item.comments} />
+                    </SpoilerGate>
+                  )}
                 </div>
               </li>
             ))}

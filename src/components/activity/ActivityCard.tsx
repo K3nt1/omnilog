@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SpoilerGate } from "../rich/SpoilerGate";
 import type { ActivityNumber, FeedItem } from "@/lib/activity";
 import type { LibraryCard } from "@/lib/browse-shared";
 import { dateLabel, durationLabel, episodeName, ficheHref, issueLabel, starsLabel, statusLabel, TYPE_SINGULAR } from "@/lib/labels";
@@ -100,7 +101,13 @@ function LogCard({ item, showType, tilt }: { item: Log; showType: boolean; tilt?
           {item.rating !== null && <p className="mt-0.5 text-[13px] text-amber-300">★ {starsLabel(item.rating)}</p>}
         </div>
       </div>
-      {item.review && <p className="mt-2 line-clamp-3 font-hand text-xl leading-tight">« {excerpt(item.review)} »</p>}
+      {item.review && (
+        <div className="mt-2">
+          <SpoilerGate hidden={item.spoiler} compact>
+            <p className="line-clamp-3 font-hand text-xl leading-tight">« {excerpt(item.review)} »</p>
+          </SpoilerGate>
+        </div>
+      )}
     </article>
   );
 }
