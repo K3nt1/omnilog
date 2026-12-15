@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ReviewComment } from "@/lib/comments";
 import { profileHref } from "@/lib/friends-shared";
+import { isBlankRich } from "@/lib/rich-text";
+import { RichText } from "../RichText";
+import { RichEditor } from "../rich/RichEditor";
 
 const MAX = 1000;
 const subscribeHash = (onChange: () => void) => {
@@ -25,6 +28,8 @@ export function CommentThread({ target, count }: { target: string; count: number
   const [comments, setComments] = useState<ReviewComment[] | null>(null);
   const [total, setTotal] = useState(count);
   const [text, setText] = useState("");
+  // Remet l'éditeur à zéro après l'envoi.
+  const [sent, setSent] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +53,7 @@ export function CommentThread({ target, count }: { target: string; count: number
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (isBlankRich(text)) return;
     setBusy(true);
     setError(null);
     try {
@@ -62,6 +67,7 @@ export function CommentThread({ target, count }: { target: string; count: number
       setComments((list) => [...(list ?? []), json.comment!]);
       setTotal((n) => n + 1);
       setText("");
+      setSent((n) => n + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Commentaire non envoyé.");
     } finally {
@@ -102,25 +108,18 @@ export function CommentThread({ target, count }: { target: string; count: number
                   </button>
                 )}
               </p>
-              <p className="whitespace-pre-line text-white/80">{c.body}</p>
+              <RichText text={c.body} className="text-white/80" />
             </div>
           ))}
           {comments !== null && (
             <form onSubmit={send} className="space-y-1.5">
-              <textarea
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                maxLength={MAX}
-                rows={2}
-                placeholder="Ton commentaire…"
-                aria-label="Ton commentaire"
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm outline-none focus:border-white/40"
-              />
+              <RichEditor value="" resetKey={sent} onChange={setText} placeholder="Ton commentaire…" label="Ton commentaire" minRows={2} />
               <div className="flex items-center gap-2">
-                <button type="submit" disabled={busy || !text.trim()} className="rounded-lg bg-sky-500 px-3 py-1 text-xs font-medium text-black hover:bg-sky-400 disabled:opacity-50">
+                <button type="submit" disabled={busy || isBlankRich(text) || text.length > MAX} className="rounded-lg bg-sky-500 px-3 py-1 text-xs font-medium text-black hover:bg-sky-400 disabled:opacity-50">
                   Envoyer
                 </button>
-                {text.length > MAX - 100 && <span className="text-xs text-white/40">{MAX - text.length}</span>}
+                {/* La mise en forme compte dans la limite (elle est gardée avec le texte). */}
+                {text.length > MAX - 100 && <span className={`text-xs ${text.length > MAX ? "text-red-400" : "text-white/40"}`}>{MAX - text.length}</span>}
               </div>
             </form>
           )}

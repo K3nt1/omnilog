@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { JournalLine } from "@/lib/entry";
 import { dateLabel, durationLabel, episodeName, issueLabel, starsLabel } from "@/lib/labels";
 import type { MediaType } from "@/lib/types";
-import { htmlToPlain, RichText } from "../RichText";
+import { RichText } from "../RichText";
 import { useAction } from "../useAction";
 import type { SeasonReviewLine } from "@/lib/season-reviews";
 import { CommentThread } from "../friends/CommentThread";
@@ -118,6 +118,7 @@ export function Journal({
                   </span>
                   {detail && <span className="text-sky-300">{detail}</span>}
                   {line.rating !== null && <span className="text-amber-300">★ {starsLabel(line.rating)}</span>}
+                  {line.review && line.spoiler && <span className="rounded bg-amber-400/15 px-1.5 text-xs text-amber-200">⚠️ spoiler</span>}
                   {editing !== line.id && (
                     <span className="ml-auto flex gap-3 text-xs">
                       <button type="button" onClick={() => setEditing(line.id)} className="text-sky-300 hover:underline">
@@ -138,7 +139,7 @@ export function Journal({
                 </div>
                 {editing === line.id ? (
                   <LineForm
-                    initial={{ date: line.undated ? "" : line.at.slice(0, 10), rating: line.rating, review: line.review ? htmlToPlain(line.review) : "", tags: line.tags }}
+                    initial={{ date: line.undated ? "" : line.at.slice(0, 10), rating: line.rating, review: line.review ?? "", spoiler: line.spoiler, tags: line.tags }}
                     submitLabel="Enregistrer"
                     knownTags={knownTags}
                     busy={busy === `edit-${line.id}`}

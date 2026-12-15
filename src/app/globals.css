@@ -1,38 +1,567 @@
 @import "tailwindcss";
 
+/*
+ * Thème clair / sombre, page par page (v0.16) : le script de layout.tsx pose sur <html>
+ * data-theme (systeme | jour | nuit), data-ambiance et data-animations avant l'affichage.
+ * Toute l'interface est écrite en blanc / noir / neutral : ces couleurs suivent le papier et l'encre du thème.
+ */
 :root {
-	--background: #ffffff;
-	--foreground: #171717;
-}
-
-@theme inline {
-	--color-background: var(--background);
-	--color-foreground: var(--foreground);
-	--font-sans: var(--font-geist-sans);
-	--font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-	:root {
-		--background: #0a0a0a;
-		--foreground: #ededed;
-	}
-}
-
-body {
-	background: var(--background);
-	color: var(--foreground);
-	font-family: Arial, Helvetica, sans-serif;
-}
-
-/* Thème sombre : barres de défilement et listes déroulantes natives en sombre (sinon blanches sous Windows). */
-:root {
+	--paper: #0a0a0a;
+	--paper-2: #171717;
+	--paper-3: #404040;
+	--ink: #ffffff;
+	--accent: #38bdf8;
 	color-scheme: dark;
 }
 
+/* Version jour : les accents clairs (pensés pour un fond sombre) prennent leur nuance foncée (700). */
+:root[data-theme="jour"] {
+	--paper: #f4f4f1;
+	--paper-2: #ffffff;
+	--paper-3: #d6d6d1;
+	--ink: #111114;
+	--accent: #0369a1;
+	color-scheme: light;
+	--color-sky-100: oklch(44.3% 0.11 240.79);
+	--color-sky-200: oklch(50% 0.134 242.749);
+	--color-sky-300: oklch(50% 0.134 242.749);
+	--color-sky-400: oklch(50% 0.134 242.749);
+	--color-amber-100: oklch(47.3% 0.137 46.201);
+	--color-amber-200: oklch(55.5% 0.163 48.998);
+	--color-amber-300: oklch(55.5% 0.163 48.998);
+	--color-amber-400: oklch(55.5% 0.163 48.998);
+	--color-emerald-200: oklch(50.8% 0.118 165.612);
+	--color-emerald-300: oklch(50.8% 0.118 165.612);
+	--color-emerald-400: oklch(50.8% 0.118 165.612);
+	--color-rose-300: oklch(51.4% 0.222 16.935);
+	--color-rose-400: oklch(51.4% 0.222 16.935);
+	--color-red-200: oklch(50.5% 0.213 27.518);
+	--color-red-300: oklch(50.5% 0.213 27.518);
+	--color-red-400: oklch(50.5% 0.213 27.518);
+	--color-violet-200: oklch(49.1% 0.27 292.581);
+	--color-violet-300: oklch(49.1% 0.27 292.581);
+	--color-violet-400: oklch(49.1% 0.27 292.581);
+	--color-pink-300: oklch(52.5% 0.223 3.958);
+	--color-pink-400: oklch(52.5% 0.223 3.958);
+}
+
+/* « Système » : la version jour quand l'appareil est en clair. */
+@media (prefers-color-scheme: light) {
+	:root[data-theme="systeme"] {
+		--paper: #f4f4f1;
+		--paper-2: #ffffff;
+		--paper-3: #d6d6d1;
+		--ink: #111114;
+		color-scheme: light;
+		--color-sky-100: oklch(44.3% 0.11 240.79);
+		--color-sky-200: oklch(50% 0.134 242.749);
+		--color-sky-300: oklch(50% 0.134 242.749);
+		--color-sky-400: oklch(50% 0.134 242.749);
+		--color-amber-100: oklch(47.3% 0.137 46.201);
+		--color-amber-200: oklch(55.5% 0.163 48.998);
+		--color-amber-300: oklch(55.5% 0.163 48.998);
+		--color-amber-400: oklch(55.5% 0.163 48.998);
+		--color-emerald-200: oklch(50.8% 0.118 165.612);
+		--color-emerald-300: oklch(50.8% 0.118 165.612);
+		--color-emerald-400: oklch(50.8% 0.118 165.612);
+		--color-rose-300: oklch(51.4% 0.222 16.935);
+		--color-rose-400: oklch(51.4% 0.222 16.935);
+		--color-red-200: oklch(50.5% 0.213 27.518);
+		--color-red-300: oklch(50.5% 0.213 27.518);
+		--color-red-400: oklch(50.5% 0.213 27.518);
+		--color-violet-200: oklch(49.1% 0.27 292.581);
+		--color-violet-300: oklch(49.1% 0.27 292.581);
+		--color-violet-400: oklch(49.1% 0.27 292.581);
+		--color-pink-300: oklch(52.5% 0.223 3.958);
+		--color-pink-400: oklch(52.5% 0.223 3.958);
+}
+}
+
+/* Ambiance « réseau » (pages communes) : noir profond la nuit, gris très clair le jour. */
+:root[data-ambiance="reseau"] {
+	--paper: #050506;
+	--paper-2: #0f0f12;
+	--paper-3: #2a2a30;
+	--ink: #e8e8ea;
+}
+:root[data-ambiance="reseau"][data-theme="jour"] {
+	--paper: #f3f3ef;
+	--paper-2: #ffffff;
+	--paper-3: #d6d6d1;
+	--ink: #1b1b1f;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="reseau"][data-theme="systeme"] {
+		--paper: #f3f3ef;
+		--paper-2: #ffffff;
+		--paper-3: #d6d6d1;
+		--ink: #1b1b1f;
+	}
+}
+
+/* Ambiance « papier » (Aujourd'hui, Calendrier) : éphéméride crème et encre le jour, papier brun à la lampe la nuit. */
+:root[data-ambiance="papier"] {
+	--paper: #1c1915;
+	--paper-2: #27231e;
+	--paper-3: #3a342d;
+	--ink: #f1ebdf;
+	--accent: #e8664c;
+	--display: var(--font-fraunces);
+	--texture: radial-gradient(color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px);
+}
+:root[data-ambiance="papier"][data-theme="jour"] {
+	--paper: #f3eee4;
+	--paper-2: #ffffff;
+	--paper-3: #d8d1c4;
+	--ink: #1d1b18;
+	--accent: #c8402a;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="papier"][data-theme="systeme"] {
+		--paper: #f3eee4;
+		--paper-2: #ffffff;
+		--paper-3: #d8d1c4;
+		--ink: #1d1b18;
+		--accent: #c8402a;
+	}
+}
+
+/* Ambiance « chaleur » (Amis, profils) : crème et terracotta le jour, brun chaud de soirée la nuit. Nunito, prénoms en Caveat. */
+:root[data-ambiance="chaleur"] {
+	--paper: #2a1d17;
+	--paper-2: #3a2a22;
+	--paper-3: #4d3a2f;
+	--ink: #f6e8da;
+	--accent: #ef8a5f;
+	--sans: var(--font-nunito);
+	--display: var(--font-nunito);
+	--glow-1: rgb(240 140 80 / 0.16);
+	--glow-2: rgb(150 200 150 / 0.1);
+	/* Teintes des avatars (un par membre, selon son pseudo). */
+	--tone-0: #ef8a5f;
+	--tone-1: #9cc7a3;
+	--tone-2: #e8b85a;
+	--tone-3: #b9a0e6;
+	--tone-4: #7fc0d6;
+}
+:root[data-ambiance="chaleur"][data-theme="jour"] {
+	--paper: #fbf1e4;
+	--paper-2: #ffffff;
+	--paper-3: #e6d8c6;
+	--ink: #3b2a22;
+	--accent: #c2542d;
+	--glow-1: rgb(240 160 90 / 0.35);
+	--glow-2: rgb(150 190 150 / 0.22);
+	--tone-0: #c2542d;
+	--tone-1: #4f7656;
+	--tone-2: #a8741a;
+	--tone-3: #8a6bb8;
+	--tone-4: #3f7f96;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="chaleur"][data-theme="systeme"] {
+		--paper: #fbf1e4;
+		--paper-2: #ffffff;
+		--paper-3: #e6d8c6;
+		--ink: #3b2a22;
+		--accent: #c2542d;
+		--glow-1: rgb(240 160 90 / 0.35);
+		--glow-2: rgb(150 190 150 / 0.22);
+		--tone-0: #c2542d;
+		--tone-1: #4f7656;
+		--tone-2: #a8741a;
+		--tone-3: #8a6bb8;
+		--tone-4: #3f7f96;
+	}
+}
+
+/*
+ * Ambiances des six types (et de leurs fiches) : salle de ciné, salon guide TV, ruelle de nuit, planche en trames,
+ * pop art, salle d'arcade. --hero : police du grand titre ; --display : titres de section ; --accent-2, --accent-3 : couleurs secondaires.
+ */
+:root[data-ambiance="films"] {
+	--paper: #100b0a;
+	--paper-2: #1d1512;
+	--paper-3: #3d3022;
+	--ink: #f3e6cf;
+	--accent: #e2bd72;
+	--accent-2: #ffe2a8;
+	--accent-3: #c8b392;
+	--glow: rgb(255 226 170 / 0.16);
+	--display: var(--font-bebas);
+	--hero: var(--font-limelight);
+	color-scheme: dark;
+}
+:root[data-ambiance="films"][data-theme="jour"] {
+	--paper: #f7f0e2;
+	--paper-2: #fffaf0;
+	--paper-3: #e0d2b6;
+	--ink: #2a1c10;
+	--accent: #8d5c10;
+	--accent-2: #7a4a0c;
+	--accent-3: #6b5838;
+	--glow: rgb(226 189 114 / 0.28);
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="films"][data-theme="systeme"] {
+		--paper: #f7f0e2;
+		--paper-2: #fffaf0;
+		--paper-3: #e0d2b6;
+		--ink: #2a1c10;
+		--accent: #8d5c10;
+		--accent-2: #7a4a0c;
+		--accent-3: #6b5838;
+		--glow: rgb(226 189 114 / 0.28);
+		color-scheme: light;
+	}
+}
+:root[data-ambiance="series"] {
+	--paper: #0d1a1c;
+	--paper-2: #142729;
+	--paper-3: #2a4144;
+	--ink: #e6f0ee;
+	--accent: #ff9a76;
+	--accent-2: #b9fbe6;
+	--accent-3: #a7c2bd;
+	--glow: rgb(255 154 118 / 0.14);
+	--display: var(--font-dm-serif);
+	--hero: var(--font-dm-serif);
+	color-scheme: dark;
+}
+:root[data-ambiance="series"][data-theme="jour"] {
+	--paper: #eef5f3;
+	--paper-2: #ffffff;
+	--paper-3: #c9dbd7;
+	--ink: #10292b;
+	--accent: #c24a22;
+	--accent-2: #0b5d4f;
+	--accent-3: #4c6964;
+	--glow: rgb(194 74 34 / 0.12);
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="series"][data-theme="systeme"] {
+		--paper: #eef5f3;
+		--paper-2: #ffffff;
+		--paper-3: #c9dbd7;
+		--ink: #10292b;
+		--accent: #c24a22;
+		--accent-2: #0b5d4f;
+		--accent-3: #4c6964;
+		--glow: rgb(194 74 34 / 0.12);
+		color-scheme: light;
+	}
+}
+:root[data-ambiance="animes"] {
+	--paper: #0b0c1f;
+	--paper-2: #14163a;
+	--paper-3: #2c2f5a;
+	--ink: #e9ecff;
+	--accent: #ff5fa8;
+	--accent-2: #4fe0ff;
+	--accent-3: #b9bde6;
+	--glow: rgb(79 224 255 / 0.1);
+	--neon: 0 0 10px rgb(255 95 168 / 0.7), 0 0 30px rgb(255 95 168 / 0.35);
+	--hero-color: #ffe1f0;
+	--display: var(--font-dela);
+	--hero: var(--font-dela);
+	color-scheme: dark;
+}
+:root[data-ambiance="animes"][data-theme="jour"] {
+	--paper: #f3f4fb;
+	--paper-2: #ffffff;
+	--paper-3: #cfd2ef;
+	--ink: #161a3a;
+	--accent: #c42a72;
+	--accent-2: #0b7f9a;
+	--accent-3: #4a4f7a;
+	--glow: rgb(11 127 154 / 0.1);
+	--neon: none;
+	--hero-color: #7a1546;
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="animes"][data-theme="systeme"] {
+		--paper: #f3f4fb;
+		--paper-2: #ffffff;
+		--paper-3: #cfd2ef;
+		--ink: #161a3a;
+		--accent: #c42a72;
+		--accent-2: #0b7f9a;
+		--accent-3: #4a4f7a;
+		--glow: rgb(11 127 154 / 0.1);
+		--neon: none;
+		--hero-color: #7a1546;
+		color-scheme: light;
+	}
+}
+:root[data-ambiance="mangas"] {
+	--paper: #141311;
+	--paper-2: #1f1d1a;
+	--paper-3: #3a3733;
+	--ink: #ece8df;
+	--accent: #ece8df;
+	--accent-2: #ece8df;
+	--accent-3: #b5b0a6;
+	--trame: #4a4640;
+	--display: var(--font-shippori);
+	--hero: var(--font-shippori);
+	color-scheme: dark;
+}
+:root[data-ambiance="mangas"][data-theme="jour"] {
+	--paper: #f5f2eb;
+	--paper-2: #ffffff;
+	--paper-3: #cfcabd;
+	--ink: #141414;
+	--accent: #141414;
+	--accent-2: #141414;
+	--accent-3: #4a4a4a;
+	--trame: #cfcfcf;
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="mangas"][data-theme="systeme"] {
+		--paper: #f5f2eb;
+		--paper-2: #ffffff;
+		--paper-3: #cfcabd;
+		--ink: #141414;
+		--accent: #141414;
+		--accent-2: #141414;
+		--accent-3: #4a4a4a;
+		--trame: #cfcfcf;
+		color-scheme: light;
+	}
+}
+:root[data-ambiance="comics"] {
+	--paper: #121726;
+	--paper-2: #1d2335;
+	--paper-3: #3a4158;
+	--ink: #f4f0e6;
+	--accent: #6d9cff;
+	--accent-2: #ffd84a;
+	--accent-3: #ef4130;
+	--bulle: #1d2335;
+	--trait: #070a12;
+	--display: var(--font-bangers);
+	--hero: var(--font-bangers);
+	color-scheme: dark;
+}
+:root[data-ambiance="comics"][data-theme="jour"] {
+	--paper: #fbf6ea;
+	--paper-2: #ffffff;
+	--paper-3: #d9d2c0;
+	--ink: #141414;
+	--accent: #2d6cdf;
+	--accent-2: #ffd84a;
+	--accent-3: #ef4130;
+	--bulle: #ffffff;
+	--trait: #141414;
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="comics"][data-theme="systeme"] {
+		--paper: #fbf6ea;
+		--paper-2: #ffffff;
+		--paper-3: #d9d2c0;
+		--ink: #141414;
+		--accent: #2d6cdf;
+		--accent-2: #ffd84a;
+		--accent-3: #ef4130;
+		--bulle: #ffffff;
+		--trait: #141414;
+		color-scheme: light;
+	}
+}
+:root[data-ambiance="jeux"] {
+	--paper: #100726;
+	--paper-2: #1d0b45;
+	--paper-3: #3a2a6e;
+	--ink: #f4f0ff;
+	--accent: #ff3fd2;
+	--accent-2: #3fe3e8;
+	--accent-3: #ffd23f;
+	--grille: rgb(255 63 210 / 0.35);
+	--display: var(--font-press-start);
+	--hero: var(--font-press-start);
+	color-scheme: dark;
+}
+:root[data-ambiance="jeux"][data-theme="jour"] {
+	--paper: #f6f2ff;
+	--paper-2: #ffffff;
+	--paper-3: #d6cdf0;
+	--ink: #1d1040;
+	--accent: #b0158e;
+	--accent-2: #0a7c80;
+	--accent-3: #8a6a00;
+	--grille: rgb(176 21 142 / 0.2);
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="jeux"][data-theme="systeme"] {
+		--paper: #f6f2ff;
+		--paper-2: #ffffff;
+		--paper-3: #d6cdf0;
+		--ink: #1d1040;
+		--accent: #b0158e;
+		--accent-2: #0a7c80;
+		--accent-3: #8a6a00;
+		--grille: rgb(176 21 142 / 0.2);
+		color-scheme: light;
+	}
+}
+
+/* Ambiance « vidéoclub » (Bibliothèque) : néons rose et cyan, plaques de rayon, étagères en bois. Le jour, les néons sont éteints. */
+:root[data-ambiance="videoclub"] {
+	--paper: #151b26;
+	--paper-2: #1f2633;
+	--paper-3: #2a3242;
+	--ink: #f2eee6;
+	--accent: #ff4f9a;
+	--accent-2: #5fe1e6;
+	--accent-3: #ffd23f;
+	--bois: #7a4a2b;
+	--bois-clair: #9a6438;
+	--bois-sombre: #4e2e18;
+	--hero-color: #ffd6e8;
+	--neon: 0 0 8px #ff4f9a, 0 0 26px rgb(255 79 154 / 0.6);
+	--enseigne: 0 0 16px rgb(95 225 230 / 0.45), inset 0 0 10px rgb(95 225 230 / 0.25);
+	--points-1: rgb(95 225 230 / 0.07);
+	--points-2: rgb(255 79 154 / 0.06);
+	--display: var(--font-bungee);
+	--hero: var(--font-bungee);
+	color-scheme: dark;
+}
+:root[data-ambiance="videoclub"][data-theme="jour"] {
+	--paper: #f1ece2;
+	--paper-2: #ffffff;
+	--paper-3: #d6cfbf;
+	--ink: #1d222c;
+	--accent: #a3124f;
+	--accent-2: #0a7c80;
+	--accent-3: #8a6a00;
+	--bois: #9a6438;
+	--bois-clair: #c08a5a;
+	--bois-sombre: #6e4426;
+	--hero-color: #a3124f;
+	--neon: none;
+	--enseigne: none;
+	--points-1: rgb(10 124 128 / 0.1);
+	--points-2: rgb(163 18 79 / 0.08);
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="videoclub"][data-theme="systeme"] {
+		--paper: #f1ece2;
+		--paper-2: #ffffff;
+		--paper-3: #d6cfbf;
+		--ink: #1d222c;
+		--accent: #a3124f;
+		--accent-2: #0a7c80;
+		--accent-3: #8a6a00;
+		--bois: #9a6438;
+		--bois-clair: #c08a5a;
+		--bois-sombre: #6e4426;
+		--hero-color: #a3124f;
+		--neon: none;
+		--enseigne: none;
+		--points-1: rgb(10 124 128 / 0.1);
+		--points-2: rgb(163 18 79 / 0.08);
+		color-scheme: light;
+	}
+}
+
+/* Ambiance « réveillon » (Bilan) : nuit bleu marine, or, feux d'artifice et confettis ; le jour, un matin du 1er janvier. */
+:root[data-ambiance="reveillon"] {
+	--paper: #0b1030;
+	--paper-2: #141a44;
+	--paper-3: #2a3160;
+	--ink: #f8f0dc;
+	--accent: #f2c46d;
+	--accent-2: #ff9fb0;
+	--accent-3: #8fd3ff;
+	--glow: rgb(120 110 200 / 0.25);
+	--display: var(--font-playfair);
+	--hero: var(--font-playfair);
+	color-scheme: dark;
+}
+:root[data-ambiance="reveillon"][data-theme="jour"] {
+	--paper: #fbf6ea;
+	--paper-2: #ffffff;
+	--paper-3: #e6dcc4;
+	--ink: #1a1f3d;
+	--accent: #9a6a12;
+	--accent-2: #b23a55;
+	--accent-3: #1f6fa8;
+	--glow: rgb(242 196 109 / 0.3);
+	color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+	:root[data-ambiance="reveillon"][data-theme="systeme"] {
+		--paper: #fbf6ea;
+		--paper-2: #ffffff;
+		--paper-3: #e6dcc4;
+		--ink: #1a1f3d;
+		--accent: #9a6a12;
+		--accent-2: #b23a55;
+		--accent-3: #1f6fa8;
+		--glow: rgb(242 196 109 / 0.3);
+		color-scheme: light;
+	}
+}
+
+@theme {
+	--color-white: var(--ink);
+	--color-black: var(--paper);
+	--color-neutral-950: var(--paper);
+	--color-neutral-900: var(--paper-2);
+	--color-neutral-700: var(--paper-3);
+	/* Police du texte : celle de l'ambiance (--sans), sinon Inter. */
+	--font-sans: var(--sans, var(--font-inter));
+	--font-hand: var(--font-caveat);
+	/* Police du grand titre d'une page (ambiances des types), sinon celle des titres. */
+	--font-hero: var(--hero, var(--display, var(--font-space-grotesk)));
+	--font-crt: var(--font-vt323);
+	--color-accent-2: var(--accent-2, var(--accent));
+	--color-accent-3: var(--accent-3, var(--accent));
+	--font-mono: var(--font-geist-mono);
+	/* Police des titres : celle de l'ambiance (--display), sinon Space Grotesk. */
+	--font-display: var(--display, var(--font-space-grotesk));
+	--color-accent: var(--accent);
+}
+
+body {
+	background-color: var(--paper);
+	/* Grain discret de certaines ambiances (papier). */
+	background-image: var(--texture, none);
+	background-size: 4px 4px;
+	color: var(--ink);
+	font-family: var(--sans, var(--font-inter)), system-ui, sans-serif;
+}
+
+/* Animations coupées (Réglages) ou mouvement réduit demandé par l'appareil : rien ne bouge. */
+:root[data-animations="off"] *,
+:root[data-animations="off"] *::before,
+:root[data-animations="off"] *::after {
+	animation-duration: 0.01ms !important;
+	animation-iteration-count: 1 !important;
+	transition-duration: 0.01ms !important;
+	scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
 select option {
-	background-color: #171717;
-	color: #ededed;
+	background-color: var(--paper-2);
+	color: var(--ink);
 }
 
 /* Rangées qui défilent horizontalement : barre fine et discrète, visible au survol. */
@@ -41,7 +570,7 @@ select option {
 	scrollbar-color: transparent transparent;
 }
 .scroll-row:hover {
-	scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+	scrollbar-color: color-mix(in srgb, var(--ink) 25%, transparent) transparent;
 }
 .scroll-row::-webkit-scrollbar {
 	height: 6px;
@@ -51,5 +580,154 @@ select option {
 	border-radius: 9999px;
 }
 .scroll-row:hover::-webkit-scrollbar-thumb {
-	background: rgb(255 255 255 / 0.25);
+	background: color-mix(in srgb, var(--ink) 25%, transparent);
 }
+
+/* Réseau animé (haut des pages communes) : il dérive, les nœuds respirent, un signal parcourt le chemin. */
+@keyframes reseau-derive-a {
+	0%, 100% { transform: translate(0, 0); }
+	50% { transform: translate(18px, -10px); }
+}
+@keyframes reseau-derive-b {
+	0%, 100% { transform: translate(0, 0); }
+	50% { transform: translate(-14px, 12px); }
+}
+@keyframes reseau-pouls {
+	0%, 100% { opacity: 0.35; }
+	50% { opacity: 1; }
+}
+@keyframes reseau-signal {
+	to { stroke-dashoffset: -240; }
+}
+@keyframes monter {
+	from { opacity: 0; transform: translateY(12px); }
+	to { opacity: 1; transform: none; }
+}
+.reseau-a { animation: reseau-derive-a 18s ease-in-out infinite; }
+.reseau-b { animation: reseau-derive-b 22s ease-in-out infinite; }
+.reseau-pouls { animation: reseau-pouls 4s ease-in-out infinite; }
+.reseau-signal { stroke-dasharray: 6 234; animation: reseau-signal 5s linear infinite; }
+.monter { animation: monter 0.6s ease-out both; }
+
+/* Éphéméride (Aujourd'hui, Calendrier) : la feuille se déplie à l'ouverture, puis se soulève de temps en temps. */
+@keyframes ephemeride-depli {
+	0% { transform: perspective(600px) rotateX(-75deg); opacity: 0; }
+	100% { transform: perspective(600px) rotateX(0); opacity: 1; }
+}
+@keyframes ephemeride-souleve {
+	0%, 100% { transform: rotate(0); }
+	50% { transform: rotate(-1.2deg); }
+}
+@keyframes jour-pulse {
+	0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent); }
+	50% { box-shadow: 0 0 0 6px transparent; }
+}
+.ephemeride-depli { animation: ephemeride-depli 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: top center; }
+.ephemeride-souleve { animation: ephemeride-souleve 6s ease-in-out infinite; transform-origin: top left; }
+.jour-pulse { animation: jour-pulse 2.4s ease-in-out infinite; }
+
+/* Ambiance « chaleur » : halos qui respirent, guirlande d'amis qui se balance, polaroïds qui se redressent au survol. */
+@keyframes chaleur-halo {
+	0%, 100% { opacity: 0.55; transform: scale(1); }
+	50% { opacity: 0.9; transform: scale(1.06); }
+}
+@keyframes chaleur-balance {
+	0%, 100% { transform: rotate(-3deg); }
+	50% { transform: rotate(3deg); }
+}
+.chaleur-halo { animation: chaleur-halo 8s ease-in-out infinite; }
+.chaleur-balance { animation: chaleur-balance 5s ease-in-out infinite; transform-origin: top center; }
+.polaroid { transform: rotate(var(--tilt, 0deg)); transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.polaroid:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgb(0 0 0 / 0.18); }
+
+/* Titres de section des pages de type et des fiches (« Dernières séances », « Saison 2 »…), selon l'ambiance. */
+:root[data-ambiance="films"] .type-titre { font-family: var(--font-bebas); font-weight: 400; font-size: 1.875rem; line-height: 1; letter-spacing: 0.06em; color: var(--accent); }
+:root[data-ambiance="series"] .type-titre { font-family: var(--font-dm-serif); font-weight: 400; font-size: 1.75rem; color: var(--accent); }
+:root[data-ambiance="animes"] .type-titre { font-size: 0.95rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-2); }
+:root[data-ambiance="mangas"] .type-titre { font-family: var(--font-shippori); font-weight: 800; font-size: 1.75rem; }
+:root[data-ambiance="comics"] .type-titre { display: inline-block; padding: 0.15rem 0.75rem; background: var(--trait); color: var(--accent-2); font-family: var(--font-bangers); font-weight: 400; font-size: 1.75rem; letter-spacing: 0.05em; }
+:root[data-ambiance="jeux"] .type-titre { font-family: var(--font-press-start); font-weight: 400; font-size: 0.8rem; line-height: 1.6; color: var(--accent-2); }
+
+/* Grands titres de type, effets propres à chaque ambiance. */
+.titre-neon { color: var(--hero-color); text-shadow: var(--neon); }
+.titre-pop { color: var(--accent-2); -webkit-text-stroke: 2px #141414; text-shadow: 5px 5px 0 #141414; }
+.titre-arcade { color: var(--accent); text-shadow: 3px 3px 0 var(--accent-2); }
+.trames { background-image: radial-gradient(var(--trame) 1px, transparent 1.2px); background-size: 6px 6px; }
+
+@keyframes cine-faisceau { 0%, 100% { opacity: 0.5; } 50% { opacity: 0.9; } }
+@keyframes cine-ampoule { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }
+@keyframes salon-balayage { from { transform: translateY(-100%); } to { transform: translateY(330%); } }
+@keyframes ruelle-pluie { from { transform: translateY(-120px); } to { transform: translateY(520px); } }
+@keyframes ruelle-neon { 0%, 100% { opacity: 1; } 50% { opacity: 0.82; } }
+@keyframes planche-lignes { to { transform: rotate(360deg); } }
+@keyframes planche-encre { from { clip-path: inset(-0.2em 100% -0.35em -0.1em); } to { clip-path: inset(-0.2em -0.1em -0.35em -0.1em); } }
+@keyframes pop-bulle { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+@keyframes pop-boum { 0% { transform: scale(0) rotate(-30deg); } 100% { transform: scale(1) rotate(0deg); } }
+@keyframes arcade-clignote { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
+@keyframes arcade-sol { from { background-position: 0 0; } to { background-position: 0 60px; } }
+.cine-faisceau { animation: cine-faisceau 6s ease-in-out infinite; }
+.cine-ampoule { animation: cine-ampoule 3s ease-in-out infinite; }
+.salon-balayage { animation: salon-balayage 7s linear infinite; }
+.ruelle-pluie { animation: ruelle-pluie 1.6s linear infinite; }
+.ruelle-neon { animation: ruelle-neon 4s ease-in-out infinite; }
+.planche-lignes { animation: planche-lignes 90s linear infinite; }
+.planche-encre { animation: planche-encre 0.8s ease-out both; }
+.pop-bulle { animation: pop-bulle 4s ease-in-out infinite; }
+.pop-boum { animation: pop-boum 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 0.3s both; }
+.arcade-clignote { animation: arcade-clignote 1.6s steps(1) infinite; }
+.arcade-sol { animation: arcade-sol 2.4s linear infinite; }
+
+/* Pseudo d'un ami dans l'activité : écrit à la main sur Amis, en simple gras ailleurs (pages de type). */
+:root:not([data-ambiance="chaleur"]) .activite-pseudo { font-family: inherit; font-size: 0.75rem; font-weight: 700; color: var(--accent); }
+
+/* Vidéoclub : enseigne qui grésille, « OUVERT » qui respire, étagère en bois sous chaque rangée de boîtiers. */
+@keyframes videoclub-gresille { 0%, 92%, 96%, 100% { opacity: 1; } 94% { opacity: 0.55; } }
+@keyframes videoclub-ouvert { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+.videoclub-gresille { animation: videoclub-gresille 7s linear infinite; }
+.videoclub-ouvert { animation: videoclub-ouvert 2.4s ease-in-out infinite; }
+:root[data-ambiance="videoclub"] .rayon { row-gap: 1.75rem; }
+:root[data-ambiance="videoclub"] .rayon > li { padding-bottom: 1.4rem; }
+:root[data-ambiance="videoclub"] .rayon > li::after {
+	content: "";
+	position: absolute;
+	left: -0.75rem;
+	right: -0.75rem;
+	bottom: 0;
+	height: 0.8rem;
+	z-index: -1;
+	border-radius: 2px;
+	background: linear-gradient(180deg, var(--bois-clair), var(--bois) 60%, var(--bois-sombre));
+	box-shadow: 0 8px 14px rgb(0 0 0 / 0.3);
+}
+:root[data-ambiance="videoclub"] .rayon > li > * { transition: transform 0.2s ease; }
+:root[data-ambiance="videoclub"] .rayon > li:hover > * { transform: translateY(-6px) rotate(-1.2deg); }
+:root[data-ambiance="videoclub"] nav[aria-label="Pagination"] { font-family: var(--font-bungee); }
+:root[data-ambiance="videoclub"] .type-titre { font-family: var(--font-bungee); font-weight: 400; font-size: 0.9rem; display: inline-block; padding: 0.25rem 0.75rem; border: 2px solid var(--accent-2); border-radius: 4px; color: var(--accent-2); }
+
+/* Réveillon : feux d'artifice, confettis qui tombent, barres du graphique qui montent. */
+@keyframes reveillon-bouquet { 0% { transform: scale(0.2); opacity: 0; } 15% { opacity: 1; } 70% { opacity: 0.8; } 100% { transform: scale(1.15); opacity: 0; } }
+@keyframes reveillon-confetti { from { transform: translateY(-40px) rotate(0); } to { transform: translateY(700px) rotate(540deg); } }
+@keyframes reveillon-barre { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.reveillon-bouquet { animation: reveillon-bouquet 3.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.reveillon-confetti { animation: reveillon-confetti 9s linear infinite; }
+.reveillon-barre { animation: reveillon-barre 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-box: fill-box; transform-origin: bottom; }
+:root[data-ambiance="reveillon"] .type-titre { font-family: var(--font-playfair); font-style: italic; font-weight: 400; font-size: 2rem; }
+
+/* « Ωmnilog » dans la barre du haut : le Ω suit le style de la page. Police de l'ambiance si elle a un Ω (Animés, Jeux),
+   sinon le Ω d'une police au dessin proche (chargée dans layout.tsx, lettres grecques seulement). */
+.omega {
+	display: inline-block;
+	font-family: var(--omega, var(--font-omega-manrope)), var(--display, var(--font-space-grotesk)), sans-serif;
+	font-weight: var(--omega-weight, 800);
+	transform: var(--omega-transform, none);
+}
+:root[data-ambiance="papier"] { --omega: var(--font-omega-literata); --omega-weight: 800; }
+:root[data-ambiance="chaleur"] { --omega: var(--font-omega-rounded); --omega-weight: 800; }
+:root[data-ambiance="videoclub"] { --omega: var(--font-dela); --omega-weight: 400; }
+:root[data-ambiance="films"] { --omega: var(--font-omega-condensed); --omega-weight: 700; }
+:root[data-ambiance="series"] { --omega: var(--font-omega-serif-display); --omega-weight: 700; }
+:root[data-ambiance="animes"] { --omega: var(--font-dela); --omega-weight: 400; }
+:root[data-ambiance="mangas"] { --omega: var(--font-omega-serif); --omega-weight: 700; }
+:root[data-ambiance="comics"] { --omega: var(--font-omega-comic); --omega-weight: 900; --omega-transform: skewX(-9deg); }
+:root[data-ambiance="jeux"] { --omega: var(--font-press-start); --omega-weight: 400; }
+:root[data-ambiance="reveillon"] { --omega: var(--font-omega-serif-display); --omega-weight: 800; }

@@ -35,7 +35,8 @@ function writeCache(key: string, data: SearchResponse) {
 }
 
 function searchUrl(q: string, types: string, genre: string | null): string {
-  if (!q) return "/recherche";
+  // Sans texte, on garde quand même les types cochés s'ils ne le sont pas tous (venue d'une page de type).
+  if (!q) return types && types.split(",").length < MEDIA_TYPES.length ? `/recherche?${new URLSearchParams({ types })}` : "/recherche";
   const params = new URLSearchParams({ q, types });
   if (genre) params.set("genre", genre);
   return `/recherche?${params}`;

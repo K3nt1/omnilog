@@ -139,7 +139,7 @@ export function LibraryResults({ cards, prefs, showType, sort, type }: Props) {
           ))}
         </ul>
       ) : (
-        <ul className={`grid ${GRID[prefs.size]}`}>
+        <ul className={`rayon isolate grid ${GRID[prefs.size]}`}>
           {cards.map((card) => (
             <li key={card.entryId} className="relative">
               <MediaCard

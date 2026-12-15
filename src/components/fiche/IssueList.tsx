@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { ComicIssueResponse } from "@/lib/fiche/types";
 import { dateLabel } from "@/lib/labels";
-import { htmlToPlain, RichText } from "../RichText";
+import { RichText } from "../RichText";
+import { isBlankRich } from "@/lib/rich-text";
+import { RichEditor, SpoilerCheckbox } from "../rich/RichEditor";
 import { PROGRESS_EVENT, useAction } from "../useAction";
 import { DateInput, datedBody } from "./DateInput";
 import { StarRating } from "./StarRating";
@@ -22,7 +24,8 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
   const { run, busy, error } = useAction();
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState<number | null>(issue.read?.rating ?? null);
-  const [review, setReview] = useState(issue.read?.review ? htmlToPlain(issue.read.review) : "");
+  const [review, setReview] = useState(issue.read?.review ?? "");
+  const [spoiler, setSpoiler] = useState(issue.read?.spoiler === true);
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const done = (ok: boolean) => {
     if (ok) setOpen(false);
@@ -32,7 +35,7 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
       kind: "markIssue",
       issue: number,
       ...datedBody(date),
-      ...(withDetails ? { rating, review: review.trim() || null } : {}),
+      ...(withDetails ? { rating, review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) } : {}),
     }).then(done);
   const save = (patch: Record<string, unknown>) => run("save", `/api/journal/${issue.read!.logId}`, patch, "PATCH").then(done);
   const button = "rounded-md px-2 py-1 text-xs disabled:opacity-50";
@@ -71,24 +74,19 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
         </div>
       )}
       {open && (
-        <div className="space-y-2 rounded-md bg-black/30 p-2 text-left">
+        <div className="editeur-ouvert space-y-2 rounded-md bg-black/30 p-2 text-left">
           {!issue.read && (
             <div className="flex flex-wrap items-center gap-2">
               <StarRating small value={rating} onChange={setRating} />
               <DateInput value={date} onChange={setDate} />
             </div>
           )}
-          <textarea
-            value={review}
-            onChange={(ev) => setReview(ev.target.value)}
-            rows={3}
-            placeholder="Ta critique du numéro…"
-            className="block w-full rounded border border-white/15 bg-white/5 px-2 py-1 text-sm outline-none focus:border-white/40"
-          />
+          <RichEditor value={issue.read?.review ?? ""} onChange={setReview} placeholder="Ta critique du numéro…" label="Critique" minRows={2} />
+          {!isBlankRich(review) && <SpoilerCheckbox checked={spoiler} onChange={setSpoiler} />}
           <button
             type="button"
             disabled={busy !== null}
-            onClick={() => (issue.read ? save({ review: review.trim() || null }) : mark(true))}
+            onClick={() => (issue.read ? save({ review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) }) : mark(true))}
             className={`${button} bg-white font-medium text-black hover:bg-white/90`}
           >
             {issue.read ? "Enregistrer" : "✓ Lu, avec note et critique"}
@@ -102,7 +100,7 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
 
 function Issue({ issue, entryId, current }: { issue: ComicIssueResponse; entryId: number | null; current: boolean }) {
   return (
-    <li data-current={current || undefined} className={`flex gap-3 py-3 ${current ? "-mx-2 rounded-lg bg-sky-500/10 px-2" : ""}`}>
+    <li data-current={current || undefined} className={`flex flex-wrap gap-3 py-3 sm:flex-nowrap sm:has-[.editeur-ouvert]:flex-wrap ${current ? "-mx-2 rounded-lg bg-sky-500/10 px-2" : ""}`}>
       <div className="aspect-[2/3] w-14 shrink-0 overflow-hidden rounded bg-white/5">
         {issue.coverUrl && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -116,7 +114,8 @@ function Issue({ issue, entryId, current }: { issue: ComicIssueResponse; entryId
         <p className="font-medium">{issue.name ?? `Numéro ${issue.label}`}</p>
         {issue.read?.review && <RichText text={issue.read.review} className="mt-2 border-l-2 border-sky-400/40 pl-3 text-white/80" />}
       </div>
-      <div className="shrink-0 sm:w-44">
+      {/* Critique en cours d'écriture : les actions passent sous le numéro, sur toute la largeur. */}
+      <div className="shrink-0 has-[.editeur-ouvert]:w-full sm:w-44 sm:has-[.editeur-ouvert]:w-full">
         {entryId !== null && issue.number !== null ? (
           <IssueActions entryId={entryId} issue={issue} number={issue.number} />
         ) : issue.read ? (

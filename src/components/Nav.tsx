@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ThemeButton } from "./theme/ThemeButton";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { TYPE_LABELS, TYPE_SLUGS } from "@/lib/labels";
@@ -100,12 +101,13 @@ export function Nav({ version }: { version: string }) {
     pathname.startsWith("/bibliotheque") || TYPE_LINKS.some((l) => pathname === l.href || pathname.startsWith(`${l.href}/`) || pathname.startsWith(`/oeuvre${l.href}/`));
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const top = (active: boolean) =>
-    `shrink-0 rounded-lg px-3 py-1.5 text-sm transition ${active ? "bg-white text-black" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
+    `shrink-0 rounded-full px-3.5 py-2 text-sm transition ${active ? "bg-white/[0.13] text-white" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
   const item = "flex items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-sm text-white/85 hover:bg-white/10";
   const fr = (n: number) => n.toLocaleString("fr-FR");
 
-  const tab = (href: string, icon: ReactNode, label: string, active: boolean, extra?: ReactNode) => (
-    <Link href={href} className={`flex flex-col items-center gap-0.5 py-1 text-[10px] ${active ? "text-sky-300" : "text-white/70"}`}>
+  // data-tour : repères de la visite guidée (GuidedTour), présents sur ordinateur et sur téléphone.
+  const tab = (href: string, icon: ReactNode, label: string, active: boolean, extra?: ReactNode, tour?: string) => (
+    <Link href={href} data-tour={tour} className={`flex flex-col items-center gap-0.5 py-1 text-[10px] ${active ? "text-sky-300" : "text-white/70"}`}>
       <span className="relative text-xl leading-none">
         {icon}
         {extra}
@@ -116,20 +118,24 @@ export function Nav({ version }: { version: string }) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-neutral-950/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-black/80 backdrop-blur">
         <nav className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2">
-          <Link href="/" className="mr-3 shrink-0 text-lg font-bold">
-            Omnilog
+          <Link href="/" aria-label="Omnilog, aujourd'hui" className="mr-3 shrink-0 font-display text-xl font-bold tracking-wide">
+            {/* « Ωmnilog » : le Ω dans le style de la page (police de l'ambiance ou, si elle n'a pas de Ω, une police sœur). */}
+            <span aria-hidden="true" className="omega">
+              Ω
+            </span>
+            <span aria-hidden="true">mnilog</span>
           </Link>
 
           {/* Ordinateur et tablette */}
           <div className="hidden flex-1 items-center gap-1 md:flex">
-            <Link href="/aujourdhui" className={top(isActive("/aujourdhui"))}>
+            <Link href="/" data-tour="aujourdhui" className={top(pathname === "/")}>
               Aujourd&apos;hui
               <Badge count={newsCount} />
             </Link>
             <div data-menu="library" className="relative">
-              <button type="button" aria-expanded={menu === "library"} aria-haspopup="menu" onClick={() => toggleMenu("library")} className={top(inLibrary)}>
+              <button type="button" data-tour="bibliotheque" aria-expanded={menu === "library"} aria-haspopup="menu" onClick={() => toggleMenu("library")} className={top(inLibrary)}>
                 Bibliothèque ▾
               </button>
               {menu === "library" && (
@@ -150,19 +156,20 @@ export function Nav({ version }: { version: string }) {
                 </div>
               )}
             </div>
-            <Link href="/calendrier" className={top(isActive("/calendrier"))}>
+            <Link href="/calendrier" data-tour="calendrier" className={top(isActive("/calendrier"))}>
               Calendrier
             </Link>
-            <Link href="/bilan" className={top(isActive("/bilan"))}>
+            <Link href="/bilan" data-tour="bilan" className={top(isActive("/bilan"))}>
               Bilan
             </Link>
-            <Link href="/amis" className={top(isActive("/amis"))}>
+            <Link href="/amis" data-tour="amis" className={top(isActive("/amis"))}>
               Amis
               <Badge count={friendRequests} label="demandes d'amis" />
             </Link>
             <span className="flex-1" />
             <form
               role="search"
+              data-tour="recherche"
               onSubmit={(e) => {
                 e.preventDefault();
                 router.push(query.trim() ? `/recherche?q=${encodeURIComponent(query.trim())}` : "/recherche");
@@ -175,7 +182,7 @@ export function Nav({ version }: { version: string }) {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="🔍 Rechercher un film, une série…"
                 aria-label="Rechercher"
-                className="w-56 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm outline-none placeholder:text-white/40 focus:border-white/40 lg:w-72"
+                className="h-10 w-56 rounded-full border border-white/20 bg-black/50 px-4 text-sm outline-none placeholder:text-white/50 focus:border-white/45 lg:w-72"
               />
             </form>
             <div data-menu="tools" className="relative">
@@ -184,8 +191,9 @@ export function Nav({ version }: { version: string }) {
                 aria-expanded={menu === "tools"}
                 aria-haspopup="menu"
                 aria-label="Importer, réglages"
+                data-tour="outils"
                 onClick={() => toggleMenu("tools")}
-                className={`grid h-8 w-8 place-items-center rounded-lg ${isActive("/import") || isActive("/reglages") ? "bg-white text-black" : "bg-white/10 hover:bg-white/20"}`}
+                className={`grid h-9 w-9 place-items-center rounded-full ${isActive("/import") || isActive("/reglages") ? "bg-white text-black" : "bg-white/10 hover:bg-white/20"}`}
               >
                 ⚙
               </button>
@@ -204,6 +212,9 @@ export function Nav({ version }: { version: string }) {
                 </div>
               )}
             </div>
+          </div>
+          <div data-tour="theme" className="ml-auto pl-2 md:ml-2">
+            <ThemeButton />
           </div>
         </nav>
       </header>
@@ -237,20 +248,22 @@ export function Nav({ version }: { version: string }) {
           className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/10 bg-neutral-950/95 pb-[env(safe-area-inset-bottom)] pt-1.5 backdrop-blur"
         >
           {tab(
-            "/aujourdhui",
+            "/",
             "☀",
             "Aujourd'hui",
-            isActive("/aujourdhui"),
+            pathname === "/",
             newsCount > 0 ? (
               <span className="absolute -right-3 -top-1 rounded-full bg-sky-500 px-1 text-[9px] font-semibold text-black">{newsCount > 99 ? "99+" : newsCount}</span>
             ) : null,
+            "aujourdhui",
           )}
-          {tab("/bibliotheque", "📚", "Bibliothèque", inLibrary && menu !== "more")}
-          {tab("/recherche", "🔍", "Rechercher", isActive("/recherche"))}
-          {tab("/calendrier", "📅", "Calendrier", isActive("/calendrier"))}
+          {tab("/bibliotheque", "📚", "Bibliothèque", inLibrary && menu !== "more", undefined, "bibliotheque")}
+          {tab("/recherche", "🔍", "Rechercher", isActive("/recherche"), undefined, "recherche")}
+          {tab("/calendrier", "📅", "Calendrier", isActive("/calendrier"), undefined, "calendrier")}
           <button
             type="button"
             aria-expanded={menu === "more"}
+            data-tour="amis bilan outils"
             onClick={() => toggleMenu("more")}
             className={`flex flex-col items-center gap-0.5 py-1 text-[10px] ${menu === "more" || isActive("/import") || isActive("/reglages") || isActive("/amis") ? "text-sky-300" : "text-white/70"}`}
           >

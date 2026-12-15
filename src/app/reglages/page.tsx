@@ -1,7 +1,11 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { PageHero, ReseauPage } from "@/components/ambiance/Reseau";
+import { SectionCard } from "@/components/SectionCard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PrivacySettings } from "@/components/friends/PrivacySettings";
+import { AppearanceSettings } from "@/components/theme/AppearanceSettings";
+import { AppIconSettings } from "@/components/settings/AppIconSettings";
 import { GeneralSettings } from "@/components/settings/GeneralSettings";
 import { NotificationsCard } from "@/components/settings/NotificationsCard";
 import { NewsSettings } from "@/components/settings/NewsSettings";
@@ -17,18 +21,9 @@ import { requirePageUser } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Réglages" };
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-3 rounded-xl bg-white/5 p-4 ring-1 ring-white/10 sm:p-5">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 /** Réglages : app et notifications, rappels, nouveautés, partage avec les amis, tri, fuseau horaire et pays. */
 export default async function SettingsPage() {
-  const { id: userId } = await requirePageUser();
+  const { id: userId, appIcon } = await requirePageUser();
   const { env } = getCloudflareContext();
   const [settings, reminders, newsKinds, privacy] = await Promise.all([
     getSettings(env.DB, userId),
@@ -37,32 +32,39 @@ export default async function SettingsPage() {
     getPrivacy(env.DB, userId),
   ]);
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <h1 className="text-3xl font-bold">Réglages</h1>
-      <Card title="App et notifications">
+    <ReseauPage width="max-w-5xl">
+      <PageHero title="Réglages">L&apos;app, les notifications, ce que tu partages avec tes amis et l&apos;apparence de chaque page.</PageHero>
+      <div className="monter grid grid-cols-1 items-start gap-4 lg:grid-cols-2" style={{ animationDelay: "0.1s" }}>
+      <SectionCard title="App et notifications">
         <NotificationsCard />
-      </Card>
-      <Card title="Rappels">
+      </SectionCard>
+      <SectionCard title="Rappels">
         <RemindersEditor reminders={reminders} />
-      </Card>
-      <Card title="Nouveautés">
+      </SectionCard>
+      <SectionCard title="Nouveautés">
         <NewsSettings key={newsKinds} mask={newsKinds} region={settings.watchRegion} />
-      </Card>
-      <Card title="Partage avec mes amis">
+      </SectionCard>
+      <SectionCard title="Apparence">
+        <AppearanceSettings />
+      </SectionCard>
+      <SectionCard title="Icône de l'app">
+        <AppIconSettings initial={appIcon} />
+      </SectionCard>
+      <SectionCard title="Partage avec mes amis">
         <PrivacySettings initial={privacy} />
-      </Card>
-      <Card title="Tri par défaut">
+      </SectionCard>
+      <SectionCard title="Tri par défaut">
         <SortSettings defaultSorts={settings.defaultSorts} />
-      </Card>
-      <Card title="Général">
+      </SectionCard>
+      <SectionCard title="Général">
         <GeneralSettings key={`${settings.timezone}-${settings.timezoneAuto}-${settings.watchRegion}-${settings.searchAdult}`} settings={settings} regions={REGIONS} />
-      </Card>
-      <Card title="À propos">
+      </SectionCard>
+      <SectionCard title="À propos">
         <p className="text-sm">
           Omnilog <strong>v{APP_VERSION}</strong> ·{" "}
-          <a href="https://github.com/K3nt1/omnilog/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer" className="text-sky-300 hover:underline">
-            Nouveautés de chaque version ↗
-          </a>
+          <Link href="/nouveautes" className="text-sky-300 hover:underline">
+            Nouveautés de chaque version
+          </Link>
         </p>
         <p className="mt-2 text-sm">
           Une idée, quelque chose qui ne marche pas ?{" "}
@@ -70,7 +72,14 @@ export default async function SettingsPage() {
             Idées et réclamations
           </Link>
         </p>
-      </Card>
-    </main>
+        <p className="mt-3">
+          {/* Relance la visite guidée des nouveaux comptes, sur Aujourd'hui. */}
+          <Link href="/?visite=1" className="inline-block rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
+            Revoir la visite
+          </Link>
+        </p>
+      </SectionCard>
+      </div>
+    </ReseauPage>
   );
 }

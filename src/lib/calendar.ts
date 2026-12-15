@@ -2,6 +2,7 @@
 // Sources : le journal (progress_log, sans les pauses ni les activités sans date), les dates de fin saisies
 // sur la fiche sans activité au journal ce jour-là, et les ajouts à la bibliothèque (vue Mois seulement).
 // Comics en numéros isolés : leur « fin » n'est pas une lecture (la série n'est pas suivie), seuls leurs numéros comptent.
+import { hideSpoilers } from "./spoiler";
 import {
   dayOf,
   groupByDay,
@@ -52,6 +53,9 @@ interface LogRow {
   at: string;
   rating: number | null;
   review: string | null;
+  /** Journal seulement : critique « spoiler » et œuvre (comparée à ta progression quand tu regardes le calendrier d'un ami). */
+  review_spoiler?: number;
+  media_id?: number;
   again: number;
   media_type: MediaType;
   external_id: string | null;
@@ -161,7 +165,17 @@ export async function getMonth(
   db: D1Database,
   userId: UserId,
   month: string,
-  options: { timeZone: string; types: MediaType[]; action: CalendarAction; today?: string; friend?: boolean; showRatings?: boolean; showReviews?: boolean },
+  options: {
+    timeZone: string;
+    types: MediaType[];
+    action: CalendarAction;
+    today?: string;
+    friend?: boolean;
+    showRatings?: boolean;
+    showReviews?: boolean;
+    /** Calendrier d'un ami : toi, pour cacher ses critiques « spoiler » là où tu n'en es pas encore. */
+    viewer?: UserId;
+  },
 ): Promise<MonthData> {
   // Vu par un ami : seulement les notes et critiques qu'il montre.
   const showRatings = options.showRatings !== false;
@@ -180,7 +194,7 @@ export async function getMonth(
       db
         .prepare(
           `SELECT p.entry_id, p.kind, p.season, p.episode, p.chapter, p.volume, p.duration_minutes, p.note,
-                  p.logged_at AS at, p.rating, p.review, ${AGAIN_SQL} AS again, ${WORK_COLUMNS}
+                  p.logged_at AS at, p.rating, p.review, p.review_spoiler, l.media_id, ${AGAIN_SQL} AS again, ${WORK_COLUMNS}
            FROM progress_log p JOIN library_entries l ON l.id = p.entry_id JOIN media m ON m.id = l.media_id
            WHERE ${mine} AND p.undated = 0 AND p.kind <> 'pause' AND p.logged_at >= ? AND p.logged_at < ? ${types.sql}
            ORDER BY p.logged_at, p.id`,
@@ -227,7 +241,19 @@ export async function getMonth(
   ]);
   const activities: CalendarActivity[] = [];
   const importedAdds = new Map<string, number>();
-  for (const row of results.flatMap((r) => r.results)) {
+  const rows = results.flatMap((r) => r.results);
+  const hidden = await hideSpoilers(db, options.viewer ?? null, rows, (row) =>
+    row.review_spoiler === 1 && row.media_id !== undefined
+      ? {
+          spoiler: true,
+          review: row.review,
+          mediaId: row.media_id,
+          type: row.media_type,
+          point: { kind: "log", logKind: row.kind, season: row.season, episode: row.episode, chapter: row.chapter, volume: row.volume },
+        }
+      : null,
+  );
+  for (const row of rows) {
     const day = dayOf(row.at, options.timeZone);
     if (!inMonth(day)) continue;
     // Pour un ajout, « again » signifie « fait par un import » : compté à part, en une ligne.
@@ -251,6 +277,7 @@ export async function getMonth(
       note: row.note,
       rating: showRatings ? row.rating : null,
       review: showReviews ? row.review : null,
+      spoiler: hidden.get(row) === true,
       again: row.kind !== "add" && row.again === 1,
     });
   }

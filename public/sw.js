@@ -17,7 +17,7 @@ self.addEventListener("push", (event) => {
       } catch {
         messages = [];
       }
-      if (messages.length === 0) messages = [{ title: "Omnilog", body: "Du nouveau sur Omnilog.", url: "/aujourdhui" }];
+      if (messages.length === 0) messages = [{ title: "Omnilog", body: "Du nouveau sur Omnilog.", url: "/" }];
       await Promise.all(
         messages.map((m) =>
           self.registration.showNotification(m.title, {
@@ -25,7 +25,7 @@ self.addEventListener("push", (event) => {
             tag: m.tag ?? undefined,
             icon: "/icons/icon-192.png",
             badge: "/icons/badge-96.png",
-            data: { url: m.url ?? "/aujourdhui" },
+            data: { url: m.url ?? "/" },
           }),
         ),
       );
@@ -35,7 +35,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url ?? "/aujourdhui", self.location.origin).href;
+  const url = new URL(event.notification.data?.url ?? "/", self.location.origin).href;
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

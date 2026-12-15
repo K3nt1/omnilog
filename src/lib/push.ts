@@ -47,7 +47,7 @@ export async function vapidJwt(env: Required<Pick<PushEnv, "VAPID_PUBLIC_KEY" | 
 export async function queueMessage(db: D1Database, userId: UserId, message: { title: string; body: string; url?: string; tag?: string }): Promise<void> {
   await db
     .prepare("INSERT INTO push_messages (user_id, title, body, url, tag) VALUES (?, ?, ?, ?, ?)")
-    .bind(userId, message.title.slice(0, 120), message.body.slice(0, 500), message.url ?? "/aujourdhui", message.tag ?? null)
+    .bind(userId, message.title.slice(0, 120), message.body.slice(0, 500), message.url ?? "/", message.tag ?? null)
     .run();
 }
 

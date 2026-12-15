@@ -1,4 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { PageHero, ReseauPage } from "@/components/ambiance/Reseau";
 import type { Metadata } from "next";
 import { SignupDecision } from "@/components/account/SignupDecision";
 import { SectionCard } from "@/components/SectionCard";
@@ -44,8 +45,9 @@ export default async function AdminPage() {
     listAllFeedback(env.DB),
   ]);
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <h1 className="text-3xl font-bold">Administration</h1>
+    <ReseauPage width="max-w-4xl">
+      <PageHero kicker="Administration" title="Admin">Demandes d&apos;accès, membres, consommation des API et idées reçues.</PageHero>
+      <div className="monter space-y-4" style={{ animationDelay: "0.1s" }}>
       <SectionCard title={`Demandes d'accès en attente (${requests.pending.length})`}>
         {env.SIGNUP_URL && (
           <p className="text-sm text-white/70">
@@ -168,6 +170,7 @@ export default async function AdminPage() {
           ))}
         </ul>
       </SectionCard>
-    </main>
+      </div>
+    </ReseauPage>
   );
 }

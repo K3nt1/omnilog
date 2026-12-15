@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ListNote } from "@/lib/comments";
 import { profileHref } from "@/lib/friends-shared";
+import { isBlankRich } from "@/lib/rich-text";
+import { RichText } from "../RichText";
+import { RichEditor } from "../rich/RichEditor";
 
 const MAX = 500;
 const when = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
@@ -79,7 +82,7 @@ export function ListNotes({ entryId, notes, owner, canWrite }: { entryId: number
               </button>
             )}
           </p>
-          <p className="whitespace-pre-line text-white/85">{n.body}</p>
+          <RichText text={n.body} className="text-white/85" />
         </div>
       ))}
       {canWrite && (!mine || editing) && (
@@ -90,17 +93,17 @@ export function ListNotes({ entryId, notes, owner, canWrite }: { entryId: number
           }}
           className="space-y-1.5"
         >
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={MAX}
-            rows={2}
+          <RichEditor
+            value={mine?.body ?? ""}
+            resetKey={editing ? "modif" : "nouveau"}
+            onChange={setText}
+            minRows={2}
             placeholder={owner ? `Un petit mot pour ${owner} : « Tu vas adorer », « Commence par la saison 2 »…` : "Ton petit mot…"}
-            aria-label={owner ? `Petit mot pour ${owner}` : "Petit mot"}
-            className="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm outline-none focus:border-white/40"
+            label={owner ? `Petit mot pour ${owner}` : "Petit mot"}
           />
+          {text.length > MAX && <p className="text-xs text-red-400">Un peu trop long ({text.length - MAX} caractères de trop, mise en forme comprise).</p>}
           <div className="flex items-center gap-2">
-            <button type="submit" disabled={busy || !text.trim()} className="rounded-lg bg-amber-400 px-3 py-1 text-xs font-medium text-black hover:bg-amber-300 disabled:opacity-50">
+            <button type="submit" disabled={busy || isBlankRich(text) || text.length > MAX} className="rounded-lg bg-amber-400 px-3 py-1 text-xs font-medium text-black hover:bg-amber-300 disabled:opacity-50">
               {mine ? "Enregistrer" : "Laisser un petit mot"}
             </button>
             {editing && (

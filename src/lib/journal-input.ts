@@ -1,5 +1,6 @@
 // Lecture et vérification du corps des requêtes du journal (partagée par les routes).
 import type { JournalPatch } from "./journal";
+import { richOrNull } from "./rich-text";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -19,7 +20,12 @@ export function parseJournalPatch(body: Record<string, unknown>): JournalPatch |
   }
   if ("review" in body) {
     if (body.review !== null && !(typeof body.review === "string" && body.review.length <= 20000)) return "Critique invalide.";
-    patch.review = body.review as string | null;
+    // Texte enrichi nettoyé ici (gras, italique, souligné, barré) : rien d'autre n'arrive en base.
+    patch.review = richOrNull(body.review as string | null);
+  }
+  if ("spoiler" in body) {
+    if (typeof body.spoiler !== "boolean") return "Spoiler invalide.";
+    patch.spoiler = body.spoiler;
   }
   if ("tags" in body) {
     const tags = body.tags;

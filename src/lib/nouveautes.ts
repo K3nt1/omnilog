@@ -1,0 +1,63 @@
+// Notes de version affichées dans l'app : la popup « Nouveautés » (une fois par compte, à la première ouverture
+// après un déploiement) et la page /nouveautes. À compléter dans la PR de chaque release (version de package.json),
+// correctifs compris (1.0.1…). Écrites pour les utilisateurs : ce qui change pour eux, pas le détail technique.
+
+export interface ReleaseNotes {
+  version: string;
+  /** Date de mise en ligne (AAAA-MM-JJ), ajoutée à la release. */
+  date?: string;
+  /** Une phrase d'introduction, facultative. */
+  intro?: string;
+  ajouts?: string[];
+  ameliorations?: string[];
+  correctifs?: string[];
+}
+
+/** De la plus récente à la plus ancienne. */
+export const RELEASE_NOTES: ReleaseNotes[] = [
+  {
+    version: "1.0.0",
+    intro: "Omnilog passe en 1.0 : un tout nouveau look, page par page, et de quoi mieux parler de ce que tu regardes.",
+    ajouts: [
+      "Chaque page a maintenant son ambiance : éphéméride pour Aujourd'hui et le Calendrier, vidéoclub pour la Bibliothèque, salle de ciné, salon TV, ruelle de nuit, planche de manga, pop art et salle d'arcade pour les types, réveillon pour le Bilan, et une ambiance chaleureuse pour les Amis.",
+      "Chaque page existe en version jour et en version nuit : le bouton en haut à droite passe de système à clair puis sombre, et Omnilog s'en souvient page par page.",
+      "Un nouveau logo pour l'app et l'onglet du navigateur : le Ω d'Omnilog, d'où jaillissent un chapeau de paille et une manette autour d'une bobine de film. Choisis-le sombre ou clair dans Réglages.",
+      "Dans la barre du haut, « Ωmnilog » prend le style de chaque page.",
+      "Omnilog s'ouvre directement sur Aujourd'hui.",
+      "Critiques « spoiler » : coche la case, et tes amis qui n'en sont pas encore au même point verront d'abord une alerte.",
+      "Gras, italique, souligné et barré dans les critiques, les commentaires et les petits mots.",
+      "« + Ajouter » sur la page d'un type : la recherche s'ouvre déjà filtrée sur ce type.",
+      "Une visite guidée pour découvrir l'app (Réglages → Revoir la visite).",
+      "Et cette fenêtre, qui te présentera les nouveautés de chaque mise à jour.",
+    ],
+    ameliorations: [
+      "Sur la page d'un type, une pastille par statut ouvre directement la liste filtrée.",
+      "Modifier une critique garde maintenant sa mise en forme.",
+      "Réglages, Animations : coupe les animations si tu préfères une app immobile.",
+    ],
+    correctifs: [
+      "La quête du jour d'un jeu n'affiche plus que ton point d'étape.",
+      "La page Réglages ne déborde plus sur téléphone.",
+      "Sur PC, l'éditeur de critique d'un épisode ou d'un numéro prend toute la largeur.",
+    ],
+  },
+];
+
+const parse = (version: string) => version.split(/[.-]/).slice(0, 3).map((n) => Number.parseInt(n, 10) || 0);
+
+/** Compare deux versions « 1.2.3 » : négatif si a < b, 0 si égales, positif si a > b. */
+export function compareVersions(a: string, b: string): number {
+  const [x, y] = [parse(a), parse(b)];
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+
+/**
+ * Notes à montrer à quelqu'un qui a vu celles de `seen` (null : aucune) alors que l'app est en `current` : les versions
+ * plus récentes que `seen`, jusqu'à `current` comprise (s'il a manqué plusieurs mises à jour, toutes).
+ * Pas de notes pour la version en cours (oubli) : rien à montrer.
+ */
+export function unseenNotes(seen: string | null, current: string, notes: ReleaseNotes[] = RELEASE_NOTES): ReleaseNotes[] {
+  if (!notes.some((n) => n.version === current)) return [];
+  return notes.filter((n) => compareVersions(n.version, current) <= 0 && (seen === null || compareVersions(n.version, seen) > 0));
+}

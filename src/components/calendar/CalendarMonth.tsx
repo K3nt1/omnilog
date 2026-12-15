@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SpoilerGate } from "../rich/SpoilerGate";
 import type { CalendarDay, VagueRelease } from "@/lib/calendar-shared";
 import { monthWeeks } from "@/lib/calendar-shared";
 import { starsLabel, TYPE_SINGULAR } from "@/lib/labels";
@@ -72,10 +73,10 @@ export function CalendarMonth({
                 scroll={false}
                 aria-label={`${dayHeading(day)} : ${works.length} œuvre${works.length > 1 ? "s" : ""}`}
                 className={`relative flex h-16 flex-col rounded-lg border p-1 transition sm:h-24 sm:p-1.5 ${
-                  isSelected ? "border-emerald-400 bg-white/10" : "border-white/10 bg-white/[0.04] hover:bg-white/10"
+                  isSelected ? "border-accent bg-neutral-900 ring-1 ring-accent" : "border-white/10 bg-neutral-900 hover:border-white/30"
                 }`}
               >
-                <span className={`text-[11px] ${day === today ? "w-fit rounded-full bg-sky-400 px-1.5 font-semibold text-black" : "text-white/60"}`}>
+                <span className={`text-[11px] ${day === today ? "jour-pulse w-fit rounded-full bg-accent px-1.5 font-semibold text-[#fff]" : "text-white/60"}`}>
                   {Number(day.slice(8))}
                 </span>
                 {/* Affiches : à partir de la tablette ; sur téléphone, le nombre d'œuvres. */}
@@ -171,7 +172,13 @@ export function CalendarMonth({
                             </p>
                           ))}
                           {stars && <p className="text-xs text-amber-300">★ {stars}</p>}
-                          {w.review && <p className="mt-1 border-l-2 border-sky-400/40 pl-2 text-xs italic text-white/60">{excerpt(w.review)}</p>}
+                          {w.review && (
+                            <div className="mt-1">
+                              <SpoilerGate hidden={w.spoiler} compact>
+                                <p className="border-l-2 border-sky-400/40 pl-2 text-xs italic text-white/60">{excerpt(w.review)}</p>
+                              </SpoilerGate>
+                            </div>
+                          )}
                         </div>
                       </li>
                     );

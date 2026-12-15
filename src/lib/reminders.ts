@@ -192,7 +192,8 @@ export async function dailyQuestMessage(db: D1Database, userId: UserId, since: s
   const lines = MEDIA_TYPES.flatMap((t) => {
     const card = overview.cards[t];
     if (!card) return [];
-    const where = positionLine(card);
+    // Un jeu : seulement là où tu en es, si tu l'as noté (« niveau 2, manche 3 ») ; pas le nombre de sessions ni le temps de jeu.
+    const where = positionLine(card.type === "game" ? { ...card, sessionsCount: 0, playtimeMinutes: null } : card);
     return [`${card.title}${where ? ` (${where})` : ""}`];
   });
   // Les nouveautés arrivées depuis la dernière quête, en résumé.
@@ -201,24 +202,24 @@ export async function dailyQuestMessage(db: D1Database, userId: UserId, since: s
   return {
     title: "🎯 Quête du jour",
     body: news ? `${quest}\n${news}` : quest,
-    url: "/aujourdhui",
+    url: "/",
   };
 }
 
 /** Texte d'un rappel sur une œuvre ou d'un rappel libre. */
 export async function reminderMessage(db: D1Database, r: Reminder): Promise<{ title: string; body: string; url: string; tag: string }> {
   if (r.kind === "custom" || !r.entryId) {
-    return { title: `⏰ ${r.label ?? "Rappel"}`, body: "C'est l'heure ! Coche-le sur la page Aujourd'hui.", url: "/aujourdhui", tag: `rappel-${r.id}` };
+    return { title: `⏰ ${r.label ?? "Rappel"}`, body: "C'est l'heure ! Coche-le sur la page Aujourd'hui.", url: "/", tag: `rappel-${r.id}` };
   }
   const row = await db
     .prepare(
       `SELECT m.title, m.type, m.external_id, l.status, l.current_season, l.current_episode, l.current_chapter, l.current_volume,
-              l.pause_seconds, l.pause_page
+              l.pause_seconds, l.pause_page, l.game_checkpoint
        FROM library_entries l JOIN media m ON m.id = l.media_id WHERE l.id = ?`,
     )
     .bind(r.entryId)
     .first<Record<string, unknown>>();
-  if (!row) return { title: `⏰ ${r.label ?? "Rappel"}`, body: "", url: "/aujourdhui", tag: `rappel-${r.id}` };
+  if (!row) return { title: `⏰ ${r.label ?? "Rappel"}`, body: "", url: "/", tag: `rappel-${r.id}` };
   const type = row.type as MediaType;
   const where =
     row.status === "in_progress" || row.status === "on_hold"
@@ -231,6 +232,7 @@ export async function reminderMessage(db: D1Database, r: Reminder): Promise<{ ti
           currentVolume: row.current_volume as number | null,
           pauseSeconds: row.pause_seconds as number | null,
           pausePage: row.pause_page as number | null,
+          gameCheckpoint: row.game_checkpoint as string | null,
         })
       : "";
   return {

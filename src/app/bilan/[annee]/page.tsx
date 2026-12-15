@@ -23,6 +23,7 @@ import { localNow } from "@/lib/local-time";
 import { getSettings } from "@/lib/settings";
 import { TYPE_TEXT } from "@/components/calendar/links";
 import { requirePageUser } from "@/lib/auth";
+import { ReveillonPage } from "@/components/ambiance/Reveillon";
 import { FriendBlocked } from "@/components/friends/FriendBlocked";
 import { friendView } from "@/lib/friend-view";
 import { profileHref } from "@/lib/friends-shared";
@@ -32,6 +33,9 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ annee: string }> }): Promise<Metadata> {
   return { title: `Bilan ${(await params).annee}` };
 }
+
+/** Panneau du Bilan : fond à peine éclairé, liseré crème. */
+const PANEL = "rounded-2xl border border-white/[0.12] bg-white/[0.04] p-5";
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -73,11 +77,11 @@ function TypeCard({ t, showRatings }: { t: BilanType; showRatings: boolean }) {
   const figure = mainFigure(t);
   const best = t.top[0] ?? null;
   return (
-    <section className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-      <h3 className={`text-sm font-semibold uppercase tracking-wide ${TYPE_TEXT[t.type]}`}>{TYPE_LABELS[t.type]}</h3>
+    <section className={`min-w-0 space-y-3 ${PANEL}`}>
+      <h3 className={`text-xs font-semibold uppercase tracking-[0.12em] ${TYPE_TEXT[t.type]}`}>{TYPE_LABELS[t.type]}</h3>
       <div>
-        <p className="text-3xl font-bold">{figure.value}</p>
-        <p className="text-sm text-white/60">
+        <p className="font-display text-4xl leading-none text-accent">{figure.value}</p>
+        <p className="mt-1.5 text-sm text-white/60">
           {figure.label} · {t.works} œuvre{t.works > 1 ? "s" : ""}
           {t.completed > 0 && ` · ${t.completed} terminée${t.completed > 1 ? "s" : ""}`}
         </p>
@@ -138,7 +142,8 @@ export default async function BilanPage({ params, searchParams }: { params: Prom
         <Link
           key={y}
           href={`/bilan/${y}${suffix}`}
-          className={`rounded-lg px-3 py-1.5 text-sm ${y === year ? "bg-white text-black" : "bg-white/10 hover:bg-white/20"} ${bilanOpen(y, today) ? "" : "opacity-60"}`}
+          aria-current={y === year ? "page" : undefined}
+          className={`rounded-full px-3.5 py-1.5 text-[13px] ${y === year ? "bg-accent font-bold text-black" : "border border-white/25 hover:border-white/50"} ${bilanOpen(y, today) ? "" : "opacity-60"}`}
         >
           {bilanOpen(y, today) ? y : `🔒 ${y}`}
         </Link>
@@ -149,11 +154,11 @@ export default async function BilanPage({ params, searchParams }: { params: Prom
   if (!bilanOpen(year, today)) {
     const days = Math.round((Date.parse(`${year}-12-31T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400_000);
     return (
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
+      <ReveillonPage className="mx-auto max-w-5xl space-y-6 px-4 py-10">
         {selector}
-        <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-fuchsia-500/20 to-sky-500/20 p-10 text-center">
+        <div className={`${PANEL} monter p-10 text-center`}>
           <p className="text-5xl">🎁</p>
-          <h1 className="mt-3 text-2xl font-bold">
+          <h1 className="mt-3 font-display text-3xl font-bold sm:text-4xl">
             {whose ? <>Le bilan {year} de {whose}</> : <>Ton bilan {year}</>} ouvre le 31 décembre
           </h1>
           <p className="mt-2 text-white/70">
@@ -161,7 +166,7 @@ export default async function BilanPage({ params, searchParams }: { params: Prom
             {friend ? "." : `${days > 0 ? " : " : ""}une notification te préviendra ce jour-là à 16 h.`}
           </p>
         </div>
-      </main>
+      </ReveillonPage>
     );
   }
 
@@ -170,48 +175,61 @@ export default async function BilanPage({ params, searchParams }: { params: Prom
   const watched = bilan.totals.minutes;
 
   return (
-    <main className="mx-auto max-w-6xl space-y-8 px-4 py-6">
-      {selector}
-      <header className="rounded-2xl bg-gradient-to-br from-fuchsia-500/25 via-violet-500/15 to-sky-500/25 p-6 sm:p-8">
-        <p className="text-sm uppercase tracking-widest text-white/60">Bilan</p>
-        <h1 className="text-4xl font-black sm:text-5xl">{whose ? <>L&apos;année {year} de {whose}</> : <>Ton année {year}</>}</h1>
-        {empty ? (
-          <p className="mt-4 text-white/70">Aucune activité datée cette année.</p>
-        ) : (
-          <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-5">
-            {[
-              [hoursLabel(watched), "devant l'écran et la manette"],
-              [bilan.totals.works.toLocaleString("fr-FR"), "œuvres"],
-              [bilan.totals.completed.toLocaleString("fr-FR"), "terminées"],
-              [bilan.totals.activeDays.toLocaleString("fr-FR"), "jours actifs"],
-              [`${bilan.streak.days} j`, "plus longue série"],
-            ].map(([value, label]) => (
-              <div key={label}>
-                <dt className="text-3xl font-bold">{value}</dt>
-                <dd className="text-sm text-white/60">{label}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </header>
+    <ReveillonPage className="mx-auto max-w-6xl space-y-12 px-4 pb-14 pt-10">
+      <section className="monter">
+        {selector}
+        <h1 className="mt-6 break-words font-display text-6xl font-bold leading-[0.95] sm:text-8xl">
+          {whose ? (
+            <>
+              L&apos;année <em className="text-accent">{year}</em> de {whose}
+            </>
+          ) : (
+            <>
+              Ton année <em className="text-accent">{year}</em>
+            </>
+          )}
+        </h1>
+        <p className="mt-4 max-w-xl text-lg text-white/70">
+          {empty
+            ? "Aucune activité datée cette année."
+            : `Une année à ${bilan.totals.works.toLocaleString("fr-FR")} œuvre${bilan.totals.works > 1 ? "s" : ""}. Voilà ce qu'elle a donné.`}
+        </p>
+      </section>
+
+      {!empty && (
+        <dl className="monter grid grid-cols-2 gap-3.5 [animation-delay:0.15s] md:grid-cols-3 lg:grid-cols-5">
+          {[
+            [hoursLabel(watched), "devant l'écran et la manette"],
+            [bilan.totals.works.toLocaleString("fr-FR"), "œuvres"],
+            [bilan.totals.completed.toLocaleString("fr-FR"), "terminées"],
+            [bilan.totals.activeDays.toLocaleString("fr-FR"), "jours actifs"],
+            [`${bilan.streak.days} j`, "plus longue série"],
+          ].map(([value, label]) => (
+            <div key={label} className="min-w-0 rounded-2xl border border-accent/30 bg-white/[0.03] p-5">
+              <dt className="font-display text-4xl leading-none text-accent sm:text-5xl">{value}</dt>
+              <dd className="mt-2 text-sm text-white/70">{label}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       {!empty && (
         <>
           {showRatings && bilan.types.some((t) => t.top.length > 0 || (t.topSeasons?.length ?? 0) > 0) && (
             <section className="space-y-4">
-              <h2 className="text-xl font-semibold">Les mieux notées</h2>
-              <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
+              <h2 className="type-titre">Tes podiums</h2>
+              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
                 {bilan.types.map((t) => (
                   <Fragment key={t.type}>
                     {t.top.length > 0 && (
-                      <div>
-                        <h3 className={`mb-2 text-sm font-semibold ${TYPE_TEXT[t.type]}`}>{TYPE_LABELS[t.type]}</h3>
+                      <div className={`min-w-0 ${PANEL}`}>
+                        <h3 className={`mb-3 text-xs font-semibold uppercase tracking-[0.12em] ${TYPE_TEXT[t.type]}`}>{TYPE_LABELS[t.type]}</h3>
                         <ol className="flex gap-3 overflow-x-auto pb-1">
                           {t.top.map((w, i) => (
-                            <li key={w.entryId} className="w-24 shrink-0 sm:w-28">
+                            <li key={w.entryId} className="w-24 shrink-0 pl-1.5 pt-2 sm:w-28">
                               <div className="relative">
-                                <Poster work={w} className="w-full" />
-                                <span className="absolute left-1 top-1 rounded bg-black/75 px-1.5 text-xs font-bold">{i + 1}</span>
+                                <Poster work={w} className={`w-full ${i === 0 ? "shadow-[0_0_0_2px_var(--accent),0_0_24px_color-mix(in_srgb,var(--accent)_35%,transparent)]" : ""}`} />
+                                <span className={`absolute -left-1.5 -top-2 flex h-7 w-7 items-center justify-center rounded-full font-display font-bold ${i === 0 ? "bg-accent text-black" : "bg-neutral-700 text-white"}`}>{i + 1}</span>
                               </div>
                               <p className="mt-1 truncate text-xs" title={w.title}>
                                 {w.title}
@@ -223,14 +241,14 @@ export default async function BilanPage({ params, searchParams }: { params: Prom
                       </div>
                     )}
                     {t.topSeasons && t.topSeasons.length > 0 && (
-                      <div>
-                        <h3 className={`mb-2 text-sm font-semibold ${TYPE_TEXT[t.type]}`}>Saisons de séries</h3>
+                      <div className={`min-w-0 ${PANEL}`}>
+                        <h3 className={`mb-3 text-xs font-semibold uppercase tracking-[0.12em] ${TYPE_TEXT[t.type]}`}>Saisons de séries</h3>
                         <ol className="flex gap-3 overflow-x-auto pb-1">
                           {t.topSeasons.map((s, i) => (
-                            <li key={`${s.work.entryId}-${s.season}`} className="w-24 shrink-0 sm:w-28">
+                            <li key={`${s.work.entryId}-${s.season}`} className="w-24 shrink-0 pl-1.5 pt-2 sm:w-28">
                               <div className="relative">
                                 <Poster work={s.work} className="w-full" />
-                                <span className="absolute left-1 top-1 rounded bg-black/75 px-1.5 text-xs font-bold">{i + 1}</span>
+                                <span className={`absolute -left-1.5 -top-2 flex h-7 w-7 items-center justify-center rounded-full font-display font-bold ${i === 0 ? "bg-accent text-black" : "bg-neutral-700 text-white"}`}>{i + 1}</span>
                                 <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1.5 text-xs font-semibold">S{s.season}</span>
                               </div>
                               <p className="mt-1 truncate text-xs" title={`${s.work.title} · ${s.name ?? `Saison ${s.season}`}`}>
@@ -250,38 +268,38 @@ export default async function BilanPage({ params, searchParams }: { params: Prom
           )}
 
           <section className="space-y-3">
-            <h2 className="text-xl font-semibold">Par type</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <h2 className="type-titre">Par type</h2>
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               {bilan.types.map((t) => (
                 <TypeCard key={t.type} t={t} showRatings={showRatings} />
               ))}
             </div>
           </section>
 
-          <section className="grid gap-4 lg:grid-cols-3">
-            <div className="rounded-xl border border-white/10 p-4">
-              <h2 className="mb-3 text-lg font-semibold">Records</h2>
+          <section className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
+            <div className={`min-w-0 ${PANEL}`}>
+              <h2 className="type-titre mb-3 !text-[1.75rem]">Records</h2>
               <dl className="space-y-2 text-sm">
                 <div>
-                  <dt className="text-white/50">Mois le plus chargé</dt>
-                  <dd className="text-lg font-semibold">
+                  <dt className="text-accent">Mois le plus chargé</dt>
+                  <dd className="text-base">
                     {bilan.busiestMonth ? `${capitalize(MONTHS_FR[bilan.busiestMonth.month])} · ${bilan.busiestMonth.activities} activités` : "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-white/50">Jour de la semaine le plus chargé</dt>
-                  <dd className="text-lg font-semibold">
+                  <dt className="text-accent">Jour de la semaine le plus chargé</dt>
+                  <dd className="text-base">
                     {bilan.busiestWeekday ? `${capitalize(WEEKDAYS_FR[bilan.busiestWeekday.weekday])} · ${bilan.busiestWeekday.activities} activités` : "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-white/50">Plus longue série, tous types</dt>
-                  <dd className="text-lg font-semibold">{streakLabel(bilan.streak)}</dd>
+                  <dt className="text-accent">Plus longue série, tous types</dt>
+                  <dd className="text-base">{streakLabel(bilan.streak)}</dd>
                 </div>
               </dl>
             </div>
-            <div className="rounded-xl border border-white/10 p-4 lg:col-span-2">
-              <h2 className="mb-3 text-lg font-semibold">Mois par mois</h2>
+            <div className={`min-w-0 lg:col-span-2 ${PANEL}`}>
+              <h2 className="type-titre mb-3 !text-[1.75rem]">Mois par mois</h2>
               <MonthChart months={bilan.months} />
             </div>
           </section>
@@ -289,6 +307,6 @@ export default async function BilanPage({ params, searchParams }: { params: Prom
           {!friend && <BilanExport bilan={bilan} />}
         </>
       )}
-    </main>
+    </ReveillonPage>
   );
 }

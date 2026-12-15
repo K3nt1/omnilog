@@ -211,3 +211,13 @@ export function positionLine(p: {
   if (p.type === "movie" && p.pauseSeconds === null) parts.push("À regarder");
   return parts.filter(Boolean).join(" · ");
 }
+
+/** Page « Ajouter une œuvre » (recherche), préremplie : le texte cherché et, si on vient d'une page de type, ce seul type. */
+export function addSearchHref(search: string | null | undefined, type: MediaType | null): string {
+  const params = new URLSearchParams();
+  const q = (search ?? "").trim().slice(0, 200);
+  if (q) params.set("q", q);
+  if (type) params.set("types", type);
+  const query = params.toString();
+  return `/recherche${query ? `?${query}` : ""}`;
+}

@@ -1,6 +1,7 @@
 // Amis (migration 0028) : demandes d'amis, réglages de partage, profils (bibliothèque, listes, notes et critiques, focus),
 // top 3 par type. Tout ce qui est montré à un autre compte respecte ses réglages et ses œuvres masquées : vérifié ici,
 // côté serveur, à chaque lecture.
+import { hideSpoilers, reached, viewerProgress, type SpoilerPoint } from "./spoiler";
 import { cachedVersioned, getVersions } from "./data-version";
 import { CARD_COLUMNS_SQL, cardFromRow } from "./browse";
 import type { LibraryCard } from "./browse-shared";
@@ -260,13 +261,19 @@ export interface FriendReview {
   loggedAt: string | null;
   /** Commentaires sous la critique. */
   comments: number;
+  /** Critique cachée derrière l'alerte « spoiler » pour celui qui regarde. */
+  spoiler: boolean;
+  /** Où en était l'auteur (critique « spoiler » : comparé à ta progression). */
+  point: SpoilerPoint;
+  /** Marquée « spoiler » par son auteur. */
+  marked: boolean;
 }
 
 /** Notes et critiques d'un ami (journal et critiques de saison, sans ses œuvres masquées), les plus récentes d'abord ; `entryId` : d'une seule œuvre. */
 export async function friendReviews(
   db: D1Database,
   friendId: UserId,
-  options: { ratings: boolean; reviews: boolean; page: number; entryId?: number | null },
+  options: { ratings: boolean; reviews: boolean; page: number; entryId?: number | null; viewer?: UserId | null },
 ): Promise<{ items: FriendReview[]; more: boolean }> {
   if (!options.ratings && !options.reviews) return { items: [], more: false };
   const want = [options.ratings ? "x.rating IS NOT NULL" : null, options.reviews ? "x.review IS NOT NULL AND x.review <> ''" : null].filter(Boolean).join(" OR ");
@@ -277,14 +284,18 @@ export async function friendReviews(
     const { results } = await db
       .prepare(
         // Colonnes renommées : celles de la carte (note de l'œuvre, critique…) porteraient le même nom.
-        `SELECT x.item_id AS x_id, x.kind AS x_kind, x.season AS x_season, x.rating AS x_rating, x.review AS x_review, x.logged_at AS x_at, x.comments AS x_comments, ${CARD_COLUMNS_SQL} FROM (
+        `SELECT x.item_id AS x_id, x.kind AS x_kind, x.season AS x_season, x.rating AS x_rating, x.review AS x_review, x.logged_at AS x_at, x.comments AS x_comments,
+                x.spoiler AS x_spoiler, x.log_kind AS x_log_kind, x.p_season AS x_p_season, x.episode AS x_episode, x.chapter AS x_chapter, x.volume AS x_volume,
+                ${CARD_COLUMNS_SQL} FROM (
            SELECT 'l' || p.id AS item_id, 'log' AS kind, NULL AS season, p.rating, p.review, CASE WHEN p.undated = 1 THEN NULL ELSE p.logged_at END AS logged_at,
-                  p.entry_id, p.logged_at AS sort_at, (SELECT COUNT(*) FROM review_comments c WHERE c.log_id = p.id) AS comments
+                  p.entry_id, p.logged_at AS sort_at, (SELECT COUNT(*) FROM review_comments c WHERE c.log_id = p.id) AS comments,
+                  p.review_spoiler AS spoiler, p.kind AS log_kind, p.season AS p_season, p.episode, p.chapter, p.volume
            FROM progress_log p JOIN library_entries l2 ON l2.id = p.entry_id
            WHERE l2.user_id = ?1 AND l2.hidden_from_friends = 0 AND (p.rating IS NOT NULL OR (p.review IS NOT NULL AND p.review <> ''))
            UNION ALL
            SELECT 's' || r.id, 'season', r.season, r.rating, r.review, CASE WHEN r.undated = 1 THEN NULL ELSE r.logged_at END,
-                  r.entry_id, COALESCE(r.logged_at, r.created_at), (SELECT COUNT(*) FROM review_comments c WHERE c.season_review_id = r.id)
+                  r.entry_id, COALESCE(r.logged_at, r.created_at), (SELECT COUNT(*) FROM review_comments c WHERE c.season_review_id = r.id),
+                  r.review_spoiler, NULL, r.season, NULL, NULL, NULL
            FROM season_reviews r JOIN library_entries l3 ON l3.id = r.entry_id
            WHERE l3.user_id = ?1 AND l3.hidden_from_friends = 0
          ) x JOIN library_entries l ON l.id = x.entry_id JOIN media m ON m.id = l.media_id
@@ -302,6 +313,16 @@ export async function friendReviews(
       review: (row.x_review as string | null) || null,
       loggedAt: (row.x_at as string | null) ?? null,
       comments: Number(row.x_comments ?? 0),
+      spoiler: false,
+      marked: row.x_spoiler === 1,
+      point: {
+        kind: row.x_kind as "log" | "season",
+        logKind: (row.x_log_kind as string | null) ?? null,
+        season: (row.x_p_season as number | null) ?? null,
+        episode: (row.x_episode as number | null) ?? null,
+        chapter: (row.x_chapter as number | null) ?? null,
+        volume: (row.x_volume as number | null) ?? null,
+      },
     }));
   });
   const items = data.slice(0, PROFILE_PAGE_SIZE).map((item) => ({
@@ -312,6 +333,11 @@ export async function friendReviews(
     card: { ...item.card, rating: options.ratings ? item.card.rating : null },
     comments: item.comments ?? 0,
   }));
+  // Ses critiques « spoiler » : cachées derrière l'alerte si tu n'en es pas encore là (sur ton propre profil, jamais).
+  const hidden = await hideSpoilers(db, options.viewer ?? null, items, (item) =>
+    item.point ? { spoiler: item.marked === true, review: item.review, mediaId: item.card.mediaId, type: item.card.type, point: item.point } : null,
+  );
+  for (const item of items) item.spoiler = hidden.get(item) === true;
   return { items: items.filter((i) => i.rating !== null || i.review !== null), more: data.length > PROFILE_PAGE_SIZE };
 }
 
@@ -337,8 +363,8 @@ export interface FriendOnWork {
   /** Statut, s'il partage la liste où se trouve l'œuvre. */
   status: LibraryStatus | null;
   rating: number | null;
-  /** Sa dernière critique (texte), saison comprise. */
-  lastReview: { id: string; text: string; rating: number | null; season: number | null; at: string | null; comments: number } | null;
+  /** Sa dernière critique (texte), saison comprise ; `spoiler` : cachée derrière l'alerte pour toi. */
+  lastReview: { id: string; text: string; rating: number | null; season: number | null; at: string | null; comments: number; spoiler: boolean } | null;
   /** Nombre de notes et critiques qu'il montre sur cette œuvre (pour « voir ses N critiques »). */
   reviewCount: number;
 }
@@ -356,15 +382,19 @@ export async function friendsOnWork(db: D1Database, me: UserId, mediaId: number)
               (SELECT COUNT(*) FROM season_reviews r WHERE r.entry_id = l.id AND r.review IS NOT NULL AND r.review <> '') AS season_reviews,
               (SELECT COUNT(*) FROM season_reviews r WHERE r.entry_id = l.id AND r.rating IS NOT NULL) AS season_ratings,
               (SELECT COUNT(*) FROM season_reviews r WHERE r.entry_id = l.id AND (r.rating IS NOT NULL OR (r.review IS NOT NULL AND r.review <> ''))) AS season_any,
-              (SELECT json_object('id', y.id, 'text', y.review, 'rating', y.rating, 'season', y.season, 'at', y.at, 'comments', y.comments) FROM (
+              (SELECT json_object('id', y.id, 'text', y.review, 'rating', y.rating, 'season', y.season, 'at', y.at, 'comments', y.comments,
+                                  'marked', y.spoiler, 'logKind', y.log_kind, 'pSeason', y.p_season, 'episode', y.episode, 'chapter', y.chapter, 'volume', y.volume) FROM (
                  SELECT 'l' || p.id AS id, p.review, p.rating, NULL AS season, CASE WHEN p.undated = 1 THEN NULL ELSE p.logged_at END AS at, p.logged_at AS sort_at,
-                        (SELECT COUNT(*) FROM review_comments c WHERE c.log_id = p.id) AS comments
+                        (SELECT COUNT(*) FROM review_comments c WHERE c.log_id = p.id) AS comments,
+                        p.review_spoiler AS spoiler, p.kind AS log_kind, p.season AS p_season, p.episode, p.chapter, p.volume
                  FROM progress_log p WHERE p.entry_id = l.id AND p.review IS NOT NULL AND p.review <> ''
                  UNION ALL
                  SELECT 's' || r.id, r.review, r.rating, r.season, CASE WHEN r.undated = 1 THEN NULL ELSE r.logged_at END, r.logged_at,
-                        (SELECT COUNT(*) FROM review_comments c WHERE c.season_review_id = r.id)
+                        (SELECT COUNT(*) FROM review_comments c WHERE c.season_review_id = r.id),
+                        r.review_spoiler, NULL, r.season, NULL, NULL, NULL
                  FROM season_reviews r WHERE r.entry_id = l.id AND r.review IS NOT NULL AND r.review <> ''
                ) y ORDER BY y.sort_at DESC LIMIT 1) AS last_review
+       , l.media_type
        FROM library_entries l JOIN users u ON u.id = l.user_id
        WHERE l.media_id = ? AND l.hidden_from_friends = 0 AND l.user_id IN (SELECT value FROM json_each(?)) AND u.username IS NOT NULL
        ORDER BY u.username`,
@@ -383,12 +413,41 @@ export async function friendsOnWork(db: D1Database, me: UserId, mediaId: number)
       season_ratings: number;
       season_any: number;
       last_review: string | null;
+      media_type: MediaType;
     }>();
+  // Où tu en es sur l'œuvre : ses critiques « spoiler » restent derrière l'alerte si tu n'en es pas encore là.
+  const mine = (await viewerProgress(db, me, [mediaId], true)).get(mediaId);
   const out: FriendOnWork[] = [];
   for (const row of results) {
     const privacy = parsePrivacy(row.privacy_json);
     const shareStatus = row.status === "planned" ? privacy.lists : row.status === "wishlist" ? privacy.wishlist : privacy.library;
-    const last = row.last_review ? (JSON.parse(row.last_review) as NonNullable<FriendOnWork["lastReview"]>) : null;
+    const raw = row.last_review
+      ? (JSON.parse(row.last_review) as Omit<NonNullable<FriendOnWork["lastReview"]>, "spoiler"> & {
+          marked: number | null;
+          logKind: string | null;
+          pSeason: number | null;
+          episode: number | null;
+          chapter: number | null;
+          volume: number | null;
+        })
+      : null;
+    const last: FriendOnWork["lastReview"] = raw
+      ? {
+          id: raw.id,
+          text: raw.text,
+          rating: raw.rating,
+          season: raw.season,
+          at: raw.at,
+          comments: raw.comments,
+          spoiler:
+            raw.marked === 1 &&
+            !reached(
+              { kind: raw.id.startsWith("s") ? "season" : "log", logKind: raw.logKind, season: raw.pSeason, episode: raw.episode, chapter: raw.chapter, volume: raw.volume },
+              mine,
+              row.media_type,
+            ),
+        }
+      : null;
     const reviewCount =
       privacy.ratings && privacy.reviews
         ? row.log_any + row.season_any

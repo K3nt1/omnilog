@@ -91,11 +91,11 @@ export type ProgressAction = (
   /** Session de jeu : date, durée, où j'en suis (facultatif). */
   | { kind: "session"; date?: string; minutes?: number; note?: string }
   /** Œuvre terminée (film vu, série / anime / manga / jeu fini). */
-  | { kind: "complete"; date?: string; rating?: number | null; review?: string | null }
+  | { kind: "complete"; date?: string; rating?: number | null; review?: string | null; spoiler?: boolean }
   /** Épisode précis coché dans la liste des saisons (série), avec note et critique facultatives. */
-  | { kind: "markEpisode"; season: number; episode: number; date?: string; rating?: number | null; review?: string | null }
+  | { kind: "markEpisode"; season: number; episode: number; date?: string; rating?: number | null; review?: string | null; spoiler?: boolean }
   /** Numéro précis coché dans la liste des numéros (comic), avec note et critique facultatives. */
-  | { kind: "markIssue"; issue: number; date?: string; rating?: number | null; review?: string | null }
+  | { kind: "markIssue"; issue: number; date?: string; rating?: number | null; review?: string | null; spoiler?: boolean }
   /** Saison entière vue (série) : ses épisodes pas encore vus (ou tous, si elle l'était déjà : revisionnage). */
   | { kind: "markSeason"; season: number; date?: string }
   | { kind: "undo" }
@@ -165,7 +165,7 @@ export function nextTvEpisode(
 
 interface Plan {
   set: Partial<EntryState>;
-  logs: { kind: string; season?: number | null; episode?: number | null; chapter?: number | null; volume?: number | null; pauseSeconds?: number | null; pausePage?: number | null; minutes?: number | null; note?: string | null; at: string; rating?: number | null; review?: string | null }[];
+  logs: { kind: string; season?: number | null; episode?: number | null; chapter?: number | null; volume?: number | null; pauseSeconds?: number | null; pausePage?: number | null; minutes?: number | null; note?: string | null; at: string; rating?: number | null; review?: string | null; spoiler?: boolean }[];
   /** Devient le focus de son type (l'ancien focus le perd). */
   takeFocus: boolean;
   /** Perd le focus (œuvre terminée). */
@@ -403,7 +403,7 @@ export function planAction(
     }
 
     case "complete":
-      return complete(action.date, { rating: action.rating ?? null, review: action.review?.trim() || null });
+      return complete(action.date, { rating: action.rating ?? null, review: action.review?.trim() || null, spoiler: action.spoiler === true });
 
     case "markEpisode": {
       if (entry.media_type !== "tv") throw new ProgressError("Seuls les épisodes de séries se cochent un par un.");
@@ -415,6 +415,7 @@ export function planAction(
         at: loggedAt(action.date),
         rating: action.rating ?? null,
         review: action.review?.trim() || null,
+        spoiler: action.spoiler === true,
       };
       const season = entry.current_season ?? 1;
       const episode = entry.current_episode ?? 1;
@@ -486,6 +487,7 @@ export function planAction(
         at: loggedAt(action.date),
         rating: action.rating ?? null,
         review: action.review?.trim() || null,
+        spoiler: action.spoiler === true,
       };
       // Seulement ce numéro : on lit souvent des numéros isolés (pas de cochage des précédents).
       return readIssue(action.issue, log, action.date);
@@ -546,8 +548,8 @@ export async function recordProgress(db: D1Database, userId: UserId, entryId: nu
     const undo = JSON.stringify({ group: crypto.randomUUID(), state: snapshot });
     const insert = db.prepare(
       `INSERT INTO progress_log (entry_id, kind, season, episode, chapter, volume, pause_seconds, pause_page,
-                                 duration_minutes, note, logged_at, rating, review, undo_json, undated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                 duration_minutes, note, logged_at, rating, review, review_spoiler, undo_json, undated)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     if (plan.bulkEpisodes && plan.bulkEpisodes.length > 0) {
       // Une seule requête pour tous les épisodes sautés (déjà cochés : ignorés).
@@ -579,6 +581,7 @@ export async function recordProgress(db: D1Database, userId: UserId, entryId: nu
           log.at,
           log.rating ?? null,
           log.review ?? null,
+          log.spoiler && log.review ? 1 : 0,
           undo,
           // Les pauses gardent leur date (marque-page) ; le reste suit le choix « sans date ».
           undated && log.kind !== "pause" ? 1 : 0,

@@ -6,6 +6,7 @@ import { friendsOnWork } from "@/lib/friends";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { TypeBackdrop } from "@/components/ambiance/Types";
 import { notFound } from "next/navigation";
 import { AddToLibrary } from "@/components/fiche/AddToLibrary";
 import { FicheActions } from "@/components/fiche/FicheActions";
@@ -203,10 +204,20 @@ function durationLine(f: MediaFiche): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+/** Titre d'une fiche, dans la police et la couleur de l'ambiance de son type. */
+const FICHE_TITLE: Record<MediaType, string> = {
+  movie: "text-4xl text-accent-2 sm:text-5xl",
+  tv: "text-5xl text-accent sm:text-6xl",
+  anime: "titre-neon text-4xl sm:text-5xl",
+  manga: "text-4xl font-extrabold sm:text-5xl",
+  comic: "titre-pop text-5xl uppercase tracking-[0.03em] sm:text-6xl",
+  game: "titre-arcade text-2xl uppercase leading-snug sm:text-3xl",
+};
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="mb-3 text-xl font-semibold">{title}</h2>
+      <h2 className="type-titre mb-3 text-xl font-semibold">{title}</h2>
       {children}
     </section>
   );
@@ -282,7 +293,7 @@ export default async function FichePage({ params }: Props) {
   const hasOffers = providers && (providers.stream.length || providers.free.length || providers.rent.length || providers.buy.length);
 
   return (
-    <main className="pb-16">
+    <TypeBackdrop type={type} className="pb-16">
       {/* En-tête : image de fond, affiche, titre */}
       <div className="relative">
         {backdrop && (
@@ -316,7 +327,7 @@ export default async function FichePage({ params }: Props) {
                 {entry?.isFocus && (entry.drawnAt ? " · 🎲 Tiré au sort" : " · 🎯 En ce moment")}
                 {manual && ` · ✎ Ajoutée à la main par ${addedBy}`}
               </p>
-              <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{f.title}</h1>
+              <h1 className={`font-hero break-words leading-[1.05] ${FICHE_TITLE[type]}`}>{f.title}</h1>
               {f.originalTitle && <p className="mt-1 text-lg text-white/60">{f.originalTitle}</p>}
               <p className="mt-2 text-sm text-white/70">
                 {[year, duration, f.state].filter(Boolean).join(" · ")}
@@ -601,7 +612,7 @@ export default async function FichePage({ params }: Props) {
 
         {entry && myNotes.length > 0 && (
           <section id="petits-mots" className="scroll-mt-24">
-            <h2 className="mb-3 text-xl font-semibold">Petits mots de mes amis</h2>
+            <h2 className="type-titre mb-3 text-xl font-semibold">Petits mots de mes amis</h2>
             <ListNotes entryId={entry.id} notes={myNotes} canWrite={false} />
           </section>
         )}
@@ -652,6 +663,6 @@ export default async function FichePage({ params }: Props) {
           )}
         </footer>
       </div>
-    </main>
+    </TypeBackdrop>
   );
 }

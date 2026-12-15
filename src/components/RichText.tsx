@@ -1,34 +1,15 @@
 import { Fragment, type ReactNode } from "react";
+import { decodeEntities } from "@/lib/rich-text";
 
 // Les critiques Letterboxd sont exportées en HTML simple (<i>, <b>, <a href>, <br>, <p>…).
 // On ne les injecte jamais telles quelles dans la page : on les convertit en éléments React,
 // en ne gardant que quelques balises sûres (le reste est affiché comme du texte).
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
-
-export function decodeEntities(text: string): string {
-  return text.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, code: string) => {
-    const lower = code.toLowerCase();
-    if (lower.startsWith("#x")) return String.fromCodePoint(Number.parseInt(lower.slice(2), 16));
-    if (lower.startsWith("#")) return String.fromCodePoint(Number.parseInt(lower.slice(1), 10));
-    return ENTITIES[lower] ?? match;
-  });
-}
-
-/** Version texte, pour le champ de modification : retours à la ligne gardés, balises retirées. */
-export function htmlToPlain(html: string): string {
-  return decodeEntities(
-    html
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/p>\s*<p[^>]*>/gi, "\n\n")
-      .replace(/<a\s[^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/gi, (_m, href: string, label: string) => (label === href ? href : `${label} (${href})`))
-      .replace(/<[^>]+>/g, ""),
-  ).trim();
-}
+export { decodeEntities, htmlToPlain } from "@/lib/rich-text";
 
 type Node = { tag: string; href?: string; children: (Node | string)[] };
 
-const ALLOWED = new Set(["i", "em", "b", "strong", "a", "p", "blockquote", "u", "s"]);
+const ALLOWED = new Set(["i", "em", "b", "strong", "a", "p", "blockquote", "u", "s", "strike", "del"]);
 
 function parse(html: string): (Node | string)[] {
   const root: Node = { tag: "root", children: [] };
@@ -74,6 +55,8 @@ function render(nodes: (Node | string)[], key = "n"): ReactNode[] {
       case "u":
         return <u key={k}>{children}</u>;
       case "s":
+      case "strike":
+      case "del":
         return <s key={k}>{children}</s>;
       case "blockquote":
         return (

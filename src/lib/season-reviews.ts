@@ -11,6 +11,8 @@ export interface SeasonReviewLine {
   undated: boolean;
   rating: number | null;
   review: string | null;
+  /** Critique marquée « spoiler ». */
+  spoiler: boolean;
   createdAt: string;
   /** Commentaires de tes amis sous la critique. */
   comments: number;
@@ -23,6 +25,7 @@ export interface SeasonReviewRow {
   undated: number;
   rating: number | null;
   review: string | null;
+  review_spoiler?: number;
   created_at: string;
   comments?: number;
 }
@@ -34,6 +37,7 @@ export const toSeasonReviewLine = (r: SeasonReviewRow): SeasonReviewLine => ({
   undated: r.undated === 1,
   rating: r.rating,
   review: r.review,
+  spoiler: r.review_spoiler === 1,
   createdAt: r.created_at,
   comments: r.comments ?? 0,
 });
@@ -42,7 +46,7 @@ export const toSeasonReviewLine = (r: SeasonReviewRow): SeasonReviewLine => ({
 export function seasonReviewsStatement(db: D1Database, userId: UserId, source: string, externalId: string): D1PreparedStatement {
   return db
     .prepare(
-      `SELECT r.id, r.season, r.logged_at, r.undated, r.rating, r.review, r.created_at,
+      `SELECT r.id, r.season, r.logged_at, r.undated, r.rating, r.review, r.review_spoiler, r.created_at,
               (SELECT COUNT(*) FROM review_comments c WHERE c.season_review_id = r.id) AS comments
        FROM season_reviews r
        JOIN library_entries l ON l.id = r.entry_id JOIN media m ON m.id = l.media_id
@@ -64,10 +68,10 @@ export async function addSeasonReview(db: D1Database, userId: UserId, entryId: n
   if (rating === null && review === null) return "empty";
   const result = await db
     .prepare(
-      `INSERT INTO season_reviews (entry_id, season, rating, review, logged_at, undated)
-       SELECT l.id, ?, ?, ?, ?, ? FROM library_entries l WHERE l.id = ? AND l.user_id = ? AND l.media_type = 'tv'`,
+      `INSERT INTO season_reviews (entry_id, season, rating, review, review_spoiler, logged_at, undated)
+       SELECT l.id, ?, ?, ?, ?, ?, ? FROM library_entries l WHERE l.id = ? AND l.user_id = ? AND l.media_type = 'tv'`,
     )
-    .bind(season, rating, review, patch.date ? atDate(patch.date) : new Date().toISOString(), patch.date ? 0 : 1, entryId, userId)
+    .bind(season, rating, review, patch.spoiler && review ? 1 : 0, patch.date ? atDate(patch.date) : new Date().toISOString(), patch.date ? 0 : 1, entryId, userId)
     .run();
   return result.meta.changes > 0 ? "ok" : "not_found";
 }
@@ -89,6 +93,7 @@ export async function updateSeasonReview(db: D1Database, userId: UserId, id: num
     ["rating = ?", rating],
     ["review = ?", review],
   ];
+  if (patch.spoiler !== undefined) parts.push(["review_spoiler = ?", patch.spoiler ? 1 : 0]);
   if (patch.date === null) parts.push(["undated = ?", 1]);
   else if (patch.date !== undefined) parts.push(["logged_at = ?", atDate(patch.date)], ["undated = ?", 0]);
   await db

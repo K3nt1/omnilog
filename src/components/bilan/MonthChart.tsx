@@ -21,7 +21,9 @@ export function MonthChart({ months }: { months: Record<MediaType, number>[] }) 
               {used.map((t) => {
                 const h = (m[t] / max) * (H - 14);
                 y -= h;
-                return h > 0 ? <rect key={t} x={i * bar + 6} y={y} width={bar - 12} height={h} fill={TYPE_HEX[t]} rx={2} /> : null;
+                return h > 0 ? (
+                  <rect key={t} className="reveillon-barre" style={{ animationDelay: `${(i * 0.05).toFixed(2)}s` }} x={i * bar + 6} y={y} width={bar - 12} height={h} fill={TYPE_HEX[t]} rx={2} />
+                ) : null;
               })}
               {totals[i] > 0 && (
                 <text x={i * bar + bar / 2} y={y - 3} textAnchor="middle" fontSize="10" fill="currentColor" opacity={0.6}>

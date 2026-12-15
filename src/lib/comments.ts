@@ -1,6 +1,7 @@
 // Commentaires sous les critiques et « petits mots » sur les listes et les œuvres en cours (v0.15, PR 3).
 // Qui peut lire et écrire est vérifié ici, à chaque appel : l'auteur de la critique (ou le propriétaire de la liste)
 // et ses amis, si l'œuvre n'est pas masquée et s'il partage ses critiques (ou cette liste).
+import { htmlToPlain, isBlankRich, sanitizeRich } from "./rich-text";
 import { relationOf } from "./friends";
 import { parsePrivacy, profileHref } from "./friends-shared";
 import { ficheHref } from "./labels";
@@ -34,10 +35,11 @@ export function parseTarget(value: unknown): ReviewTarget | null {
   return match ? { kind: match[1] === "l" ? "log" : "season", id: Number(match[2]) } : null;
 }
 
+/** Texte enrichi nettoyé (gras, italique, souligné, barré), mise en forme comprise dans la limite ; null s'il est vide ou trop long. */
 const clean = (body: unknown, max: number): string | null => {
   if (typeof body !== "string") return null;
-  const text = body.replace(/\r\n/g, "\n").trim();
-  return text.length >= 1 && text.length <= max ? text : null;
+  const text = sanitizeRich(body.replace(/\r\n/g, "\n"));
+  return !isBlankRich(text) && text.length <= max ? text : null;
 };
 
 interface ReviewInfo {
@@ -162,7 +164,7 @@ export async function addComment(db: D1Database, me: UserId, myName: string, tar
           db,
           to,
           to === review.ownerId ? `${myName} a commenté ta critique` : `${myName} a répondu sur ${what}`,
-          `${to === review.ownerId ? `${what} : ` : ""}${excerpt(text)}`,
+          `${to === review.ownerId ? `${what} : ` : ""}${excerpt(htmlToPlain(text))}`,
           urlFor(to),
         ),
       ),
@@ -288,7 +290,7 @@ export async function setNote(db: D1Database, me: UserId, myName: string, entryI
          ON CONFLICT (entry_id, author_id) DO UPDATE SET body = excluded.body, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
       )
       .bind(entryId, me, text),
-    push(db, entry.ownerId, `${myName} t'a laissé un mot`, `${entry.title} : ${excerpt(text)}`, `${ficheHref(entry.type, entry.externalId)}#petits-mots`),
+    push(db, entry.ownerId, `${myName} t'a laissé un mot`, `${entry.title} : ${excerpt(htmlToPlain(text))}`, `${ficheHref(entry.type, entry.externalId)}#petits-mots`),
   ]);
   return { notify: entry.ownerId };
 }
