@@ -23,7 +23,13 @@ export interface CurrentUser {
   tourSeen: boolean;
   /** Dernière version dont il a vu les nouveautés (migration 0034) ; null : aucune. */
   seenVersion: string | null;
+  /** Couleur de l'icône de l'app et de l'onglet (migration 0035). */
+  appIcon: AppIcon;
 }
+
+/** Les deux versions de l'icône (fond bleu nuit ou crème). */
+export type AppIcon = "sombre" | "clair";
+export const APP_ICONS: AppIcon[] = ["sombre", "clair"];
 
 /** Pseudo valide : 3 à 20 caractères, lettres, chiffres, « _ », « - » et « . ». */
 export const USERNAME_RE = /^[\p{L}\p{N}_.-]{3,20}$/u;

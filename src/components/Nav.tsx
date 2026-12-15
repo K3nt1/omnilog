@@ -120,11 +120,12 @@ export function Nav({ version }: { version: string }) {
     <>
       <header className="sticky top-0 z-30 border-b border-white/10 bg-black/80 backdrop-blur">
         <nav className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2">
-          <Link href="/" className="mr-3 flex shrink-0 items-center gap-2 font-display text-xl font-bold tracking-wide">
-            {/* Logo Ω : six parts, une par type (films, séries, mangas, animés, jeux, comics). */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/logo.svg" alt="" width={28} height={28} className="h-7 w-7" />
-            omnilog
+          <Link href="/" aria-label="Omnilog, aujourd'hui" className="mr-3 shrink-0 font-display text-xl font-bold tracking-wide">
+            {/* « Ωmnilog » : le Ω dans le style de la page (police de l'ambiance ou, si elle n'a pas de Ω, une police sœur). */}
+            <span aria-hidden="true" className="omega">
+              Ω
+            </span>
+            <span aria-hidden="true">mnilog</span>
           </Link>
 
           {/* Ordinateur et tablette */}

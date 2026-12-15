@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PrivacySettings } from "@/components/friends/PrivacySettings";
 import { AppearanceSettings } from "@/components/theme/AppearanceSettings";
+import { AppIconSettings } from "@/components/settings/AppIconSettings";
 import { GeneralSettings } from "@/components/settings/GeneralSettings";
 import { NotificationsCard } from "@/components/settings/NotificationsCard";
 import { NewsSettings } from "@/components/settings/NewsSettings";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Réglages" };
 
 /** Réglages : app et notifications, rappels, nouveautés, partage avec les amis, tri, fuseau horaire et pays. */
 export default async function SettingsPage() {
-  const { id: userId } = await requirePageUser();
+  const { id: userId, appIcon } = await requirePageUser();
   const { env } = getCloudflareContext();
   const [settings, reminders, newsKinds, privacy] = await Promise.all([
     getSettings(env.DB, userId),
@@ -45,6 +46,9 @@ export default async function SettingsPage() {
       </SectionCard>
       <SectionCard title="Apparence">
         <AppearanceSettings />
+      </SectionCard>
+      <SectionCard title="Icône de l'app">
+        <AppIconSettings initial={appIcon} />
       </SectionCard>
       <SectionCard title="Partage avec mes amis">
         <PrivacySettings initial={privacy} />

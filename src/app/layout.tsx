@@ -6,13 +6,20 @@ import {
 	Caveat,
 	Dela_Gothic_One,
 	DM_Serif_Display,
+	Fira_Sans_Condensed,
 	Fraunces,
 	Geist_Mono,
 	Inter,
 	Limelight,
+	Literata,
+	M_PLUS_Rounded_1c,
+	Manrope,
+	Noto_Serif,
+	Noto_Serif_Display,
 	Nunito,
 	Playfair_Display,
 	Press_Start_2P,
+	Roboto_Condensed,
 	Shippori_Mincho_B1,
 	Space_Grotesk,
 	VT323,
@@ -64,12 +71,23 @@ const limelight = Limelight({ variable: "--font-limelight", subsets: ["latin"], 
 const bebas = Bebas_Neue({ variable: "--font-bebas", subsets: ["latin"], weight: "400", preload: false });
 const dmSerif = DM_Serif_Display({ variable: "--font-dm-serif", subsets: ["latin"], weight: "400", preload: false });
 const vt323 = VT323({ variable: "--font-vt323", subsets: ["latin"], weight: "400", preload: false });
-const dela = Dela_Gothic_One({ variable: "--font-dela", subsets: ["latin"], weight: "400", preload: false });
+const dela = Dela_Gothic_One({ variable: "--font-dela", subsets: ["latin", "greek"], weight: "400", preload: false });
 const shippori = Shippori_Mincho_B1({ variable: "--font-shippori", subsets: ["latin"], weight: ["700", "800"], preload: false });
 const bangers = Bangers({ variable: "--font-bangers", subsets: ["latin"], weight: "400", preload: false });
-const pressStart = Press_Start_2P({ variable: "--font-press-start", subsets: ["latin"], weight: "400", preload: false });
+const pressStart = Press_Start_2P({ variable: "--font-press-start", subsets: ["latin", "greek"], weight: "400", preload: false });
 const bungee = Bungee({ variable: "--font-bungee", subsets: ["latin"], weight: "400", preload: false });
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], weight: ["400", "700"], style: ["normal", "italic"], preload: false });
+// Le Ω de « Ωmnilog » (barre du haut) : la plupart des polices des pages n'ont pas de lettres grecques. On prend le Ω
+// d'une police au dessin proche (sous-ensemble grec seulement, téléchargé uniquement là où il s'affiche).
+const omegaManrope = Manrope({ variable: "--font-omega-manrope", subsets: ["greek"], weight: "800", preload: false });
+const omegaLiterata = Literata({ variable: "--font-omega-literata", subsets: ["greek"], weight: "800", preload: false });
+const omegaRounded = M_PLUS_Rounded_1c({ variable: "--font-omega-rounded", subsets: ["greek"], weight: "800", preload: false });
+const omegaCondensed = Roboto_Condensed({ variable: "--font-omega-condensed", subsets: ["greek"], weight: "700", preload: false });
+const omegaSerifDisplay = Noto_Serif_Display({ variable: "--font-omega-serif-display", subsets: ["greek"], weight: ["700", "800"], preload: false });
+const omegaSerif = Noto_Serif({ variable: "--font-omega-serif", subsets: ["greek"], weight: "700", preload: false });
+const omegaComic = Fira_Sans_Condensed({ variable: "--font-omega-comic", subsets: ["greek"], weight: "900", preload: false });
+const omegaFonts = [omegaManrope, omegaLiterata, omegaRounded, omegaCondensed, omegaSerifDisplay, omegaSerif, omegaComic].map((f) => f.variable).join(" ");
+
 const typeFonts = [playfair, bungee, limelight, bebas, dmSerif, vt323, dela, shippori, bangers, pressStart].map((f) => f.variable).join(" ");
 
 const geistMono = Geist_Mono({
@@ -86,7 +104,6 @@ export const metadata: Metadata = {
 	robots: { index: false, follow: false },
 	// iPhone : l'app ajoutée à l'écran d'accueil s'ouvre en plein écran (nécessaire pour les notifications).
 	appleWebApp: { capable: true, title: "Omnilog", statusBarStyle: "black" },
-	icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 const INSTALL_PROMPT_SCRIPT =
@@ -117,12 +134,14 @@ export default async function RootLayout({
 	return (
 		// Le script ci-dessous pose le thème sur <html> avant l'affichage (data-page, data-ambiance, data-theme…).
 		// Les polices sont déclarées sur <html> : les variables des ambiances (--display…) y sont lues.
-		<html lang="fr" className={`${inter.variable} ${spaceGrotesk.variable} ${fraunces.variable} ${nunito.variable} ${caveat.variable} ${typeFonts} ${geistMono.variable} overflow-x-clip`} data-theme="systeme" suppressHydrationWarning>
+		<html lang="fr" className={`${inter.variable} ${spaceGrotesk.variable} ${fraunces.variable} ${nunito.variable} ${caveat.variable} ${typeFonts} ${omegaFonts} ${geistMono.variable} overflow-x-clip`} data-theme="systeme" suppressHydrationWarning>
 			<head>
 				<script dangerouslySetInnerHTML={{ __html: theme }} />
-				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
+				{/* Icône de l'onglet et de l'écran d'accueil iPhone : la couleur choisie dans Réglages (sombre par défaut). */}
+				<link rel="icon" href={`/favicon-${user?.appIcon ?? "sombre"}.svg`} type="image/svg+xml" />
+				<link rel="apple-touch-icon" href={`/icons/apple-touch-icon-${user?.appIcon ?? "sombre"}.png`} />
 				{/*
-				  Manifeste de l'app installable (public/manifest.webmanifest). Le navigateur le télécharge sans cookies par défaut :
+				  Manifeste de l'app installable (src/app/manifest.webmanifest, avec l'icône choisie). Le navigateur le télécharge sans cookies par défaut :
 				  derrière Cloudflare Access, il tombait sur la page de connexion. « use-credentials » envoie le cookie d'Access.
 				*/}
 				<link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />

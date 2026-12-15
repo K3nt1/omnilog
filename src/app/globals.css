@@ -712,3 +712,22 @@ select option {
 .reveillon-confetti { animation: reveillon-confetti 9s linear infinite; }
 .reveillon-barre { animation: reveillon-barre 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-box: fill-box; transform-origin: bottom; }
 :root[data-ambiance="reveillon"] .type-titre { font-family: var(--font-playfair); font-style: italic; font-weight: 400; font-size: 2rem; }
+
+/* « Ωmnilog » dans la barre du haut : le Ω suit le style de la page. Police de l'ambiance si elle a un Ω (Animés, Jeux),
+   sinon le Ω d'une police au dessin proche (chargée dans layout.tsx, lettres grecques seulement). */
+.omega {
+	display: inline-block;
+	font-family: var(--omega, var(--font-omega-manrope)), var(--display, var(--font-space-grotesk)), sans-serif;
+	font-weight: var(--omega-weight, 800);
+	transform: var(--omega-transform, none);
+}
+:root[data-ambiance="papier"] { --omega: var(--font-omega-literata); --omega-weight: 800; }
+:root[data-ambiance="chaleur"] { --omega: var(--font-omega-rounded); --omega-weight: 800; }
+:root[data-ambiance="videoclub"] { --omega: var(--font-dela); --omega-weight: 400; }
+:root[data-ambiance="films"] { --omega: var(--font-omega-condensed); --omega-weight: 700; }
+:root[data-ambiance="series"] { --omega: var(--font-omega-serif-display); --omega-weight: 700; }
+:root[data-ambiance="animes"] { --omega: var(--font-dela); --omega-weight: 400; }
+:root[data-ambiance="mangas"] { --omega: var(--font-omega-serif); --omega-weight: 700; }
+:root[data-ambiance="comics"] { --omega: var(--font-omega-comic); --omega-weight: 900; --omega-transform: skewX(-9deg); }
+:root[data-ambiance="jeux"] { --omega: var(--font-press-start); --omega-weight: 400; }
+:root[data-ambiance="reveillon"] { --omega: var(--font-omega-serif-display); --omega-weight: 800; }
