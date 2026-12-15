@@ -21,6 +21,8 @@ export interface CurrentUser {
   appearance: Appearance;
   /** Visite guidée déjà vue ou passée (migration 0033) ; false : elle se lance sur Aujourd'hui. */
   tourSeen: boolean;
+  /** Dernière version dont il a vu les nouveautés (migration 0034) ; null : aucune. */
+  seenVersion: string | null;
 }
 
 /** Pseudo valide : 3 à 20 caractères, lettres, chiffres, « _ », « - » et « . ». */
