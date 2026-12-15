@@ -17,6 +17,7 @@ export interface ReleaseNotes {
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
     version: "1.0.0",
+    date: "2026-12-15",
     intro: "Omnilog passe en 1.0 : un tout nouveau look, page par page, et de quoi mieux parler de ce que tu regardes.",
     ajouts: [
       "Chaque page a maintenant son ambiance : éphéméride pour Aujourd'hui et le Calendrier, vidéoclub pour la Bibliothèque, salle de ciné, salon TV, ruelle de nuit, planche de manga, pop art et salle d'arcade pour les types, réveillon pour le Bilan, et une ambiance chaleureuse pour les Amis.",
