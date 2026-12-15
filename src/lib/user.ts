@@ -19,6 +19,8 @@ export interface CurrentUser {
   isAdmin: boolean;
   /** Thème de chaque page et animations (migration 0031). */
   appearance: Appearance;
+  /** Visite guidée déjà vue ou passée (migration 0033) ; false : elle se lance sur Aujourd'hui. */
+  tourSeen: boolean;
 }
 
 /** Pseudo valide : 3 à 20 caractères, lettres, chiffres, « _ », « - » et « . ». */

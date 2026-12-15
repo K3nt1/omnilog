@@ -22,7 +22,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const { env } = getCloudflareContext();
   if (!token && process.env.NODE_ENV === "development") {
     // « next dev » en local, sans Access devant : ton compte.
-    return { id: OWNER_USER_ID, email: "dev@localhost", username: "dev", isAdmin: true, appearance: DEFAULT_APPEARANCE };
+    return { id: OWNER_USER_ID, email: "dev@localhost", username: "dev", isAdmin: true, appearance: DEFAULT_APPEARANCE, tourSeen: true };
   }
   return userFromToken(env, token);
 });

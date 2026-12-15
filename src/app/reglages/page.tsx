@@ -68,6 +68,12 @@ export default async function SettingsPage() {
             Idées et réclamations
           </Link>
         </p>
+        <p className="mt-3">
+          {/* Relance la visite guidée des nouveaux comptes, sur Aujourd'hui. */}
+          <Link href="/?visite=1" className="inline-block rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
+            Revoir la visite
+          </Link>
+        </p>
       </SectionCard>
       </div>
     </ReseauPage>
