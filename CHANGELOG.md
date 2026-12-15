@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.0.0](https://github.com/K3nt1/omnilog/compare/v0.15.0...v1.0.0) (2026-12-15)
+
+
+### ✨ Nouveautés
+
+* **accueil:** logo Ω et Aujourd'hui comme page d'accueil ([#172](https://github.com/K3nt1/omnilog/issues/172)) ([637a14f](https://github.com/K3nt1/omnilog/commit/637a14f4fa8b5e7237eee0a6f3a21ba226029f26))
+* **critiques:** spoilers et mise en forme du texte ([#171](https://github.com/K3nt1/omnilog/issues/171)) ([f3270d4](https://github.com/K3nt1/omnilog/commit/f3270d4fb1caa4162a66c5b1d277b65df27429f7))
+* **logo:** nouveau logo, icône sombre ou claire et « Ωmnilog » ([#175](https://github.com/K3nt1/omnilog/issues/175)) ([4e89b7d](https://github.com/K3nt1/omnilog/commit/4e89b7d383e5a4a36703419be3b1546dcf2be0ab))
+* **nouveautes:** popup des nouveautés après chaque mise à jour ([#174](https://github.com/K3nt1/omnilog/issues/174)) ([46c573e](https://github.com/K3nt1/omnilog/commit/46c573e3cbff4554ea6f295e652f376b87a65ca2))
+* **recherche:** le bouton « Ajouter » ouvre la recherche avec le texte et le type de la page ([#159](https://github.com/K3nt1/omnilog/issues/159)) ([e70590c](https://github.com/K3nt1/omnilog/commit/e70590c84e6d122ed358c8537fb6f6b3e9face7e))
+* **style:** ambiance « chaleur » pour Amis, le profil d'un ami et Mon profil ([#166](https://github.com/K3nt1/omnilog/issues/166)) ([351d71a](https://github.com/K3nt1/omnilog/commit/351d71a465f3607f3e39715becf90ab70b03c97d))
+* **style:** ambiance « réveillon » pour le Bilan ([#169](https://github.com/K3nt1/omnilog/issues/169)) ([749385a](https://github.com/K3nt1/omnilog/commit/749385a6eba4876b96794795f556fb90c506410e))
+* **style:** ambiance « vidéoclub » pour la Bibliothèque ([#168](https://github.com/K3nt1/omnilog/issues/168)) ([79878e6](https://github.com/K3nt1/omnilog/commit/79878e65abbb866d455ba3084e537bd84ecf2089))
+* **style:** ambiance propre à chaque type, sur sa page, sa liste et ses fiches ([#167](https://github.com/K3nt1/omnilog/issues/167)) ([0106909](https://github.com/K3nt1/omnilog/commit/0106909472091e7ccb6e264ebf484535316592c2))
+* **style:** éphéméride papier pour Aujourd'hui et le Calendrier ([#165](https://github.com/K3nt1/omnilog/issues/165)) ([56fbcc4](https://github.com/K3nt1/omnilog/commit/56fbcc440f07ff09cf0f5fac604c4f42292d6a56))
+* **style:** style « réseau » pour la barre du haut et les pages communes ([#163](https://github.com/K3nt1/omnilog/issues/163)) ([e7feac8](https://github.com/K3nt1/omnilog/commit/e7feac8c2de0040f8b23c7ae6255272dc63cbc2f))
+* **theme:** thème clair ou sombre par page, et interrupteur des animations ([#160](https://github.com/K3nt1/omnilog/issues/160)) ([93d6d42](https://github.com/K3nt1/omnilog/commit/93d6d4294cbe0eb7c8e7353d2afb32978a6cba9f))
+* **visite:** visite guidée des nouveaux comptes ([#173](https://github.com/K3nt1/omnilog/issues/173)) ([b2a1218](https://github.com/K3nt1/omnilog/commit/b2a121876e0b96f0bbf397b914b2b9117128cef3))
+
+
+### 🐛 Corrections
+
+* **deps:** revenir à Next.js 16.4.6, la 16.5 casse le site sur Workers ([#162](https://github.com/K3nt1/omnilog/issues/162)) ([ebce9a7](https://github.com/K3nt1/omnilog/commit/ebce9a7859db7e7ac645b12ad5479751d114156e))
+* **rappels:** la quête du jour ne montre plus le temps de jeu ([#161](https://github.com/K3nt1/omnilog/issues/161)) ([c2b9d51](https://github.com/K3nt1/omnilog/commit/c2b9d51b5e1fe559894248a3f9e9ce3e76be6c70))
+* **style:** la page Réglages ne déborde plus sur téléphone, réseau animé plus léger ([#164](https://github.com/K3nt1/omnilog/issues/164)) ([ced4a4f](https://github.com/K3nt1/omnilog/commit/ced4a4f8b3c48b79094af3fa9364a2e78b804f20))
+
 ## [0.15.0](https://github.com/K3nt1/omnilog/compare/v0.14.1...v0.15.0) (2026-12-05)
 
 
