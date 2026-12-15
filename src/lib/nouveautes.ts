@@ -21,7 +21,8 @@ export const RELEASE_NOTES: ReleaseNotes[] = [
     ajouts: [
       "Chaque page a maintenant son ambiance : éphéméride pour Aujourd'hui et le Calendrier, vidéoclub pour la Bibliothèque, salle de ciné, salon TV, ruelle de nuit, planche de manga, pop art et salle d'arcade pour les types, réveillon pour le Bilan, et une ambiance chaleureuse pour les Amis.",
       "Chaque page existe en version jour et en version nuit : le bouton en haut à droite passe de système à clair puis sombre, et Omnilog s'en souvient page par page.",
-      "Un nouveau logo : le Ω d'Omnilog, avec une part pour chaque type.",
+      "Un nouveau logo pour l'app et l'onglet du navigateur : le Ω d'Omnilog, d'où jaillissent un chapeau de paille et une manette autour d'une bobine de film. Choisis-le sombre ou clair dans Réglages.",
+      "Dans la barre du haut, « Ωmnilog » prend le style de chaque page.",
       "Omnilog s'ouvre directement sur Aujourd'hui.",
       "Critiques « spoiler » : coche la case, et tes amis qui n'en sont pas encore au même point verront d'abord une alerte.",
       "Gras, italique, souligné et barré dans les critiques, les commentaires et les petits mots.",

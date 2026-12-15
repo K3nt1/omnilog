@@ -55,8 +55,6 @@ export function WhatsNew({ unseen, latest }: { unseen: ReleaseNotes[]; latest: R
     >
       <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-white/15 bg-neutral-900 text-white shadow-2xl">
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/logo.svg" alt="" width={36} height={36} className="h-9 w-9" />
           <div>
             <h2 id="nouveautes-titre" className="font-display text-lg font-bold">
               Quoi de neuf dans Omnilog ?
