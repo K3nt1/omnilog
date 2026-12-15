@@ -58,9 +58,9 @@ export default async function SettingsPage() {
       <SectionCard title="À propos">
         <p className="text-sm">
           Omnilog <strong>v{APP_VERSION}</strong> ·{" "}
-          <a href="https://github.com/K3nt1/omnilog/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer" className="text-sky-300 hover:underline">
-            Nouveautés de chaque version ↗
-          </a>
+          <Link href="/nouveautes" className="text-sky-300 hover:underline">
+            Nouveautés de chaque version
+          </Link>
         </p>
         <p className="mt-2 text-sm">
           Une idée, quelque chose qui ne marche pas ?{" "}

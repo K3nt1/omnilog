@@ -21,8 +21,11 @@ import Link from "next/link";
 import { AppSetup } from "@/components/AppSetup";
 import { Nav } from "@/components/Nav";
 import { getCurrentUser } from "@/lib/auth";
-import { DEFAULT_APPEARANCE, themeBootScript, type Appearance } from "@/lib/theme";
+import { DEFAULT_APPEARANCE, themeBootScript } from "@/lib/theme";
 import { APP_VERSION } from "@/lib/version";
+import { RELEASE_NOTES, unseenNotes } from "@/lib/nouveautes";
+import { WhatsNew } from "@/components/WhatsNew";
+import type { CurrentUser } from "@/lib/user";
 import "./globals.css";
 
 // Texte courant (toutes les pages) et titres du style « réseau » (v0.16).
@@ -93,12 +96,12 @@ export const viewport: Viewport = {
 	themeColor: "#0a0a0a",
 };
 
-/** Apparence du compte (thème de chaque page, animations) ; par défaut si personne n'est connecté. */
-async function appearance(): Promise<Appearance> {
+/** Compte connecté, ou null (personne, ou erreur : la page s'affiche quand même). */
+async function currentUser(): Promise<CurrentUser | null> {
 	try {
-		return (await getCurrentUser())?.appearance ?? DEFAULT_APPEARANCE;
+		return await getCurrentUser();
 	} catch {
-		return DEFAULT_APPEARANCE;
+		return null;
 	}
 }
 
@@ -107,7 +110,10 @@ export default async function RootLayout({
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
-	const theme = themeBootScript(await appearance());
+	const user = await currentUser();
+	const theme = themeBootScript(user?.appearance ?? DEFAULT_APPEARANCE);
+	// Nouveautés pas encore vues (pas pendant la visite guidée d'un nouveau compte, ni avant le choix du pseudo).
+	const unseen = user && user.tourSeen && user.username ? unseenNotes(user.seenVersion, APP_VERSION) : [];
 	return (
 		// Le script ci-dessous pose le thème sur <html> avant l'affichage (data-page, data-ambiance, data-theme…).
 		// Les polices sont déclarées sur <html> : les variables des ambiances (--display…) y sont lues.
@@ -126,6 +132,7 @@ export default async function RootLayout({
 			<body className={`min-h-screen overflow-x-clip bg-neutral-950 pb-[calc(4rem+env(safe-area-inset-bottom))] text-white antialiased md:pb-0`}>
 				<AppSetup />
 				<Nav version={APP_VERSION} />
+				{user && <WhatsNew unseen={unseen} latest={RELEASE_NOTES[0] ?? null} />}
 				{children}
 				<footer className="space-x-3 px-4 pb-6 pt-10 text-center text-xs text-white/30">
 					<span>Omnilog v{APP_VERSION}</span>
