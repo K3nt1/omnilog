@@ -4,7 +4,7 @@
 // Réglages). Chaque étape éclaire un élément du menu (repères data-tour de Nav.tsx, sur ordinateur et sur téléphone)
 // avec une bulle d'explication ; la dernière mène à la page Importer.
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 interface Step {
   /** Repère data-tour à éclairer ; absent : bulle au centre de l'écran. */
@@ -71,6 +71,22 @@ function findTarget(name: string): HTMLElement | null {
 
 type Box = { top: number; left: number; width: number; height: number };
 const noop = () => () => {};
+/** Se replacer quand la fenêtre change de taille ou défile. */
+const subscribeLayout = (callback: () => void) => {
+  window.addEventListener("resize", callback);
+  window.addEventListener("scroll", callback, true);
+  return () => {
+    window.removeEventListener("resize", callback);
+    window.removeEventListener("scroll", callback, true);
+  };
+};
+
+/** Position de l'élément éclairé et taille de la fenêtre, en texte (valeur stable tant que rien ne bouge). */
+function layoutOf(target: string | undefined): string {
+  const el = target ? findTarget(target) : null;
+  const r = el?.getBoundingClientRect();
+  return [window.innerWidth, window.innerHeight, r ? `${r.top},${r.left},${r.width},${r.height}` : "", el?.dataset.tour ?? ""].join("|");
+}
 const PAD = 6;
 const BUBBLE = 320;
 
@@ -81,40 +97,26 @@ export function GuidedTour({ username, replay }: { username: string; replay: boo
   const list = steps(username);
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(true);
-  const [box, setBox] = useState<Box | null>(null);
-  const [inMore, setInMore] = useState(false);
   const [bubbleHeight, setBubbleHeight] = useState(0);
-  const bubble = useRef<HTMLDivElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
   const step = list[index];
   const last = index === list.length - 1;
 
-  const measure = useCallback(() => {
-    const el = step.target ? findTarget(step.target) : null;
-    if (!el) {
-      setBox(null);
-      setInMore(false);
-      return;
-    }
-    const r = el.getBoundingClientRect();
-    setBox({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 });
-    // Téléphone : amis, bilan et importer sont dans « Plus ».
-    setInMore((el.dataset.tour ?? "").includes(" "));
-  }, [step.target]);
-
-  useLayoutEffect(() => {
-    measure();
-    setBubbleHeight(bubble.current?.offsetHeight ?? 0);
-  }, [measure, index, mounted]);
-
-  useEffect(() => {
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-    };
-  }, [measure]);
+  // Où est l'élément à éclairer (relu à chaque redimensionnement ou défilement).
+  const layout = useSyncExternalStore<string>(subscribeLayout, () => layoutOf(step.target), () => "");
+  const [vwText, vhText, rectText, tour] = layout.split("|");
+  const vw = Number(vwText) || 1024;
+  const vh = Number(vhText) || 768;
+  const [top, left, w, h] = rectText ? rectText.split(",").map(Number) : [];
+  const box: Box | null = rectText ? { top: top - PAD, left: left - PAD, width: w + PAD * 2, height: h + PAD * 2 } : null;
+  // Téléphone : amis, bilan et importer sont dans « Plus ».
+  const inMore = (tour ?? "").includes(" ");
+  // Hauteur de la bulle, mesurée à l'affichage (pour la placer au-dessus de la barre du bas si besoin).
+  const measureBubble = useCallback((el: HTMLDivElement | null) => {
+    if (el) setBubbleHeight((h) => (h === el.offsetHeight ? h : el.offsetHeight));
+    // Nouvelle étape, nouveau texte : nouvelle mesure (la fonction change avec l'étape, React la rappelle).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
 
   useEffect(() => primary.current?.focus(), [index]);
 
@@ -142,8 +144,6 @@ export function GuidedTour({ username, replay }: { username: string; replay: boo
   if (!open || !mounted) return null;
 
   // Bulle : sous l'élément s'il y a la place (menu du haut), sinon au-dessus (barre du bas sur téléphone) ; au centre sans repère.
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
   const width = Math.min(BUBBLE, vw - 24);
   let style: React.CSSProperties;
   if (box) {
@@ -168,7 +168,7 @@ export function GuidedTour({ username, replay }: { username: string; replay: boo
         <div aria-hidden="true" className="absolute inset-0 bg-black/60" />
       )}
       <div
-        ref={bubble}
+        ref={measureBubble}
         className="absolute rounded-2xl border border-white/15 bg-neutral-900 p-5 text-white shadow-2xl transition-all duration-300 motion-reduce:transition-none"
         style={style}
       >
