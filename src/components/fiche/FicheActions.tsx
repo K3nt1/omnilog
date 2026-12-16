@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { SearchResult } from "@/lib/types";
 import type { MediaType } from "@/lib/types";
 import { ManualForm, type ManualValues } from "../ManualForm";
@@ -139,8 +140,13 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8" onClick={onClose}>
+  // Rendue directement dans <body> : la page d'une fiche est un contexte d'empilement à part (fond animé), la fenêtre
+  // y restait sous la barre d'onglets du téléphone et ses boutons du bas étaient cachés.
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[55] flex items-start justify-center overflow-y-auto bg-black/70 p-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] sm:p-8"
+      onClick={onClose}
+    >
       <div
         role="dialog"
         aria-modal="true"
@@ -156,7 +162,8 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
