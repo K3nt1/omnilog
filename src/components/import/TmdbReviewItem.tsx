@@ -4,7 +4,14 @@ import { useState } from "react";
 import type { ImportItemResult, LetterboxdFilm, MatchCandidate } from "@/lib/import/types";
 import type { SearchResponse } from "@/lib/types";
 
-export type TmdbPick = { tmdbId: string; type: "movie" | "tv"; allowMerge?: boolean };
+/** Choix fait à la validation : fiche TMDB, ou anime MyAnimeList (`type` « anime », `tmdbId` = identifiant MAL). */
+export type TmdbPick = { tmdbId: string; type: "movie" | "tv" | "anime"; allowMerge?: boolean; keepTmdb?: boolean };
+
+/** L'entrée à réimporter avec ce choix. */
+export const applyPick = (film: LetterboxdFilm, pick: TmdbPick): LetterboxdFilm =>
+  pick.type === "anime"
+    ? { ...film, forceMalId: pick.tmdbId, forceTmdbId: undefined, forceType: undefined }
+    : { ...film, forceTmdbId: pick.tmdbId, forceType: pick.type, allowMerge: pick.allowMerge, keepTmdb: pick.keepTmdb };
 
 /** https://www.themoviedb.org/movie/603-the-matrix, /fr/tv/1399… -> { type, id } */
 const TMDB_URL = /themoviedb\.org\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(movie|tv)\/(\d+)/;
@@ -55,13 +62,13 @@ export function TmdbReviewItem({
       return;
     }
     try {
-      const params = new URLSearchParams({ q: query.trim(), types: "movie,tv" });
+      const params = new URLSearchParams({ q: query.trim(), types: "movie,tv,anime" });
       const res = await fetch(`/api/search?${params}`);
       const json = (await res.json()) as SearchResponse & { error?: string };
       if (!res.ok) throw new Error(json.error ?? "Recherche impossible.");
       setExtra(
         json.results.flatMap((r): MatchCandidate[] =>
-          r.type === "movie" || r.type === "tv"
+          (r.type === "movie" || r.type === "tv" || r.type === "anime") && r.source !== "manual"
             ? [{ tmdbId: r.externalId, mediaType: r.type, title: r.title, originalTitle: r.originalTitle, year: r.year, posterUrl: r.posterUrl }]
             : [],
         ),
@@ -109,6 +116,23 @@ export function TmdbReviewItem({
         </div>
       )}
 
+      {result.animeCheck && (
+        <div className="mb-3 rounded-lg bg-violet-500/10 px-3 py-2 text-sm text-violet-200">
+          Ça ressemble à un anime : choisis son entrée MyAnimeList pour le ranger dans Animes, ou garde-le{" "}
+          {result.tmdbType === "tv" ? "en série" : "en film"}.
+          {result.tmdbId && (
+            <button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => pick({ tmdbId: result.tmdbId!, type: result.tmdbType ?? "movie", keepTmdb: true })}
+              className="ml-2 rounded-md bg-violet-400/20 px-2 py-0.5 text-xs hover:bg-violet-400/30 disabled:opacity-40"
+            >
+              Garder {result.tmdbType === "tv" ? "en série" : "en film"}
+            </button>
+          )}
+        </div>
+      )}
+
       {candidates.length > 0 && (
         <ul className="mb-3 grid grid-cols-3 gap-3 sm:grid-cols-6">
           {candidates.map((c) => (
@@ -129,8 +153,8 @@ export function TmdbReviewItem({
                       Pas d&apos;affiche
                     </div>
                   )}
-                  {c.mediaType === "tv" && (
-                    <span className="absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px]">Série</span>
+                  {c.mediaType !== "movie" && (
+                    <span className="absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px]">{c.mediaType === "tv" ? "Série" : "Anime"}</span>
                   )}
                 </div>
                 <p className="mt-1 line-clamp-2 text-xs">{c.title}</p>
@@ -145,7 +169,7 @@ export function TmdbReviewItem({
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Titre, ou lien themoviedb.org/movie/…"
+          placeholder="Titre (film, série, anime), ou lien themoviedb.org/movie/…"
           className="flex-1 rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-sm outline-none focus:border-white/40"
         />
         <button

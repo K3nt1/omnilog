@@ -14,7 +14,8 @@ import {
 import { allIssuesRead, nextUnreadIssue } from "../comic-progress";
 import { filterVolumeHits, getComicVineDetails, searchVolumeHits, type VolumeHit } from "../sources/comicvine";
 import { SourceError } from "../sources/http";
-import { getMalDetails } from "../sources/mal";
+import { getMalDetails, searchMal } from "../sources/mal";
+import { importAsAnime, looksAnime, malIdsForTmdb, tmdbLooksAnime } from "../anime-route";
 import { getTmdbDetails, searchTmdbMovieHits, searchTmdbTvHits, tmdbPosterUrl, type TmdbMovieHit } from "../sources/tmdb";
 import { yearOf, type LibraryStatus } from "../types";
 import { letterboxdAddedDate } from "./added-date";
@@ -124,14 +125,70 @@ export async function importLetterboxdFilm(
   const siteName = source === "justwatch" ? "JustWatch" : "Letterboxd";
   // Déjà relié (relance) : on garde l'œuvre et son type. Une série validée à la main
   // n'a plus de forceType à la relance, il ne faut pas la retraiter comme un film.
-  const reuse = film.forceTmdbId ? undefined : known;
-  // (L'import ne crée que des fiches TMDB : film ou série.)
+  const reuse = film.forceTmdbId || film.forceMalId ? undefined : known;
+  const last = latest(film.watches);
+  const lastReview = latest(film.watches.filter((w) => w.review));
+  // Anime (v1.1) : rangé dans Animes, d'après MyAnimeList.
+  const asAnime = async (malIds: number[]): Promise<ImportItemResult> => {
+    const entries = await importAsAnime(env, userId, {
+      malIds,
+      status: film.status,
+      rating: starsToTen(film.rating),
+      review: lastReview?.review ?? null,
+      isFavorite: film.liked,
+      completedAt: film.status === "completed" ? (last?.watchedDate ?? film.addedDate) : null,
+      addedAt: letterboxdAddedDate(film),
+    });
+    await saveImportLink(env.DB, source, linkKey, entries[0].mediaId);
+    // Film d'animation (une seule entrée) : son journal Letterboxd suit, chaque visionnage devient « terminé ».
+    if (entries.length === 1 && film.watches.length > 0) {
+      await insertImportedLogs(
+        env.DB,
+        entries[0].entryId,
+        film.watches.map((watch) => ({
+          kind: "complete",
+          rating: starsToTen(watch.rating),
+          review: watch.review,
+          tags: watch.tags,
+          externalRef: watch.ref,
+          loggedAt: watch.watchedDate ? `${watch.watchedDate}T00:00:00.000Z` : new Date().toISOString(),
+          note: null,
+        })),
+      );
+    }
+    const names = entries.length > 1 ? `${entries[0].title} (+${entries.length - 1})` : entries[0].title;
+    return { key: film.key, label: `${names} → Animes`, status: reuse ? "updated" : "imported", animeEntries: entries.length };
+  };
+  try {
+    if (film.forceMalId) return await asAnime([Number(film.forceMalId)]);
+    // Relance d'un titre déjà rangé dans Animes : on met juste l'entrée à jour.
+    if (reuse?.type === "anime") {
+      await upsertImportedEntry(env.DB, userId, reuse.mediaId, "anime", {
+        status: film.status,
+        rating: starsToTen(film.rating),
+        review: lastReview?.review ?? null,
+        isFavorite: film.liked,
+        currentEpisode: null,
+        currentChapter: null,
+        startedAt: null,
+        completedAt: film.status === "completed" ? (last?.watchedDate ?? film.addedDate) : null,
+        addedAt: letterboxdAddedDate(film),
+      });
+      return { key: film.key, label: `${label} → Animes`, status: "updated", animeEntries: 1 };
+    }
+  } catch (error) {
+    return { key: film.key, label, status: "error", message: errorMessage(error) };
+  }
+  // (Sinon, fiche TMDB : film ou série.)
   const type = (reuse?.type ?? film.forceType ?? film.typeHint ?? "movie") as "movie" | "tv";
+  // Une série Letterboxd est presque toujours un épisode (« Sherlock: The Great Game ») : pas rangée dans Animes.
+  const routeAnime = !film.keepTmdb && !(source === "letterboxd" && type === "tv");
   try {
     let mediaId = reuse?.mediaId;
     let title = label;
     let tmdbId: string | undefined = film.forceTmdbId;
     let candidates: MatchCandidate[] = [];
+    let matchHit: TmdbMovieHit | null = null;
 
     if (mediaId === undefined) {
       if (!tmdbId) {
@@ -157,6 +214,34 @@ export async function importLetterboxdFilm(
           return { key: film.key, label, status: hits.length > 0 ? "ambiguous" : "not_found", candidates };
         }
         tmdbId = String(outcome.match.id);
+        matchHit = outcome.match;
+      }
+      if (routeAnime) {
+        const malIds = await malIdsForTmdb(env.DB, type, tmdbId);
+        if (malIds.length > 0) return await asAnime(malIds);
+        // Pas dans la correspondance, mais ça y ressemble : à vérifier (anime MyAnimeList, ou garder la fiche TMDB).
+        const anime = matchHit
+          ? looksAnime(matchHit.genre_ids ?? [], matchHit.original_language, matchHit.origin_country ?? [])
+          : await tmdbLooksAnime(env.TMDB_API_TOKEN, type, tmdbId);
+        if (anime) {
+          const found = await searchMal(env.MAL_CLIENT_ID, "anime", film.name).catch(() => []);
+          return {
+            key: film.key,
+            label,
+            status: "ambiguous",
+            animeCheck: true,
+            tmdbId,
+            tmdbType: type,
+            candidates: found.slice(0, 6).map((r) => ({
+              tmdbId: r.externalId,
+              mediaType: "anime",
+              title: r.title,
+              originalTitle: r.originalTitle,
+              year: r.year,
+              posterUrl: r.posterUrl,
+            })),
+          };
+        }
       }
       const details = await getTmdbDetails(env.TMDB_API_TOKEN, type, tmdbId);
       mediaId = await upsertMedia(env.DB, details);
@@ -185,8 +270,6 @@ export async function importLetterboxdFilm(
     await saveImportLink(env.DB, source, linkKey, mediaId);
     if (film.uri) await setExternalLinkIfAbsent(env.DB, mediaId, "letterboxd", film.uri);
 
-    const last = latest(film.watches);
-    const lastReview = latest(film.watches.filter((w) => w.review));
     const entryId = await upsertImportedEntry(env.DB, userId, mediaId, type, {
       status: film.status,
       rating: starsToTen(film.rating),

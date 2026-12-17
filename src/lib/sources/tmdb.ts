@@ -83,6 +83,10 @@ export interface TmdbMovieHit {
   original_title: string;
   release_date?: string;
   poster_path?: string | null;
+  /** Pour reconnaître un anime à l'import (genre Animation + japonais). */
+  original_language?: string;
+  genre_ids?: number[];
+  origin_country?: string[];
 }
 
 /**
@@ -108,12 +112,28 @@ export async function searchTmdbMovieHits(
 export async function searchTmdbTvHits(token: string, query: string, year: number | null, language = "fr-FR"): Promise<TmdbMovieHit[]> {
   const params: Record<string, string> = { query, include_adult: "false", language };
   if (year) params.first_air_date_year = String(year);
-  const data = await tmdb<{ results: { id: number; name: string; original_name: string; first_air_date?: string; poster_path?: string | null }[] }>(
-    token,
-    "/search/tv",
-    params,
-  );
-  return data.results.map((r) => ({ id: r.id, title: r.name, original_title: r.original_name, release_date: r.first_air_date, poster_path: r.poster_path }));
+  const data = await tmdb<{
+    results: {
+      id: number;
+      name: string;
+      original_name: string;
+      first_air_date?: string;
+      poster_path?: string | null;
+      original_language?: string;
+      genre_ids?: number[];
+      origin_country?: string[];
+    }[];
+  }>(token, "/search/tv", params);
+  return data.results.map((r) => ({
+    id: r.id,
+    title: r.name,
+    original_title: r.original_name,
+    release_date: r.first_air_date,
+    poster_path: r.poster_path,
+    original_language: r.original_language,
+    genre_ids: r.genre_ids,
+    origin_country: r.origin_country,
+  }));
 }
 
 export const tmdbPosterUrl = poster;

@@ -1,5 +1,5 @@
-// Construit le SQL de la table anime_episode_map (migration 0037) depuis AniBridge mappings (licence MIT,
-// https://github.com/anibridge/anibridge-mappings) : seulement les liens MyAnimeList → saison TMDB.
+// Construit le SQL des tables anime_episode_map (migration 0037) et anime_movie_map (0038) depuis AniBridge mappings
+// (licence MIT, https://github.com/anibridge/anibridge-mappings) : seulement les liens MyAnimeList → saison ou film TMDB.
 // Usage : node scripts/episodes-animes/build.mjs sortie.sql [mappings.json local]
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -48,11 +48,22 @@ export function rowsFor(mal, targets) {
   return rows;
 }
 
+/** Films TMDB d'une source MAL. */
+export function moviesFor(mal, targets) {
+  return Object.keys(targets).flatMap((descriptor) => {
+    const d = /^tmdb_movie:(\d+)$/.exec(descriptor);
+    return d ? [{ mal, tmdb: Number(d[1]) }] : [];
+  });
+}
+
 export function buildSql(mappings) {
   const rows = [];
+  const movies = new Map();
   for (const [key, targets] of Object.entries(mappings)) {
     const m = /^mal:(\d+)$/.exec(key);
-    if (m) rows.push(...rowsFor(Number(m[1]), targets));
+    if (!m) continue;
+    rows.push(...rowsFor(Number(m[1]), targets));
+    for (const movie of moviesFor(Number(m[1]), targets)) movies.set(`${movie.tmdb}:${movie.mal}`, movie);
   }
   const seen = new Set();
   const unique = rows.filter((r) => {
@@ -67,17 +78,23 @@ export function buildSql(mappings) {
       .join(",");
     lines.push(`INSERT INTO anime_episode_map (mal_id, tmdb_id, tmdb_season, mal_from, mal_to, tmdb_from) VALUES ${values};`);
   }
-  return { sql: lines.join("\n") + "\n", count: unique.length };
+  lines.push("DELETE FROM anime_movie_map;");
+  const films = [...movies.values()];
+  for (let i = 0; i < films.length; i += 400) {
+    const values = films.slice(i, i + 400).map((r) => `(${r.tmdb},${r.mal})`).join(",");
+    lines.push(`INSERT INTO anime_movie_map (tmdb_id, mal_id) VALUES ${values};`);
+  }
+  return { sql: lines.join("\n") + "\n", count: unique.length, movies: films.length };
 }
 
 async function main() {
   const [out, local] = process.argv.slice(2);
   if (!out) throw new Error("Usage : node scripts/episodes-animes/build.mjs sortie.sql [mappings.json]");
   const text = local ? readFileSync(local, "utf8") : await (await fetch(URL)).text();
-  const { sql, count } = buildSql(JSON.parse(text));
+  const { sql, count, movies } = buildSql(JSON.parse(text));
   if (count < 1000) throw new Error(`Seulement ${count} correspondances : fichier source suspect, rien n'est écrit.`);
   writeFileSync(out, sql);
-  console.log(`${count} correspondances écrites dans ${out}`);
+  console.log(`${count} correspondances d'épisodes et ${movies} films écrits dans ${out}`);
 }
 
 // Lancé en ligne de commande (et pas importé par un test).

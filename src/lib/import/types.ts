@@ -51,6 +51,10 @@ export interface LetterboxdFilm {
   allowMerge?: boolean;
   /** JustWatch : film ou série, d'après la carte (une série n'a pas de bouton « Vu »). */
   typeHint?: "movie" | "tv";
+  /** Écran de validation : c'est cet anime MyAnimeList (v1.1). */
+  forceMalId?: string;
+  /** Écran de validation : ça ressemble à un anime, mais on garde la fiche TMDB (série ou film). */
+  keepTmdb?: boolean;
 }
 
 /** Clé d'une entrée Letterboxd dans import_links : lien du film, ou clé construite pour les orphelins. */
@@ -140,8 +144,9 @@ export type ImportRequest =
 // ---------- Réponse ----------
 
 export interface MatchCandidate {
+  /** Identifiant TMDB, ou MyAnimeList quand mediaType = "anime". */
   tmdbId: string;
-  mediaType: "movie" | "tv";
+  mediaType: "movie" | "tv" | "anime";
   title: string;
   originalTitle: string | null;
   year: number | null;
@@ -164,6 +169,10 @@ export interface ImportItemResult {
   /** Fiche TMDB retenue (ou en conflit). */
   tmdbId?: string;
   tmdbType?: "movie" | "tv";
+  /** Ça ressemble à un anime absent de la correspondance MAL ↔ TMDB : candidats MAL à choisir, ou garder la fiche TMDB. */
+  animeCheck?: boolean;
+  /** Rangé dans Animes : nombre d'entrées MAL créées ou complétées. */
+  animeEntries?: number;
   /** Conflit : clé de l'autre entrée Letterboxd déjà associée à cette fiche. */
   conflictWith?: string;
   /** League of Comic Geeks : séries Comic Vine proposées, et série retenue. */
