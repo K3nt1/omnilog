@@ -25,6 +25,8 @@ export interface CurrentUser {
   seenVersion: string | null;
   /** Couleur de l'icône de l'app et de l'onglet (migration 0035). */
   appIcon: AppIcon;
+  /** Version de sa photo de profil (migration 0036) ; null : pas de photo. */
+  avatarVersion: number | null;
 }
 
 /** Les deux versions de l'icône (fond bleu nuit ou crème). */

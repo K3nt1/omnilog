@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DeleteAccount } from "@/components/account/DeleteAccount";
+import { PhotoForm } from "@/components/account/PhotoForm";
 import { UsernameForm } from "@/components/account/UsernameForm";
 import { SectionCard } from "@/components/SectionCard";
 import { ChaleurPage } from "@/components/ambiance/Chaleur";
@@ -18,14 +19,19 @@ export default async function AccountPage() {
     <ChaleurPage width="max-w-5xl">
       <div className="monter space-y-4 pt-2">
         <h1 className="font-display text-5xl font-black leading-none sm:text-6xl">Profil</h1>
-        {user.username && <ProfileTabs username={user.username} active="reglages" />}
-        <p className="text-white/70">Ton pseudo, tes données, et la porte de sortie si un jour tu veux partir.</p>
+        {user.username && <ProfileTabs active="reglages" />}
+        <p className="text-white/70">Ton pseudo, ta photo, tes données, et la porte de sortie si un jour tu veux partir.</p>
       </div>
       <div className="monter grid grid-cols-1 items-start gap-4 lg:grid-cols-2" style={{ animationDelay: "0.1s" }}>
       <SectionCard title="Pseudo">
         <UsernameForm current={user.username} />
         <p className="text-xs text-white/50">Connecté avec {user.email} (visible de toi seul).</p>
       </SectionCard>
+      {user.username && (
+        <SectionCard title="Photo de profil">
+          <PhotoForm username={user.username} photo={user.avatarVersion} />
+        </SectionCard>
+      )}
       <SectionCard title="Mes données">
         <p className="text-sm text-white/70">Toute ta bibliothèque, ton journal, tes critiques, tes rappels et tes réglages, dans un fichier JSON.</p>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- téléchargement d'un fichier, pas une page */}
