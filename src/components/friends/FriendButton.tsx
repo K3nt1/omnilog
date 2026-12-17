@@ -7,7 +7,8 @@ import type { Relation } from "@/lib/friends-shared";
 const btn = "inline-flex min-h-10 items-center rounded-full px-4 text-sm font-bold disabled:opacity-50";
 
 /** Boutons d'amitié selon le lien : demander, accepter / refuser, annuler, retirer. */
-export function FriendButton({ username, relation }: { username: string; relation: Relation }) {
+/** `showStatus` : « Demande envoyée » à côté du bouton (false là où la ligne l'affiche déjà, comme sur la page Amis). */
+export function FriendButton({ username, relation, showStatus = true }: { username: string; relation: Relation; showStatus?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +54,7 @@ export function FriendButton({ username, relation }: { username: string; relatio
       )}
       {relation === "sent" && (
         <>
-          <span className="text-xs text-white/50">Demande envoyée</span>
+          {showStatus && <span className="text-xs text-white/50">Demande envoyée</span>}
           <button type="button" disabled={busy} onClick={() => act("remove")} className={`${btn} border border-white/25 hover:border-white/50`}>
             Annuler
           </button>

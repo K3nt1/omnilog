@@ -16,7 +16,16 @@ export interface ReleaseNotes {
 /** De la plus récente à la plus ancienne. */
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: "1.0.1",
+    correctifs: [
+      "Sur téléphone, la fenêtre « Affiche et image de fond » d'une fiche n'est plus coupée par la barre du bas : ses boutons sont de nouveau visibles.",
+      "Page Amis : « Demande envoyée » ne chevauche plus « Membre d'Omnilog ».",
+      "Aujourd'hui : « Rappels du jour » se coupe proprement sur téléphone.",
+    ],
+  },
+  {
     version: "1.0.0",
+    date: "2026-12-15",
     intro: "Omnilog passe en 1.0 : un tout nouveau look, page par page, et de quoi mieux parler de ce que tu regardes.",
     ajouts: [
       "Chaque page a maintenant son ambiance : éphéméride pour Aujourd'hui et le Calendrier, vidéoclub pour la Bibliothèque, salle de ciné, salon TV, ruelle de nuit, planche de manga, pop art et salle d'arcade pour les types, réveillon pour le Bilan, et une ambiance chaleureuse pour les Amis.",

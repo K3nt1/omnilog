@@ -108,7 +108,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="font-display text-2xl font-semibold">Rappels du jour</h2>
+          <h2 className="font-display text-2xl font-semibold">Rappels du&nbsp;jour</h2>
           <Link href="/reglages" className="text-sm text-white/60 hover:text-white">
             Gérer les rappels →
           </Link>

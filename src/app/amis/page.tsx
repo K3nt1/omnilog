@@ -35,14 +35,21 @@ const since = (date: string | null) =>
 
 function PersonRow({ person }: { person: Person }) {
   const friendsSince = person.relation === "friend" ? since(person.since) : null;
+  const status = friendsSince
+    ? `Amis depuis ${friendsSince}`
+    : person.relation === "sent"
+      ? "Demande envoyée"
+      : person.relation === "received"
+        ? "Veut être ton ami"
+        : "Membre d'Omnilog";
   return (
     <li className="flex flex-wrap items-center gap-3 border-b border-dashed border-white/20 py-2.5 last:border-0">
       <Avatar username={person.username} />
       <div className="min-w-0 flex-1">
         <Handwritten username={person.username} />
-        <p className="mt-0.5 text-xs text-white/60">{friendsSince ? `Amis depuis ${friendsSince}` : "Membre d'Omnilog"}</p>
+        <p className="mt-0.5 text-xs text-white/60">{status}</p>
       </div>
-      <FriendButton username={person.username} relation={person.relation} />
+      <FriendButton username={person.username} relation={person.relation} showStatus={false} />
     </li>
   );
 }
