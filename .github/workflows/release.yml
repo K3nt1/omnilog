@@ -55,6 +55,14 @@ jobs:
       - name: Migrations D1 (production)
         run: npx wrangler d1 migrations apply DB --remote --env=""
 
+      # Correspondance des épisodes d'animes (table de la migration 0037), sans attendre le lundi suivant.
+      # Best effort : une source indisponible ne bloque pas la release (l'Action « Épisodes des animes » rattrapera).
+      - name: Épisodes des animes (production)
+        continue-on-error: true
+        run: |
+          node scripts/episodes-animes/build.mjs episodes-animes.sql
+          npx wrangler d1 execute DB --remote --env="" --file episodes-animes.sql --yes
+
       - name: Build et déploiement
         run: |
           npx opennextjs-cloudflare build

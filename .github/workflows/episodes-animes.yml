@@ -46,5 +46,19 @@ jobs:
       - name: Staging
         run: npx wrangler d1 execute DB --remote --env staging --file episodes-animes.sql --yes
 
+      # Avant la release qui apporte la migration 0037, la table n'existe pas encore en production : on passe son tour
+      # (le workflow de release la remplit juste après les migrations).
+      - name: Table présente en production ?
+        id: prod
+        run: |
+          if npx wrangler d1 execute DB --remote --env="" --json \
+               --command "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'anime_episode_map'" | grep -q anime_episode_map; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Table anime_episode_map absente en production (migration 0037 pas encore déployée) : production ignorée."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Production
+        if: steps.prod.outputs.ready == 'true'
         run: npx wrangler d1 execute DB --remote --env="" --file episodes-animes.sql --yes
