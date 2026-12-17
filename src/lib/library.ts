@@ -363,7 +363,7 @@ export async function upsertImportedEntry(
 }
 
 export interface ImportedLog {
-  kind: "movie" | "episode" | "chapter" | "session";
+  kind: "movie" | "episode" | "chapter" | "session" | "complete";
   rating: number | null;
   review: string | null;
   tags: string[];
