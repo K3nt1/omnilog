@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/K3nt1/omnilog/compare/v1.0.0...v1.0.1) (2026-12-17)
+
+
+### 🐛 Corrections
+
+* **interface:** fenêtre de fond coupée sur téléphone, statut d'ami en double, « Rappels du jour » ([#181](https://github.com/K3nt1/omnilog/issues/181)) ([6ee8a10](https://github.com/K3nt1/omnilog/commit/6ee8a1014ac34974d6d48ab578e0a2193dde3b53))
+
 ## [1.0.0](https://github.com/K3nt1/omnilog/compare/v0.15.0...v1.0.0) (2026-12-15)
 
 
