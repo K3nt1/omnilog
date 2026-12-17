@@ -6,8 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { TYPE_LABELS, TYPE_SLUGS } from "@/lib/labels";
 import { MEDIA_TYPES, type MediaType } from "@/lib/types";
-import { profileHref } from "@/lib/friends-shared";
 import { toneOf } from "./ambiance/Chaleur";
+import { avatarUrl } from "@/lib/avatar";
 
 const TYPE_ICONS: Record<MediaType, string> = { movie: "🎬", tv: "📺", anime: "🌸", manga: "📖", game: "🎮", comic: "🦇" };
 const TYPE_LINKS = MEDIA_TYPES.map((t) => ({ type: t, href: `/${TYPE_SLUGS[t]}`, label: TYPE_LABELS[t], icon: TYPE_ICONS[t] }));
@@ -81,9 +81,25 @@ const Badge = ({ count, label = "nouveautés" }: { count: number; label?: string
  * Téléphone : logo en haut, barre d'onglets en bas (Aujourd'hui, Bibliothèque, Rechercher, Calendrier, Plus).
  */
 /** Bouton Profil : un rond à ton initiale, dans ta teinte ; il ouvre ton profil tel que tes amis le voient. */
-function ProfileButton({ username, active }: { username: string | null; active: boolean }) {
+function ProfileButton({ username, photo, active }: { username: string | null; photo: number | null; active: boolean }) {
   if (!username) return null;
   const tone = toneOf(username);
+  if (photo) {
+    return (
+      <Link
+        href="/profil"
+        aria-label="Mon profil"
+        title="Mon profil"
+        data-tour="profil"
+        aria-current={active ? "page" : undefined}
+        className={`block h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 ${active ? "ring-2 ring-white/70 ring-offset-2 ring-offset-black" : "hover:opacity-85"}`}
+        style={{ borderColor: tone }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- petite image servie par l'app */}
+        <img src={avatarUrl(username, photo)} alt="" width={36} height={36} className="h-full w-full object-cover" />
+      </Link>
+    );
+  }
   return (
     <Link
       href="/profil"
@@ -99,9 +115,8 @@ function ProfileButton({ username, active }: { username: string | null; active: 
   );
 }
 
-export function Nav({ version, username }: { version: string; username: string | null }) {
+export function Nav({ version, username, photo = null }: { version: string; username: string | null; photo?: number | null }) {
   const pathname = usePathname();
-  const isSelfProfile = username !== null && decodeURIComponent(pathname) === decodeURIComponent(profileHref(username));
   const router = useRouter();
   const { count: newsCount, friends: friendRequests } = useNewsCount(pathname);
   const [menu, toggleMenu] = useMenus(pathname);
@@ -206,7 +221,10 @@ export function Nav({ version, username }: { version: string; username: string |
                 className="h-10 w-56 rounded-full border border-white/20 bg-black/50 px-4 text-sm outline-none placeholder:text-white/50 focus:border-white/45 lg:w-72"
               />
             </form>
-            <ProfileButton username={username} active={isActive("/profil") || isSelfProfile} />
+            {/* De l'air autour du bouton Profil : son contour allumé ne touche ni la recherche ni ⚙. */}
+            <div className="mx-2">
+              <ProfileButton username={username} photo={photo} active={isActive("/profil")} />
+            </div>
             <div data-menu="tools" className="relative">
               <button
                 type="button"
@@ -237,9 +255,9 @@ export function Nav({ version, username }: { version: string; username: string |
           </div>
           {/* Téléphone : le bouton Profil, juste à gauche du thème (sur ordinateur, il est entre la recherche et ⚙). */}
           <div className="ml-auto md:hidden">
-            <ProfileButton username={username} active={isActive("/profil") || isSelfProfile} />
+            <ProfileButton username={username} photo={photo} active={isActive("/profil")} />
           </div>
-          <div data-tour="theme" className="pl-2 md:ml-2">
+          <div data-tour="theme" className="pl-3 md:pl-2">
             <ThemeButton />
           </div>
         </nav>
