@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { TYPE_LABELS, TYPE_SLUGS } from "@/lib/labels";
 import { MEDIA_TYPES, type MediaType } from "@/lib/types";
+import { profileHref } from "@/lib/friends-shared";
+import { toneOf } from "./ambiance/Chaleur";
 
 const TYPE_ICONS: Record<MediaType, string> = { movie: "🎬", tv: "📺", anime: "🌸", manga: "📖", game: "🎮", comic: "🦇" };
 const TYPE_LINKS = MEDIA_TYPES.map((t) => ({ type: t, href: `/${TYPE_SLUGS[t]}`, label: TYPE_LABELS[t], icon: TYPE_ICONS[t] }));
@@ -15,7 +17,6 @@ const TOOLS = [
   { href: "/bilan", label: "Bilan", icon: "🎁" },
   { href: "/import", label: "Importer", icon: "⬇" },
   { href: "/reglages", label: "Réglages", icon: "⚙" },
-  { href: "/compte", label: "Mon compte", icon: "👤" },
 ];
 
 /** Nouveautés pas encore vues et demandes d'amis reçues, relues à chaque changement de page et après « Vu » (événement de useAction). */
@@ -79,8 +80,28 @@ const Badge = ({ count, label = "nouveautés" }: { count: number; label?: string
  * Navigation. Ordinateur : barre en haut (Aujourd'hui, Bibliothèque ▾ avec chaque type, Calendrier, recherche, roue).
  * Téléphone : logo en haut, barre d'onglets en bas (Aujourd'hui, Bibliothèque, Rechercher, Calendrier, Plus).
  */
-export function Nav({ version }: { version: string }) {
+/** Bouton Profil : un rond à ton initiale, dans ta teinte ; il ouvre ton profil tel que tes amis le voient. */
+function ProfileButton({ username, active }: { username: string | null; active: boolean }) {
+  if (!username) return null;
+  const tone = toneOf(username);
+  return (
+    <Link
+      href="/profil"
+      aria-label="Mon profil"
+      title="Mon profil"
+      data-tour="profil"
+      aria-current={active ? "page" : undefined}
+      className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 text-sm font-black ${active ? "ring-2 ring-white/70 ring-offset-2 ring-offset-black" : "hover:opacity-85"}`}
+      style={{ color: tone, borderColor: tone, background: `color-mix(in srgb, ${tone} 26%, var(--paper-2))` }}
+    >
+      {username.slice(0, 1).toUpperCase()}
+    </Link>
+  );
+}
+
+export function Nav({ version, username }: { version: string; username: string | null }) {
   const pathname = usePathname();
+  const isSelfProfile = username !== null && decodeURIComponent(pathname) === decodeURIComponent(profileHref(username));
   const router = useRouter();
   const { count: newsCount, friends: friendRequests } = useNewsCount(pathname);
   const [menu, toggleMenu] = useMenus(pathname);
@@ -185,6 +206,7 @@ export function Nav({ version }: { version: string }) {
                 className="h-10 w-56 rounded-full border border-white/20 bg-black/50 px-4 text-sm outline-none placeholder:text-white/50 focus:border-white/45 lg:w-72"
               />
             </form>
+            <ProfileButton username={username} active={isActive("/profil") || isSelfProfile} />
             <div data-menu="tools" className="relative">
               <button
                 type="button"
@@ -213,7 +235,11 @@ export function Nav({ version }: { version: string }) {
               )}
             </div>
           </div>
-          <div data-tour="theme" className="ml-auto pl-2 md:ml-2">
+          {/* Téléphone : le bouton Profil, juste à gauche du thème (sur ordinateur, il est entre la recherche et ⚙). */}
+          <div className="ml-auto md:hidden">
+            <ProfileButton username={username} active={isActive("/profil") || isSelfProfile} />
+          </div>
+          <div data-tour="theme" className="pl-2 md:ml-2">
             <ThemeButton />
           </div>
         </nav>

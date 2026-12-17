@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar, ChaleurPage, Label, Panel, warmChip } from "@/components/ambiance/Chaleur";
+import { ProfileTabs } from "@/components/friends/ProfileTabs";
 import { CommentThread } from "@/components/friends/CommentThread";
 import { FriendButton } from "@/components/friends/FriendButton";
 import { MediaCard } from "@/components/MediaCard";
@@ -321,6 +322,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   );
   return (
     <ChaleurPage width="max-w-7xl">
+      {self && <ProfileTabs username={member.username} active="profil" />}
       {header(links)}
 
       {(focus.length > 0 || MEDIA_TYPES.some((t) => (tops[t]?.length ?? 0) > 0)) && (

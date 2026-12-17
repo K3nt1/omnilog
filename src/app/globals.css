@@ -11,6 +11,12 @@
 	--paper-3: #404040;
 	--ink: #ffffff;
 	--accent: #38bdf8;
+	/* Teintes des membres (initiales, bouton Profil) ; l'ambiance « chaleur » a les siennes. */
+	--tone-0: #ef8a5f;
+	--tone-1: #9cc7a3;
+	--tone-2: #e8b85a;
+	--tone-3: #b9a0e6;
+	--tone-4: #7fc0d6;
 	color-scheme: dark;
 }
 
@@ -21,6 +27,11 @@
 	--paper-3: #d6d6d1;
 	--ink: #111114;
 	--accent: #0369a1;
+	--tone-0: #c2542d;
+	--tone-1: #4f7656;
+	--tone-2: #a8741a;
+	--tone-3: #8a6bb8;
+	--tone-4: #3f7f96;
 	color-scheme: light;
 	--color-sky-100: oklch(44.3% 0.11 240.79);
 	--color-sky-200: oklch(50% 0.134 242.749);
@@ -52,6 +63,12 @@
 		--paper-2: #ffffff;
 		--paper-3: #d6d6d1;
 		--ink: #111114;
+		--accent: #0369a1;
+		--tone-0: #c2542d;
+		--tone-1: #4f7656;
+		--tone-2: #a8741a;
+		--tone-3: #8a6bb8;
+		--tone-4: #3f7f96;
 		color-scheme: light;
 		--color-sky-100: oklch(44.3% 0.11 240.79);
 		--color-sky-200: oklch(50% 0.134 242.749);
