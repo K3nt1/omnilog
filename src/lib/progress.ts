@@ -173,7 +173,8 @@ interface Plan {
   /** L'œuvre vient d'être terminée (pour passer au film suivant de la saga, à la saison suivante d'un anime…). */
   completed?: boolean;
   /** Épisodes sautés à cocher aussi (de la position actuelle jusqu'à l'épisode coché), à la même date. */
-  bulkEpisodes?: { season: number; episode: number; at: string }[];
+  /** Épisodes sautés à cocher d'un coup (season null : anime, numéroté comme sur MyAnimeList). */
+  bulkEpisodes?: { season: number | null; episode: number; at: string }[];
 }
 
 /** Lecture d'un chapitre (manga) ou d'un numéro (comic). */
@@ -249,6 +250,38 @@ export function planAction(
     dropFocus: true,
     completed: true,
   });
+
+  /**
+   * Anime : un épisode coché dans la liste (numéroté comme sur MyAnimeList). Comme pour les séries : à la position ou
+   * après, on avance juste après lui et les épisodes sautés sont cochés aussi ; plus ancien, simple visionnage au journal.
+   */
+  const markAnimeEpisode = (a: Extract<ProgressAction, { kind: "markEpisode" }>): Plan => {
+    if (a.episode < 1 || (entry.total_episodes && a.episode > entry.total_episodes)) throw new ProgressError("Épisode invalide.");
+    const log = {
+      kind: "episode",
+      episode: a.episode,
+      at: loggedAt(a.date),
+      rating: a.rating ?? null,
+      review: a.review?.trim() || null,
+      spoiler: a.spoiler === true,
+    };
+    const current = entry.current_episode ?? 1;
+    if (a.episode < current || entry.status === "completed") {
+      const status = entry.status === "planned" ? progressing : {};
+      return { set: status, logs: [log], takeFocus: entry.status === "planned" && autoFocus };
+    }
+    const skipped = Array.from({ length: Math.min(a.episode - current, 5000) }, (_, i) => ({ season: null, episode: current + i, at: log.at }));
+    if (entry.total_episodes && a.episode >= entry.total_episodes) {
+      const done = complete(a.date);
+      return { ...done, set: { ...done.set, current_episode: a.episode }, logs: [log, ...done.logs], bulkEpisodes: skipped };
+    }
+    return {
+      set: { ...progressing, current_episode: a.episode + 1, pause_seconds: null },
+      logs: [log],
+      takeFocus: autoFocus,
+      bulkEpisodes: skipped,
+    };
+  };
 
   switch (action.kind) {
     case "pause": {
@@ -406,7 +439,8 @@ export function planAction(
       return complete(action.date, { rating: action.rating ?? null, review: action.review?.trim() || null, spoiler: action.spoiler === true });
 
     case "markEpisode": {
-      if (entry.media_type !== "tv") throw new ProgressError("Seuls les épisodes de séries se cochent un par un.");
+      if (entry.media_type === "anime") return markAnimeEpisode(action);
+      if (entry.media_type !== "tv") throw new ProgressError("Seuls les épisodes de séries et d'animes se cochent un par un.");
       if (action.season < 0 || action.episode < 1) throw new ProgressError("Épisode invalide.");
       const log = {
         kind: "episode",
@@ -560,7 +594,7 @@ export async function recordProgress(db: D1Database, userId: UserId, entryId: nu
              SELECT ?1, 'episode', json_extract(value, '$[0]'), json_extract(value, '$[1]'), ?2, ?3, ?5
              FROM json_each(?4)
              WHERE NOT EXISTS (SELECT 1 FROM progress_log p WHERE p.entry_id = ?1 AND p.kind = 'episode'
-                               AND p.season = json_extract(value, '$[0]') AND p.episode = json_extract(value, '$[1]'))`,
+                               AND p.season IS json_extract(value, '$[0]') AND p.episode = json_extract(value, '$[1]'))`,
           )
           .bind(entryId, plan.bulkEpisodes[0].at, undo, JSON.stringify(plan.bulkEpisodes.map((e) => [e.season, e.episode])), undated ? 1 : 0),
       );
