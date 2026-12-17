@@ -6,7 +6,7 @@ import { Avatar, ChaleurPage, Garland, Handwritten, Label, Panel, TILTS, warmChi
 import { FriendButton } from "@/components/friends/FriendButton";
 import { getFeed } from "@/lib/activity";
 import { listPeople, type Person } from "@/lib/friends";
-import { profileHref, type Relation } from "@/lib/friends-shared";
+import type { Relation } from "@/lib/friends-shared";
 import { TYPE_LABELS, TYPE_SLUGS, typeFromSlug } from "@/lib/labels";
 import { getSettings } from "@/lib/settings";
 import { MEDIA_TYPES } from "@/lib/types";
@@ -144,9 +144,6 @@ export default async function FriendsPage({ searchParams }: Props) {
             </p>
           )}
           <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold">
-            <Link href={profileHref(me.username ?? "")} className="text-accent hover:underline">
-              Mon profil, vu par mes amis
-            </Link>
             <Link href="/reglages" className="text-white/60 hover:text-white">
               Ce que je partage
             </Link>

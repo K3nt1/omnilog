@@ -150,7 +150,7 @@ export default async function RootLayout({
 			</head>
 			<body className={`min-h-screen overflow-x-clip bg-neutral-950 pb-[calc(4rem+env(safe-area-inset-bottom))] text-white antialiased md:pb-0`}>
 				<AppSetup />
-				<Nav version={APP_VERSION} />
+				<Nav version={APP_VERSION} username={user?.username ?? null} />
 				{user && <WhatsNew unseen={unseen} latest={RELEASE_NOTES[0] ?? null} />}
 				{children}
 				<footer className="space-x-3 px-4 pb-6 pt-10 text-center text-xs text-white/30">
