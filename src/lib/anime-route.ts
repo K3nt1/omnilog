@@ -30,6 +30,15 @@ export async function malIdsForTmdb(db: D1Database, type: "movie" | "tv", tmdbId
   return results.map((r) => r.mal_id);
 }
 
+/** Tu as remis cette fiche TMDB hors d'Animes (« Changer de type ») : elle n'y est plus rangée automatiquement. */
+export async function isOptedOut(db: D1Database, userId: UserId, type: "movie" | "tv", tmdbId: string | number): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 AS ok FROM anime_optouts WHERE user_id = ? AND tmdb_type = ? AND tmdb_id = ?")
+    .bind(userId, type, Number(tmdbId))
+    .first<{ ok: number }>();
+  return row !== null;
+}
+
 /** Œuvre japonaise : langue originale japonaise, ou pays d'origine Japon. */
 export const isJapanese = (language: string | null | undefined, countries: string[] = []) => language === "ja" || countries.includes("JP");
 
@@ -68,9 +77,11 @@ export async function tmdbLooksAnime(env: CloudflareEnv, type: "movie" | "tv", t
  * Entrées MAL d'une fiche TMDB à ranger dans Animes : celles de la correspondance, seulement si l'œuvre est japonaise.
  * MyAnimeList référence aussi des animations chinoises (donghua : Ne Zha…) ou coréennes, qui restent en Films / Séries.
  */
-export async function animeMalIds(env: CloudflareEnv, type: "movie" | "tv", tmdbId: string | number): Promise<number[]> {
+export async function animeMalIds(env: CloudflareEnv, type: "movie" | "tv", tmdbId: string | number, userId?: UserId): Promise<number[]> {
   const ids = await malIdsForTmdb(env.DB, type, tmdbId);
   if (ids.length === 0) return [];
+  // « Changer de type » : tu as dit que ce n'est pas un anime (migration 0041).
+  if (userId !== undefined && (await isOptedOut(env.DB, userId, type, tmdbId))) return [];
   const o = await tmdbOrigin(env, type, tmdbId);
   return isJapanese(o.language, o.countries) ? ids : [];
 }
