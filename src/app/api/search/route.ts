@@ -1,10 +1,13 @@
-// GET /api/search?q=dune&types=movie,tv,anime,manga,game
+// GET /api/search?q=dune&types=movie,tv,anime,manga,game[&page=2]
+// page > 1 : « Voir plus » d'un groupe (le client ne demande alors que ce type). Page 1 avec peu de résultats :
+// suggestion « Tu voulais dire… ? ».
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { findLibraryStatuses } from "@/lib/library";
 import { searchManualWorks } from "@/lib/manual";
 import { getSettings } from "@/lib/settings";
 import { searchAll } from "@/lib/sources";
+import { suggestTitle, SUGGEST_BELOW } from "@/lib/search-suggest";
 import { isMediaType, MEDIA_TYPES, type MediaType } from "@/lib/types";
 import { requireUser } from "@/lib/auth";
 import { withUsage } from "@/lib/api-usage";
@@ -33,12 +36,21 @@ export async function GET(request: NextRequest) {
     const { searchAdult } = await getSettings(env.DB, userId);
     const types = parseTypes(request.nextUrl.searchParams.get("types"));
     // « Séries » sans « Animes » : les animes (MyAnimeList) sont cherchés aussi et rangés parmi les séries.
-    const seriesAnime = types.has("tv") && !types.has("anime");
+    // (« Voir plus » des séries quand Animes est coché aussi : sansAnimes=1, ils ont leur propre « Voir plus ».)
+    const seriesAnime = types.has("tv") && !types.has("anime") && request.nextUrl.searchParams.get("sansAnimes") !== "1";
     const searched = seriesAnime ? new Set<MediaType>([...types, "anime"]) : types;
-    const [response, manual] = await Promise.all([searchAll(env, query, searched, searchAdult), searchManualWorks(env.DB, query, searched)]);
+    const rawPage = Number(request.nextUrl.searchParams.get("page") ?? 1);
+    const page = Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= 20 ? rawPage : 1;
+    const [response, manual] = await Promise.all([
+      searchAll(env, query, searched, searchAdult, page),
+      page === 1 ? searchManualWorks(env.DB, query, searched) : Promise.resolve([]),
+    ]);
     if (seriesAnime) for (const r of [...response.results, ...manual]) if (r.type === "anime") r.asSeries = true;
     // Œuvres ajoutées à la main (par toi ou un ami) : en tête, elles n'existent chez aucune source.
     response.results.unshift(...manual);
+
+    response.suggestion =
+      page === 1 && response.results.length < SUGGEST_BELOW ? await suggestTitle(env, query, searched).catch(() => null) : null;
 
     const statuses = await findLibraryStatuses(env.DB, userId, response.results);
     for (const result of response.results) {

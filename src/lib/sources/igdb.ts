@@ -67,13 +67,16 @@ interface IgdbSearchGame {
   genres?: { name: string }[];
 }
 
-export async function searchIgdb(env: IgdbCredentials, query: string): Promise<SearchResult[]> {
+/** Jeux par page de recherche. */
+export const IGDB_PAGE_SIZE = 20;
+
+export async function searchIgdb(env: IgdbCredentials, query: string, page = 1): Promise<{ results: SearchResult[]; more: boolean }> {
   const games = await igdb<IgdbSearchGame[]>(
     env,
     "games",
-    `search "${escapeQuery(query)}"; fields name, cover.image_id, first_release_date, genres.name; where version_parent = null; limit 12;`,
+    `search "${escapeQuery(query)}"; fields name, cover.image_id, first_release_date, genres.name; where version_parent = null; limit ${IGDB_PAGE_SIZE}; offset ${(page - 1) * IGDB_PAGE_SIZE};`,
   );
-  return games.map((game) => {
+  const results = games.map((game): SearchResult => {
     const externalId = String(game.id);
     return {
       key: resultKey("game", "igdb", externalId),
@@ -88,6 +91,7 @@ export async function searchIgdb(env: IgdbCredentials, query: string): Promise<S
       genres: [...new Set((game.genres ?? []).flatMap((g) => genreLabels(g.name)))],
     };
   });
+  return { results, more: games.length === IGDB_PAGE_SIZE };
 }
 
 /** Date de sortie IGDB : son format dit sa précision (jour, mois, trimestre, année, à déterminer). */

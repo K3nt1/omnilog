@@ -4,42 +4,63 @@ import { normalizeSearch } from "../search-text";
 import { COMICVINE_MIN_QUERY_LENGTH, getComicVineDetails, searchComicVine } from "./comicvine";
 import { SourceError } from "./http";
 import { gameSlugFromLink, getIgdbDetails, searchIgdb, searchIgdbLink } from "./igdb";
-import { getMalDetails, MAL_MIN_QUERY_LENGTH, searchMal } from "./mal";
-import { getTmdbDetails, searchTmdb } from "./tmdb";
+import { getMalDetails, MAL_MIN_QUERY_LENGTH, searchMalPage } from "./mal";
+import { getTmdbDetails, searchTmdbCollections, searchTmdbType, type SearchPage } from "./tmdb";
 import type { MediaDetails, MediaSource, MediaType, SearchResponse, SearchResult } from "../types";
 
-export async function searchAll(env: CloudflareEnv, query: string, types: Set<MediaType>, adult = false): Promise<SearchResponse> {
-  const tasks: { source: MediaSource; run: () => Promise<SearchResult[]> }[] = [];
+/** Lettres accentuées (« pokémon ») : certaines sources (MyAnimeList, IGDB) n'en tiennent pas compte de la même façon. */
+const hasAccents = (text: string) => /[\u0300-\u036f]/.test(text.normalize("NFD"));
+const withoutAccents = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC");
+
+/**
+ * Recherche dans les sources des types demandés, en parallèle. `page` : page suivante (« Voir plus »), la même pour
+ * chaque source interrogée ; `more` dit, par type, s'il en reste. Page 1 seulement : collections de films TMDB.
+ */
+export async function searchAll(env: CloudflareEnv, query: string, types: Set<MediaType>, adult = false, page = 1): Promise<SearchResponse> {
+  const tasks: { source: MediaSource; type: MediaType | null; run: (q: string) => Promise<SearchPage> }[] = [];
 
   // Lien de jeu Backloggd / IGDB collé : ce jeu-là seulement (les autres sources n'ont rien à y chercher).
   const slug = gameSlugFromLink(query);
   if (slug) {
-    tasks.push({ source: "igdb", run: () => searchIgdbLink(env, slug) });
+    tasks.push({ source: "igdb", type: null, run: async () => ({ results: await searchIgdbLink(env, slug), more: false }) });
   }
   const wanted: Set<MediaType> = slug ? new Set() : types;
 
-  if (wanted.has("movie") || wanted.has("tv")) {
-    tasks.push({ source: "tmdb", run: () => searchTmdb(env.TMDB_API_TOKEN, query, wanted) });
-  }
+  // Films et séries : une recherche TMDB dédiée à chacun (20 résultats chacune, sans les personnes).
+  if (wanted.has("movie")) tasks.push({ source: "tmdb", type: "movie", run: (q) => searchTmdbType(env.TMDB_API_TOKEN, q, "movie", page) });
+  if (wanted.has("tv")) tasks.push({ source: "tmdb", type: "tv", run: (q) => searchTmdbType(env.TMDB_API_TOKEN, q, "tv", page) });
   if (wanted.has("game")) {
-    tasks.push({ source: "igdb", run: () => searchIgdb(env, query) });
+    tasks.push({ source: "igdb", type: "game", run: (q) => searchIgdb(env, q, page) });
   }
   if (wanted.has("comic") && query.length >= COMICVINE_MIN_QUERY_LENGTH) {
-    tasks.push({ source: "comicvine", run: () => searchComicVine(env, query) });
+    tasks.push({ source: "comicvine", type: "comic", run: (q) => searchComicVine(env, q, page) });
   }
   if (query.length >= MAL_MIN_QUERY_LENGTH) {
-    if (wanted.has("anime")) tasks.push({ source: "mal", run: () => searchMal(env.MAL_CLIENT_ID, "anime", query, adult) });
-    if (wanted.has("manga")) tasks.push({ source: "mal", run: () => searchMal(env.MAL_CLIENT_ID, "manga", query, adult) });
+    if (wanted.has("anime")) tasks.push({ source: "mal", type: "anime", run: (q) => searchMalPage(env.MAL_CLIENT_ID, "anime", q, adult, page) });
+    if (wanted.has("manga")) tasks.push({ source: "mal", type: "manga", run: (q) => searchMalPage(env.MAL_CLIENT_ID, "manga", q, adult, page) });
   }
 
+  // Rien avec les accents (« pokémon ») : on réessaie sans (« pokemon »).
+  const runWithVariant = async (task: (typeof tasks)[number]): Promise<SearchPage> => {
+    const first = await task.run(query);
+    if (first.results.length > 0 || !hasAccents(query)) return first;
+    return task.run(withoutAccents(query));
+  };
+
   // allSettled : si une source tombe en panne, les autres résultats s'affichent quand même.
-  const settled = await Promise.allSettled(tasks.map((task) => task.run()));
+  const [settled, collections] = await Promise.all([
+    Promise.allSettled(tasks.map(runWithVariant)),
+    page === 1 && wanted.has("movie") ? searchTmdbCollections(env.TMDB_API_TOKEN, query).catch(() => []) : Promise.resolve([]),
+  ]);
 
   const results: SearchResult[] = [];
   const errors: SearchResponse["errors"] = [];
+  const more: Partial<Record<MediaType, boolean>> = {};
   settled.forEach((outcome, index) => {
     if (outcome.status === "fulfilled") {
-      results.push(...outcome.value);
+      results.push(...outcome.value.results);
+      const type = tasks[index].type;
+      if (type) more[type] = outcome.value.more;
     } else {
       const reason = outcome.reason;
       console.error(`Recherche ${tasks[index].source} en échec`, reason);
@@ -56,7 +77,7 @@ export async function searchAll(env: CloudflareEnv, query: string, types: Set<Me
     delete copy.animeLike;
     return copy;
   });
-  return { results: cleaned, errors };
+  return { results: cleaned, errors, more, collections: collections.slice(0, 3) };
 }
 
 /**

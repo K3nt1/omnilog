@@ -157,27 +157,31 @@ export const COMICVINE_MIN_QUERY_LENGTH = 3;
 
 // Recherches récentes gardées en mémoire tant que le Worker reste actif : la page de recherche relance souvent
 // la même requête (retour sur la page, changement de filtre), et Comic Vine limite à 200 requêtes par heure.
-const searchCache = new Map<string, { at: number; results: SearchResult[] }>();
+const searchCache = new Map<string, { at: number; results: SearchResult[]; more: boolean }>();
 const SEARCH_CACHE_MS = 10 * 60_000;
 
-export async function searchComicVine(access: ComicVineAccess, query: string): Promise<SearchResult[]> {
-  const cacheKey = query.toLowerCase();
+/** Séries par page de recherche. */
+const CV_PAGE_SIZE = 20;
+
+export async function searchComicVine(access: ComicVineAccess, query: string, page = 1): Promise<{ results: SearchResult[]; more: boolean }> {
+  const cacheKey = `${query.toLowerCase()}|${page}`;
   const cached = searchCache.get(cacheKey);
-  if (cached && Date.now() - cached.at < SEARCH_CACHE_MS) return cached.results.map((r) => ({ ...r }));
-  const results = await searchVolumes(access, query);
-  searchCache.set(cacheKey, { at: Date.now(), results });
+  if (cached && Date.now() - cached.at < SEARCH_CACHE_MS) return { results: cached.results.map((r) => ({ ...r })), more: cached.more };
+  const { results, more } = await searchVolumes(access, query, page);
+  searchCache.set(cacheKey, { at: Date.now(), results, more });
   if (searchCache.size > 50) searchCache.delete(searchCache.keys().next().value!);
-  return results.map((r) => ({ ...r }));
+  return { results: results.map((r) => ({ ...r })), more };
 }
 
-async function searchVolumes(access: ComicVineAccess, query: string): Promise<SearchResult[]> {
+async function searchVolumes(access: ComicVineAccess, query: string, page: number): Promise<{ results: SearchResult[]; more: boolean }> {
   const data = await cv<CvVolume[]>(access, "search/", {
     resources: "volume",
     query,
-    limit: "20",
+    limit: String(CV_PAGE_SIZE),
+    page: String(page),
     field_list: "id,name,start_year,publisher,image,count_of_issues",
   });
-  return data.results.map((volume) => {
+  const results = data.results.map((volume): SearchResult => {
     const externalId = String(volume.id);
     return {
       key: resultKey("comic", "comicvine", externalId),
@@ -193,6 +197,7 @@ async function searchVolumes(access: ComicVineAccess, query: string): Promise<Se
       genres: [],
     };
   });
+  return { results, more: data.results.length === CV_PAGE_SIZE };
 }
 
 /** Numéros les plus récents d'une série (date de couverture décroissante) : dernier paru et prochains annoncés. */

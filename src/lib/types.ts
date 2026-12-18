@@ -79,6 +79,12 @@ export interface SearchResponse {
   results: SearchResult[];
   /** Sources qui n'ont pas répondu : les résultats sont alors partiels. */
   errors: { source: MediaSource; message: string }[];
+  /** Par type : il reste des résultats (« Voir plus »). */
+  more?: Partial<Record<MediaType, boolean>>;
+  /** Collections de films TMDB (« Collection Pokémon »), page 1 seulement. */
+  collections?: { id: number; name: string; posterUrl: string | null }[];
+  /** « Tu voulais dire… ? » : titre proche de la saisie, quand il y a peu de résultats. */
+  suggestion?: string | null;
 }
 
 export interface SeasonInfo {

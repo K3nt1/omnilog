@@ -45,35 +45,90 @@ const TMDB_GENRES: Record<number, string[]> = {
   10768: ["Guerre", "Politique"],
 };
 
-export async function searchTmdb(token: string, query: string, types: Set<MediaType>): Promise<SearchResult[]> {
-  const data = await tmdb<{ results: TmdbMultiItem[] }>(token, "/search/multi", {
-    query,
-    include_adult: "false",
-  });
+/** Un résultat TMDB (recherche, mot-clé, collection) en résultat Omnilog. */
+function toResult(item: TmdbMultiItem, type: "movie" | "tv"): SearchResult {
+  const title = (type === "movie" ? item.title : item.name) ?? "Sans titre";
+  const original = (type === "movie" ? item.original_title : item.original_name) ?? null;
+  const externalId = String(item.id);
+  return {
+    key: resultKey(type, "tmdb", externalId),
+    type,
+    source: "tmdb",
+    externalId,
+    title,
+    originalTitle: original && original !== title ? original : null,
+    year: yearOf(type === "movie" ? item.release_date : item.first_air_date),
+    posterUrl: poster(item.poster_path),
+    libraryStatus: null,
+    genres: [...new Set((item.genre_ids ?? []).flatMap((id) => TMDB_GENRES[id] ?? []))],
+    matchTitles: [title, original].filter((t): t is string => !!t),
+    animeLike: item.original_language === "ja" && (item.genre_ids ?? []).includes(TMDB_ANIMATION),
+  };
+}
 
-  return data.results.flatMap((item): SearchResult[] => {
-    if (item.media_type === "person" || !types.has(item.media_type)) return [];
-    const type = item.media_type;
-    const title = (type === "movie" ? item.title : item.name) ?? "Sans titre";
-    const original = (type === "movie" ? item.original_title : item.original_name) ?? null;
-    const externalId = String(item.id);
-    return [
-      {
-        key: resultKey(type, "tmdb", externalId),
-        type,
-        source: "tmdb",
-        externalId,
-        title,
-        originalTitle: original && original !== title ? original : null,
-        year: yearOf(type === "movie" ? item.release_date : item.first_air_date),
-        posterUrl: poster(item.poster_path),
-        libraryStatus: null,
-        genres: [...new Set((item.genre_ids ?? []).flatMap((id) => TMDB_GENRES[id] ?? []))],
-        matchTitles: [title, original].filter((t): t is string => !!t),
-        animeLike: item.original_language === "ja" && (item.genre_ids ?? []).includes(TMDB_ANIMATION),
-      },
-    ];
-  });
+/** Une page de résultats d'une source, et s'il y en a d'autres (« Voir plus »). */
+export interface SearchPage {
+  results: SearchResult[];
+  more: boolean;
+}
+
+type TmdbPage = { results: TmdbMultiItem[]; page: number; total_pages: number };
+
+/** Films ou séries (recherche dédiée : 20 résultats par page, sans les personnes). */
+export async function searchTmdbType(token: string, query: string, type: "movie" | "tv", page = 1): Promise<SearchPage> {
+  const data = await tmdb<TmdbPage>(token, `/search/${type}`, { query, include_adult: "false", page: String(page) });
+  return { results: data.results.map((item) => toResult(item, type)), more: data.page < data.total_pages };
+}
+
+/** Recherche « multi » (films, séries, personnes mêlés) : les suggestions « Tu voulais dire… ? ». */
+export async function searchTmdb(token: string, query: string, types: Set<MediaType>): Promise<SearchResult[]> {
+  const data = await tmdb<{ results: TmdbMultiItem[] }>(token, "/search/multi", { query, include_adult: "false" });
+  return data.results.flatMap((item): SearchResult[] =>
+    item.media_type === "person" || !types.has(item.media_type) ? [] : [toResult(item, item.media_type)],
+  );
+}
+
+export interface TmdbCollection {
+  id: number;
+  name: string;
+  posterUrl: string | null;
+}
+
+/** Collections de films (« Collection Pokémon ») dont le nom correspond. */
+export async function searchTmdbCollections(token: string, query: string): Promise<TmdbCollection[]> {
+  const data = await tmdb<{ results: { id: number; name: string; poster_path?: string | null }[] }>(token, "/search/collection", { query, include_adult: "false" });
+  return data.results.map((c) => ({ id: c.id, name: c.name, posterUrl: poster(c.poster_path) }));
+}
+
+/** Films d'une collection, dans l'ordre de sortie (sans date : à la fin). */
+export async function getTmdbCollection(token: string, id: number): Promise<{ name: string; results: SearchResult[] }> {
+  const data = await tmdb<{ name: string; parts: (TmdbMultiItem & { media_type?: string })[] }>(token, `/collection/${id}`);
+  const parts = [...data.parts].sort((a, b) => (a.release_date || "9999").localeCompare(b.release_date || "9999"));
+  return { name: data.name, results: parts.map((p) => toResult(p, "movie")) };
+}
+
+/**
+ * Œuvres d'un mot-clé TMDB (« pokémon ») : le mot-clé dont le nom correspond le mieux, puis les films et les séries
+ * qui le portent, les plus populaires d'abord. null : aucun mot-clé de ce nom.
+ */
+export async function searchTmdbKeyword(
+  token: string,
+  query: string,
+  types: ("movie" | "tv")[],
+  normalize: (s: string) => string,
+): Promise<{ keyword: string; results: SearchResult[] } | null> {
+  const found = await tmdb<{ results: { id: number; name: string }[] }>(token, "/search/keyword", { query });
+  if (found.results.length === 0) return null;
+  const wanted = normalize(query);
+  const keyword = found.results.find((k) => normalize(k.name) === wanted) ?? found.results[0];
+  const pages = await Promise.all(
+    types.map((type) =>
+      tmdb<TmdbPage>(token, `/discover/${type}`, { with_keywords: String(keyword.id), sort_by: "popularity.desc", include_adult: "false" }).then((d) =>
+        d.results.map((item) => toResult(item, type)),
+      ),
+    ),
+  );
+  return { keyword: keyword.name, results: pages.flat() };
 }
 
 /** Résultat brut de /search/movie, utilisé par l'import pour retrouver un film. */
