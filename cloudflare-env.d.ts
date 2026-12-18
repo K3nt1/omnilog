@@ -20,6 +20,7 @@ interface __BaseEnv_CloudflareEnv {
 	CF_ACCOUNT_ID: string;
 	ACCESS_GROUP_ID: string;
 	SIGNUP_URL?: string;
+	OMDB_API_KEY?: string;
 	WORKER_SELF_REFERENCE: Fetcher /* omnilog-staging */ | Service<typeof import("./.open-next/worker").default>;
 }
 declare namespace Cloudflare {
@@ -45,6 +46,7 @@ declare namespace Cloudflare {
 		CF_ACCOUNT_ID: string;
 		ACCESS_GROUP_ID: string;
 		SIGNUP_URL?: string;
+		OMDB_API_KEY?: string;
 		WORKER_SELF_REFERENCE: Fetcher /* omnilog-staging */;
 	}
 	interface Env extends __BaseEnv_CloudflareEnv {}
