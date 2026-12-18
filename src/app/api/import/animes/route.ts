@@ -11,7 +11,7 @@ const MAX_MOVES = 5;
 
 export async function GET() {
   const { id: userId } = await requireUser();
-  const candidates = await listAnimeCandidates(getCloudflareContext().env.DB, userId);
+  const candidates = await listAnimeCandidates(getCloudflareContext().env, userId);
   return NextResponse.json({ candidates }, { headers: { "Cache-Control": "no-store" } });
 }
 

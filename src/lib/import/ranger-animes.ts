@@ -1,7 +1,7 @@
 // « Ranger mes animes » (v1.1) : séries et films TMDB déjà dans ta bibliothèque qui sont des animes (présents dans la
 // correspondance MAL ↔ TMDB, tables 0037 / 0038) déplacés dans Animes. Statut, note, critique, favori et journal
 // suivent ; les épisodes vus sont renumérotés comme sur MyAnimeList ; l'ancienne entrée est supprimée.
-import { malIdsForTmdb } from "../anime-route";
+import { animeMalIds } from "../anime-route";
 import { upsertImportedEntry, upsertMedia } from "../library";
 import { getMalDetails } from "../sources/mal";
 import type { LibraryStatus } from "../types";
@@ -18,12 +18,13 @@ export interface AnimeCandidate {
   malCount: number;
 }
 
-/** Tes séries et films TMDB reconnus comme animes. */
-export async function listAnimeCandidates(db: D1Database, userId: UserId): Promise<AnimeCandidate[]> {
+/** Tes séries et films TMDB reconnus comme animes (présents dans la correspondance, et japonais). */
+export async function listAnimeCandidates(env: CloudflareEnv, userId: UserId): Promise<AnimeCandidate[]> {
+  const db = env.DB;
   const { results } = await db
     .prepare(
       `SELECT * FROM (
-         SELECT l.id, l.media_type, l.status, m.title, m.release_date, m.poster_url,
+         SELECT l.id, l.media_type, l.status, m.title, m.release_date, m.poster_url, m.external_id,
            CASE l.media_type
              WHEN 'tv' THEN (SELECT COUNT(DISTINCT a.mal_id) FROM anime_episode_map a WHERE a.tmdb_id = CAST(m.external_id AS INTEGER) AND a.tmdb_season > 0)
              ELSE (SELECT COUNT(*) FROM anime_movie_map a WHERE a.tmdb_id = CAST(m.external_id AS INTEGER))
@@ -34,8 +35,19 @@ export async function listAnimeCandidates(db: D1Database, userId: UserId): Promi
        ORDER BY title COLLATE NOCASE`,
     )
     .bind(userId)
-    .all<{ id: number; media_type: "tv" | "movie"; status: LibraryStatus; title: string; release_date: string | null; poster_url: string | null; mal_count: number }>();
-  return results.map((r) => ({
+    .all<{
+      id: number;
+      media_type: "tv" | "movie";
+      status: LibraryStatus;
+      title: string;
+      release_date: string | null;
+      poster_url: string | null;
+      external_id: string;
+      mal_count: number;
+    }>();
+  // Japonais seulement : MyAnimeList référence aussi des donghua (Ne Zha…), qui restent en Films / Séries.
+  const japanese = await Promise.all(results.map((r) => animeMalIds(env, r.media_type, r.external_id).then((ids) => ids.length > 0).catch(() => false)));
+  return results.filter((_, i) => japanese[i]).map((r) => ({
     entryId: r.id,
     type: r.media_type,
     title: r.title,
@@ -122,7 +134,7 @@ export async function moveToAnime(env: CloudflareEnv, userId: UserId, entryId: n
       title: string;
     }>();
   if (!entry) return null;
-  const malIds = await malIdsForTmdb(db, entry.media_type, entry.external_id);
+  const malIds = await animeMalIds(env, entry.media_type, entry.external_id);
   if (malIds.length === 0) return null;
 
   const rows: MapRow[] =
