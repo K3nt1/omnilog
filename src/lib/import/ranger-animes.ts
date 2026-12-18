@@ -46,7 +46,7 @@ export async function listAnimeCandidates(env: CloudflareEnv, userId: UserId): P
       mal_count: number;
     }>();
   // Japonais seulement : MyAnimeList référence aussi des donghua (Ne Zha…), qui restent en Films / Séries.
-  const japanese = await Promise.all(results.map((r) => animeMalIds(env, r.media_type, r.external_id).then((ids) => ids.length > 0).catch(() => false)));
+  const japanese = await Promise.all(results.map((r) => animeMalIds(env, r.media_type, r.external_id, userId).then((ids) => ids.length > 0).catch(() => false)));
   return results.filter((_, i) => japanese[i]).map((r) => ({
     entryId: r.id,
     type: r.media_type,
@@ -134,7 +134,7 @@ export async function moveToAnime(env: CloudflareEnv, userId: UserId, entryId: n
       title: string;
     }>();
   if (!entry) return null;
-  const malIds = await animeMalIds(env, entry.media_type, entry.external_id);
+  const malIds = await animeMalIds(env, entry.media_type, entry.external_id, userId);
   if (malIds.length === 0) return null;
 
   const rows: MapRow[] =

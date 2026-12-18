@@ -217,7 +217,7 @@ export async function importLetterboxdFilm(
         matchHit = outcome.match;
       }
       if (routeAnime) {
-        const malIds = await animeMalIds(env, type, tmdbId);
+        const malIds = await animeMalIds(env, type, tmdbId, userId);
         if (malIds.length > 0) return await asAnime(malIds);
         // Pas dans la correspondance, mais ça y ressemble : à vérifier (anime MyAnimeList, ou garder la fiche TMDB).
         const anime = matchHit

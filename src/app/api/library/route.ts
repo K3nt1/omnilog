@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     try {
       let routedTo: { type: "anime"; externalId: string } | null = null;
       if (routeAnime === true && (type === "tv" || type === "movie")) {
-        const [malId] = await animeMalIds(env, type, externalId);
+        const [malId] = await animeMalIds(env, type, externalId, userId);
         if (malId !== undefined) {
           type = "anime";
           externalId = String(malId);
