@@ -135,7 +135,8 @@ function SearchPage() {
     const groups = new Map<MediaType, SearchResult[]>();
     for (const result of data?.results ?? []) {
       if (genre && !(result.genres ?? []).includes(genre)) continue;
-      groups.set(result.type, [...(groups.get(result.type) ?? []), result]);
+      const group = result.asSeries ? "tv" : result.type;
+      groups.set(group, [...(groups.get(group) ?? []), result]);
     }
     return MEDIA_TYPES.filter((t) => groups.has(t)).map((t) => [t, groups.get(t)!] as const);
   }, [data, genre]);
@@ -155,15 +156,17 @@ function SearchPage() {
       const res = await fetch("/api/library", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: result.type, externalId: result.externalId, status: wanted }),
+        // Une série / un film TMDB qui est un anime part dans Animes (correspondance MAL ↔ TMDB).
+        body: JSON.stringify({ type: result.type, externalId: result.externalId, status: wanted, routeAnime: true }),
       });
-      const json = (await res.json()) as { status?: LibraryStatus; error?: string };
+      const json = (await res.json()) as { status?: LibraryStatus; error?: string; routedTo?: { type: "anime"; externalId: string } | null };
       if (!res.ok || !json.status) throw new Error(json.error ?? "Ajout impossible.");
       const status = json.status;
+      const routed = json.routedTo ?? null;
       setData((current) =>
         current && {
           ...current,
-          results: current.results.map((r) => (r.key === result.key ? { ...r, libraryStatus: status } : r)),
+          results: current.results.map((r) => (r.key === result.key ? { ...r, libraryStatus: status, routedAnime: routed !== null } : r)),
         },
       );
       setAddStates((s) => {
@@ -252,12 +255,21 @@ function SearchPage() {
       )}
 
       {active && grouped.map(([type, results]) => (
-        <section key={type} className="mt-10">
-          <h2 className="mb-4 text-xl font-semibold">{TYPE_LABELS[type]}</h2>
+        <section key={type} id={`groupe-${type}`} className="mt-10 scroll-mt-20">
+          <h2 className="mb-4 flex flex-wrap items-baseline gap-x-3 text-xl font-semibold">
+            {TYPE_LABELS[type]}
+            {/* Séries et Animes cochés : les animes ont leur groupe, on le signale en haut des séries. */}
+            {type === "tv" && grouped.some(([t]) => t === "anime") && (
+              <a href="#groupe-anime" className="text-sm font-normal text-sky-300 hover:underline">
+                Aussi dans Animes ↓
+              </a>
+            )}
+          </h2>
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {results.map((r) => (
               <li key={r.key} className="flex flex-col">
-                <Link href={ficheHref(r.type, r.externalId)} className="block aspect-[2/3] overflow-hidden rounded-lg bg-white/5 ring-1 ring-white/10 transition hover:ring-white/40">
+                <Link href={ficheHref(r.type, r.externalId)} className="relative block aspect-[2/3] overflow-hidden rounded-lg bg-white/5 ring-1 ring-white/10 transition hover:ring-white/40">
+                  {r.asSeries && <span className="absolute left-1.5 top-1.5 rounded bg-violet-600/90 px-1.5 py-0.5 text-[11px] font-medium">Animé</span>}
                   {r.posterUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={r.posterUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -276,7 +288,7 @@ function SearchPage() {
                 <div className="mt-2">
                   {r.libraryStatus ? (
                     <span className="inline-block rounded-md bg-emerald-500/15 px-2 py-1 text-xs text-emerald-300">
-                      ✓ {statusLabel(r.libraryStatus, r.type)}
+                      ✓ {r.asSeries || r.routedAnime ? "Dans tes Animés" : statusLabel(r.libraryStatus, r.type)}
                     </span>
                   ) : (
                     <button

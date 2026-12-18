@@ -68,6 +68,10 @@ export interface SearchResult {
   /** Interne (retiré avant la réponse) : tous les titres connus, pour repérer les doublons entre sources. */
   matchTitles?: string[];
   /** Interne : film ou série TMDB d'animation japonaise (probablement aussi sur MyAnimeList). */
+  /** Recherche « Séries » sans « Animes » : anime MyAnimeList affiché parmi les séries (badge « Animé »). */
+  asSeries?: boolean;
+  /** (Page de recherche) ajouté dans Animes au lieu de Séries / Films : c'était un anime. */
+  routedAnime?: boolean;
   animeLike?: boolean;
 }
 

@@ -22,6 +22,8 @@ interface Props {
   cards: LibraryCard[];
   prefs: ViewPrefs;
   showType: boolean;
+  /** Séries avec tes animés : pastille « Anime » sur les animés. */
+  showAnime?: boolean;
   sort: SortKey;
   /** Type affiché (libellés des statuts) ; null si la page mélange les types. */
   type: MediaType | null;
@@ -31,7 +33,7 @@ interface Props {
  * Résultats de la bibliothèque : grille (3 tailles) ou liste, et sélection multiple
  * pour changer le statut ou les favoris de plusieurs œuvres d'un coup.
  */
-export function LibraryResults({ cards, prefs, showType, sort, type }: Props) {
+export function LibraryResults({ cards, prefs, showType, showAnime = false, sort, type }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const { run, busy, error } = useAction();
@@ -133,7 +135,7 @@ export function LibraryResults({ cards, prefs, showType, sort, type }: Props) {
         <ul className="divide-y divide-white/5">
           {cards.map((card) => (
             <li key={card.entryId} className="relative">
-              <MediaRow card={card} showType={showType} detail={sortDetail(sort, card.type, card.sortValue)} actions={!selecting} />
+              <MediaRow card={card} showType={showType || (showAnime && card.type === "anime")} detail={sortDetail(sort, card.type, card.sortValue)} actions={!selecting} />
               {selecting && <SelectOverlay checked={selected.has(card.entryId)} title={card.title} onToggle={() => toggle(card.entryId)} row />}
             </li>
           ))}
@@ -144,7 +146,7 @@ export function LibraryResults({ cards, prefs, showType, sort, type }: Props) {
             <li key={card.entryId} className="relative">
               <MediaCard
                 card={card}
-                showType={showType}
+                showType={showType || (showAnime && card.type === "anime")}
                 compact={prefs.size === "petite"}
                 actions={!selecting && prefs.size !== "petite"}
                 detail={prefs.size === "petite" ? null : sortDetail(sort, card.type, card.sortValue)}

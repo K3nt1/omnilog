@@ -32,7 +32,11 @@ export async function GET(request: NextRequest) {
     const { env } = getCloudflareContext();
     const { searchAdult } = await getSettings(env.DB, userId);
     const types = parseTypes(request.nextUrl.searchParams.get("types"));
-    const [response, manual] = await Promise.all([searchAll(env, query, types, searchAdult), searchManualWorks(env.DB, query, types)]);
+    // « Séries » sans « Animes » : les animes (MyAnimeList) sont cherchés aussi et rangés parmi les séries.
+    const seriesAnime = types.has("tv") && !types.has("anime");
+    const searched = seriesAnime ? new Set<MediaType>([...types, "anime"]) : types;
+    const [response, manual] = await Promise.all([searchAll(env, query, searched, searchAdult), searchManualWorks(env.DB, query, searched)]);
+    if (seriesAnime) for (const r of [...response.results, ...manual]) if (r.type === "anime") r.asSeries = true;
     // Œuvres ajoutées à la main (par toi ou un ami) : en tête, elles n'existent chez aucune source.
     response.results.unshift(...manual);
 
