@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Avatar, ChaleurPage, Label, Panel, warmChip } from "@/components/ambiance/Chaleur";
 import { ProfileTabs } from "@/components/friends/ProfileTabs";
+import { feedbackBadges } from "@/lib/feedback";
 import { CommentThread } from "@/components/friends/CommentThread";
 import { FriendButton } from "@/components/friends/FriendButton";
 import { MediaCard } from "@/components/MediaCard";
@@ -104,6 +105,7 @@ function TopsGrid({ tops, title }: { tops: Partial<Record<MediaType, TopItem[]>>
  */
 export async function ProfileScreen({ pseudo, searchParams, own = false }: Props & { own?: boolean }) {
   const me = await requirePageUser();
+  const ideesBadge = own ? await feedbackBadges(getCloudflareContext().env.DB, me).then((b) => b.mine + b.admin).catch(() => 0) : 0;
   const username = decode(pseudo);
   const query = searchParams;
   const { env } = getCloudflareContext();
@@ -322,7 +324,7 @@ export async function ProfileScreen({ pseudo, searchParams, own = false }: Props
   );
   return (
     <ChaleurPage width="max-w-7xl">
-      {self && <ProfileTabs active="profil" />}
+      {self && <ProfileTabs active="profil" badge={ideesBadge} />}
       {header(links)}
 
       {(focus.length > 0 || MEDIA_TYPES.some((t) => (tops[t]?.length ?? 0) > 0)) && (

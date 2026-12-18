@@ -20,8 +20,8 @@ const TOOLS = [
 ];
 
 /** Nouveautés pas encore vues et demandes d'amis reçues, relues à chaque changement de page et après « Vu » (événement de useAction). */
-function useNewsCount(pathname: string): { count: number; friends: number } {
-  const [count, setCount] = useState({ count: 0, friends: 0 });
+function useNewsCount(pathname: string): { count: number; friends: number; idees: number } {
+  const [count, setCount] = useState({ count: 0, friends: 0, idees: 0 });
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const onAction = () => setTick((t) => t + 1);
@@ -31,8 +31,12 @@ function useNewsCount(pathname: string): { count: number; friends: number } {
   useEffect(() => {
     let alive = true;
     fetch("/api/news/count", { cache: "no-store" })
-      .then((res) => (res.ok ? (res.json() as Promise<{ count?: number; friends?: number }>) : {}))
-      .then((json: { count?: number; friends?: number }) => alive && setCount({ count: json.count ?? 0, friends: json.friends ?? 0 }))
+      .then((res) => (res.ok ? (res.json() as Promise<{ count?: number; friends?: number; idees?: number; admin?: number }>) : {}))
+      .then(
+        (json: { count?: number; friends?: number; idees?: number; admin?: number }) =>
+          // Idées : réponses non lues à tes envois, et (administrateur) envois à traiter.
+          alive && setCount({ count: json.count ?? 0, friends: json.friends ?? 0, idees: (json.idees ?? 0) + (json.admin ?? 0) }),
+      )
       .catch(() => undefined);
     return () => {
       alive = false;
@@ -118,7 +122,7 @@ function ProfileButton({ username, photo, active }: { username: string | null; p
 export function Nav({ version, username, photo = null }: { version: string; username: string | null; photo?: number | null }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { count: newsCount, friends: friendRequests } = useNewsCount(pathname);
+  const { count: newsCount, friends: friendRequests, idees } = useNewsCount(pathname);
   const [menu, toggleMenu] = useMenus(pathname);
   const [counts, setCounts] = useState<{ counts: Record<MediaType, number>; total: number } | null>(null);
   const [query, setQuery] = useState("");
@@ -223,7 +227,13 @@ export function Nav({ version, username, photo = null }: { version: string; user
             </form>
             {/* De l'air autour du bouton Profil : son contour allumé ne touche ni la recherche ni ⚙. */}
             <div className="mx-2">
+              <span className="relative inline-block">
               <ProfileButton username={username} photo={photo} active={isActive("/profil")} />
+              {/* Réponse à une de tes idées (ou idée à traiter) : Profil → Réglages du profil → Idées. */}
+              {idees > 0 && username && (
+                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-sky-400 ring-2 ring-black" aria-label="Nouvelle réponse dans Idées" />
+              )}
+            </span>
             </div>
             <div data-menu="tools" className="relative">
               <button
@@ -255,7 +265,13 @@ export function Nav({ version, username, photo = null }: { version: string; user
           </div>
           {/* Téléphone : le bouton Profil, juste à gauche du thème (sur ordinateur, il est entre la recherche et ⚙). */}
           <div className="ml-auto md:hidden">
-            <ProfileButton username={username} photo={photo} active={isActive("/profil")} />
+            <span className="relative inline-block">
+              <ProfileButton username={username} photo={photo} active={isActive("/profil")} />
+              {/* Réponse à une de tes idées (ou idée à traiter) : Profil → Réglages du profil → Idées. */}
+              {idees > 0 && username && (
+                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-sky-400 ring-2 ring-black" aria-label="Nouvelle réponse dans Idées" />
+              )}
+            </span>
           </div>
           <div data-tour="theme" className="pl-3 md:pl-2">
             <ThemeButton />
