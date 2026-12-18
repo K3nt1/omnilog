@@ -184,6 +184,7 @@ export function LibraryBrowser({ basePath, query, data, fixedType, prefs, vitrin
           cards={data.cards}
           prefs={prefs}
           showType={!fixedType && query.type === null}
+          showAnime={query.withAnime === true}
           sort={query.sort}
           type={query.type}
         />

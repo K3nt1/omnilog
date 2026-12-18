@@ -54,6 +54,8 @@ export type RatingFilter = (typeof RATING_FILTERS)[number];
 
 export interface LibraryQuery {
   type: MediaType | null;
+  /** Page Séries avec l'interrupteur « Afficher aussi mes animés » : les animés s'ajoutent aux séries. */
+  withAnime?: boolean;
   status: LibraryStatus | null;
   favorite: boolean;
   rating: RatingFilter | null;

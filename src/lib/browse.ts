@@ -151,7 +151,7 @@ function buildWhere(q: LibraryQuery, userId: UserId, skip?: FacetKey): Where {
   const clauses = ["l.user_id = ?"];
   const params: unknown[] = [userId];
   if (q.type && skip !== "type") {
-    clauses.push("l.media_type = ?");
+    clauses.push(q.withAnime ? "l.media_type IN (?, 'anime')" : "l.media_type = ?");
     params.push(q.type);
   }
   if (q.status && skip !== "status") {
@@ -274,7 +274,7 @@ async function getFilteredCounts(db: D1Database, userId: UserId, q: LibraryQuery
   const byStatus = new Map<string, number>();
   const byType = new Map<string, number>();
   for (const cell of matrix) {
-    if (!q.type || cell.type === q.type) byStatus.set(cell.status, (byStatus.get(cell.status) ?? 0) + cell.n);
+    if (!q.type || cell.type === q.type || (q.withAnime && cell.type === "anime")) byStatus.set(cell.status, (byStatus.get(cell.status) ?? 0) + cell.n);
     if (!q.status || cell.status === q.status) byType.set(cell.type, (byType.get(cell.type) ?? 0) + cell.n);
   }
   const rows = (m: Map<string, number>) => [...m.entries()].map(([key, n]) => ({ key, n }));
@@ -291,6 +291,7 @@ async function getTypeFacets(
   userId: UserId,
   type: MediaType | null,
   v: DataVersions,
+  withAnime = false,
 ): Promise<{ genreRows: FacetRow[]; yearRows: FacetRow[]; watchRows: FacetRow[]; tagRows: FacetRow[]; platformRows: FacetRow[] }> {
   // Calculés une fois pour tous les types (lignes par type), puis additionnés pour le type demandé :
   // changer de page de type ne relit rien. Chaque œuvre n'a qu'un type, donc les sommes sont exactes.
@@ -360,7 +361,7 @@ async function getTypeFacets(
   /** Lignes du type demandé (ou sommes sur tous les types). */
   const pick = (rows: TypedRow[]): FacetRow[] => {
     const sums = new Map<string, number>();
-    for (const r of rows) if (!type || r.type === type) sums.set(r.key, (sums.get(r.key) ?? 0) + r.n);
+    for (const r of rows) if (!type || r.type === type || (withAnime && r.type === "anime")) sums.set(r.key, (sums.get(r.key) ?? 0) + r.n);
     return [...sums.entries()].map(([key, n]) => ({ key, n }));
   };
   return {
@@ -400,7 +401,7 @@ export async function getLibraryPage(db: D1Database, userId: UserId, q: LibraryQ
 async function computeLibraryPage(db: D1Database, userId: UserId, q: LibraryQuery, pageSize: number, versions: DataVersions): Promise<LibraryPage> {
   const [counts, facets, owned] = await Promise.all([
     getFilteredCounts(db, userId, q, versions),
-    getTypeFacets(db, userId, q.type, versions),
+    getTypeFacets(db, userId, q.type, versions, q.withAnime === true),
     q.type === "game" ? getOwnedFacets(db, userId, versions) : Promise.resolve([]),
   ]);
   const { statusRows, typeRows } = counts;
@@ -470,36 +471,39 @@ const ROW_ORDER = `CASE l.list_status
  * Page d'un type (sauf l'activité, dans activity.ts), en une seule série de 3 requêtes, gardée jusqu'au prochain changement de la bibliothèque ou du journal, et une heure au plus
  * (sorties affichées sur les vignettes).
  */
-export async function getTypeOverview(db: D1Database, userId: UserId, type: MediaType): Promise<TypeOverview> {
+/** `withAnime` : page Séries avec tes animés en plus (interrupteur « Afficher aussi mes animés »). */
+export async function getTypeOverview(db: D1Database, userId: UserId, type: MediaType, withAnime = false): Promise<TypeOverview> {
   const v = await getVersions(db, userId);
-  return cachedVersioned(db, userId, `type:${type}`, [v.library, v.journal], () => computeTypeOverview(db, userId, type), 3600_000);
+  const types = withAnime && type !== "anime" ? [type, "anime"] : [type];
+  return cachedVersioned(db, userId, `type:${types.join("+")}`, [v.library, v.journal], () => computeTypeOverview(db, userId, types), 3600_000);
 }
 
-async function computeTypeOverview(db: D1Database, userId: UserId, type: MediaType): Promise<TypeOverview> {
+async function computeTypeOverview(db: D1Database, userId: UserId, types: string[]): Promise<TypeOverview> {
+  const inTypes = `l.media_type IN (${types.map(() => "?").join(", ")})`;
   const [counts, rows, favorites] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT l.list_status AS key, COUNT(*) AS n, SUM(l.is_favorite) AS fav FROM library_entries l
-         WHERE l.user_id = ? AND l.media_type = ? GROUP BY l.list_status`,
+         WHERE l.user_id = ? AND ${inTypes} GROUP BY l.list_status`,
       )
-      .bind(userId, type),
+      .bind(userId, ...types),
     db
       .prepare(
         `SELECT * FROM (
            SELECT ${CARD_COLUMNS},
                   ROW_NUMBER() OVER (PARTITION BY l.list_status ORDER BY ${ROW_ORDER} DESC, l.id DESC) AS rn
            FROM library_entries l JOIN media m ON m.id = l.media_id
-           WHERE l.user_id = ? AND l.media_type = ?
+           WHERE l.user_id = ? AND ${inTypes}
          ) WHERE rn <= ?`,
       )
-      .bind(userId, type, ROW_SIZE),
+      .bind(userId, ...types, ROW_SIZE),
     db
       .prepare(
         `SELECT ${CARD_COLUMNS} FROM library_entries l JOIN media m ON m.id = l.media_id
-         WHERE l.user_id = ? AND l.media_type = ? AND l.is_favorite = 1
+         WHERE l.user_id = ? AND ${inTypes} AND l.is_favorite = 1
          ORDER BY l.rating DESC NULLS LAST, ${LAST_ACTIVITY} DESC LIMIT ?`,
       )
-      .bind(userId, type, ROW_SIZE),
+      .bind(userId, ...types, ROW_SIZE),
   ]);
 
   const statusCounts = zeroCounts(LIBRARY_STATUSES);
