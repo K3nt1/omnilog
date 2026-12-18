@@ -33,14 +33,29 @@ interface MalNode {
 }
 
 /** `adult` : inclure les œuvres classées pour adultes, que MyAnimeList écarte par défaut (réglage, désactivé d'office). */
+/** Résultats MyAnimeList par page. */
+export const MAL_PAGE_SIZE = 25;
+
 export async function searchMal(clientId: string, kind: "anime" | "manga", query: string, adult = false): Promise<SearchResult[]> {
-  const data = await mal<{ data: { node: MalNode }[] }>(clientId, `/${kind}`, {
+  return (await searchMalPage(clientId, kind, query, adult)).results;
+}
+
+/** Une page de résultats MyAnimeList (25), et s'il y en a d'autres. */
+export async function searchMalPage(
+  clientId: string,
+  kind: "anime" | "manga",
+  query: string,
+  adult = false,
+  page = 1,
+): Promise<{ results: SearchResult[]; more: boolean }> {
+  const data = await mal<{ data: { node: MalNode }[]; paging?: { next?: string } }>(clientId, `/${kind}`, {
     q: query,
-    limit: "10",
+    limit: String(MAL_PAGE_SIZE),
+    offset: String((page - 1) * MAL_PAGE_SIZE),
     fields: "alternative_titles,start_date,genres",
     ...(adult ? { nsfw: "true" } : {}),
   });
-  return data.data.map(({ node }) => {
+  const results = data.data.map(({ node }): SearchResult => {
     const externalId = String(node.id);
     const english = node.alternative_titles?.en;
     return {
@@ -57,6 +72,7 @@ export async function searchMal(clientId: string, kind: "anime" | "manga", query
       matchTitles: [node.title, english, node.alternative_titles?.ja].filter((t): t is string => !!t),
     };
   });
+  return { results, more: Boolean(data.paging?.next) };
 }
 
 interface MalDetails extends MalNode {
