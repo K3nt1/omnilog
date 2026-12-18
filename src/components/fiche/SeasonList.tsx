@@ -111,7 +111,20 @@ function EpisodeActions({
   );
 }
 
-function Episode({ season, e, entryId, onChange }: { season: number; e: SeasonEpisodeResponse; entryId: number | null; onChange: () => void }) {
+/** Un épisode (série : « S02E05 » ; anime : `code` « Épisode 5 », avec les mentions filler / récap). */
+export function Episode({
+  season,
+  e,
+  entryId,
+  onChange,
+  code,
+}: {
+  season: number;
+  e: SeasonEpisodeResponse & { filler?: boolean; recap?: boolean };
+  entryId: number | null;
+  onChange: () => void;
+  code?: string;
+}) {
   return (
     <li className="flex flex-col gap-3 py-3 sm:flex-row sm:flex-wrap">
       <div className="aspect-video w-full shrink-0 overflow-hidden rounded-md bg-white/5 sm:w-44">
@@ -122,11 +135,15 @@ function Episode({ season, e, entryId, onChange }: { season: number; e: SeasonEp
       </div>
       <div className="min-w-0 flex-1 text-sm">
         <p className="text-xs text-white/50">
-          {[`S${pad(season)}E${pad(e.number)}`, e.runtimeMinutes ? durationLabel(e.runtimeMinutes) : null, e.airDate ? dateLabel(e.airDate) : null]
+          {[code ?? `S${pad(season)}E${pad(e.number)}`, e.runtimeMinutes ? durationLabel(e.runtimeMinutes) : null, e.airDate ? dateLabel(e.airDate) : null]
             .filter(Boolean)
             .join(" · ")}
         </p>
-        <p className="font-medium">{e.name}</p>
+        <p className="font-medium">
+          {e.name}
+          {e.filler && <span className="ml-2 rounded bg-amber-400/15 px-1.5 py-0.5 align-middle text-[11px] font-normal text-amber-200" title="Épisode hors de l'histoire du manga">Filler</span>}
+          {e.recap && <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 align-middle text-[11px] font-normal text-white/70" title="Résumé des épisodes précédents">Récap</span>}
+        </p>
         {e.overview && <p className="mt-1 line-clamp-3 text-white/70">{e.overview}</p>}
         {e.watched?.review && <RichText text={e.watched.review} className="mt-2 border-l-2 border-sky-400/40 pl-3 text-white/80" />}
       </div>

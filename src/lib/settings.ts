@@ -15,6 +15,8 @@ export interface Settings {
   searchAdult: boolean;
   /** Tri par défaut de la bibliothèque (« all ») et de chaque page de type ; absent = « Dernière activité ». */
   defaultSorts: DefaultSorts;
+  /** Page Séries : tes animés y apparaissent aussi (migration 0039). */
+  seriesWithAnime: boolean;
 }
 
 /** Tris par défaut valides seulement (type connu, tri proposé pour ce type, sens asc / desc). */
@@ -52,9 +54,9 @@ export const REGIONS: [code: string, name: string][] = [
 
 export async function getSettings(db: D1Database, userId: UserId): Promise<Settings> {
   const row = await db
-    .prepare("SELECT timezone, timezone_auto, watch_region, search_adult, default_sorts_json FROM users WHERE id = ?")
+    .prepare("SELECT timezone, timezone_auto, watch_region, search_adult, default_sorts_json, series_with_anime FROM users WHERE id = ?")
     .bind(userId)
-    .first<{ timezone: string; timezone_auto: number; watch_region: string; search_adult: number; default_sorts_json: string | null }>();
+    .first<{ timezone: string; timezone_auto: number; watch_region: string; search_adult: number; default_sorts_json: string | null; series_with_anime: number }>();
   let defaultSorts: DefaultSorts = {};
   try {
     defaultSorts = cleanDefaultSorts(JSON.parse(row?.default_sorts_json ?? "{}")) ?? {};
@@ -67,6 +69,7 @@ export async function getSettings(db: D1Database, userId: UserId): Promise<Setti
     watchRegion: row?.watch_region ?? "FR",
     searchAdult: row?.search_adult === 1,
     defaultSorts,
+    seriesWithAnime: row?.series_with_anime === 1,
   };
 }
 
@@ -84,6 +87,7 @@ export async function updateSettings(db: D1Database, userId: UserId, patch: Part
     parts.push(["watch_region = ?", patch.watchRegion]);
   }
   if (patch.searchAdult !== undefined) parts.push(["search_adult = ?", patch.searchAdult ? 1 : 0]);
+  if (patch.seriesWithAnime !== undefined) parts.push(["series_with_anime = ?", patch.seriesWithAnime ? 1 : 0]);
   if (patch.defaultSorts !== undefined) {
     const sorts = cleanDefaultSorts(patch.defaultSorts);
     if (!sorts) return "Tri par défaut invalide.";

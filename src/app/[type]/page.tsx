@@ -8,6 +8,7 @@ import { TopThree } from "@/components/friends/TopThree";
 import { getTops } from "@/lib/friends";
 import { NewsList } from "@/components/NewsList";
 import { TypeSearchBar } from "@/components/TypeSearchBar";
+import { SeriesAnimeToggle } from "@/components/SeriesAnimeToggle";
 import { ActivityCard } from "@/components/activity/ActivityCard";
 import { getFeed, type FeedScope } from "@/lib/activity";
 import { getFocusOverview, getTypeOverview } from "@/lib/browse";
@@ -51,7 +52,7 @@ function Row({ title, count, cards, href }: { title: string; count: number; card
       <ul className="scroll-row -mx-4 -mt-1 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-3">
         {cards.map((card) => (
           <li key={card.entryId} className="w-28 shrink-0 snap-start sm:w-32 lg:w-36">
-            <MediaCard card={card} />
+            <MediaCard card={card} showType={card.type === "anime"} />
           </li>
         ))}
       </ul>
@@ -72,14 +73,17 @@ export default async function TypePage({ params, searchParams }: Props) {
   const scopeParam = (await searchParams).activite;
   const scope: FeedScope = scopeParam === "moi" ? "me" : scopeParam === "amis" ? "friends" : "all";
   const { env } = getCloudflareContext();
-  const { timezone } = await getSettings(env.DB, userId);
+  const { timezone, seriesWithAnime } = await getSettings(env.DB, userId);
+  // Page Séries avec l'interrupteur « Afficher aussi mes animés » : les animés s'ajoutent partout sur la page.
+  const withAnime = type === "tv" && seriesWithAnime;
+  const alsoType = withAnime ? "anime" : null;
   const [overview, focus, news, tops] = await Promise.all([
-    getTypeOverview(env.DB, userId, type),
-    getFocusOverview(env.DB, userId, type),
-    listNews(env.DB, userId, { type, unseenOnly: true, limit: 8 }),
+    getTypeOverview(env.DB, userId, type, withAnime),
+    getFocusOverview(env.DB, userId, withAnime ? null : type),
+    listNews(env.DB, userId, { type, alsoType, unseenOnly: true, limit: 8 }),
     getTops(env.DB, userId, "self"),
   ]);
-  const feed = await getFeed(env.DB, userId, { scope, type, timeZone: timezone, limit: 12 });
+  const feed = await getFeed(env.DB, userId, { scope, type, alsoType, timeZone: timezone, limit: 12 });
   const top = (tops[type] ?? []).map((t) => t.card);
   const base = `/${TYPE_SLUGS[type]}`;
   const total = Object.values(overview.statusCounts).reduce((a, b) => a + b, 0);
@@ -123,6 +127,7 @@ export default async function TypePage({ params, searchParams }: Props) {
         <div className="flex min-w-0 flex-1 basis-[22rem] flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <TypeSearchBar type={type} listPath={listHref(null)} />
+            {type === "tv" && <SeriesAnimeToggle initial={seriesWithAnime} />}
           </div>
           {filled.length > 0 && (
             <nav aria-label="Par statut" className="flex flex-wrap gap-2">
@@ -149,7 +154,7 @@ export default async function TypePage({ params, searchParams }: Props) {
         </p>
       ) : (
         <>
-          <FocusBanner overview={focus} type={type} />
+          <FocusBanner overview={focus} type={type} types={withAnime ? ["tv", "anime"] : undefined} />
 
           <TopThree key={top.map((c) => c.entryId).join(",")} type={type} initial={top} />
 

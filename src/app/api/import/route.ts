@@ -60,7 +60,9 @@ function isLetterboxdFilm(v: unknown): v is LetterboxdFilm {
     (f.forceTmdbId === undefined || (isString(f.forceTmdbId) && /^\d{1,10}$/.test(f.forceTmdbId))) &&
     (f.forceType === undefined || f.forceType === "movie" || f.forceType === "tv") &&
     (f.allowMerge === undefined || typeof f.allowMerge === "boolean") &&
-    (f.typeHint === undefined || f.typeHint === "movie" || f.typeHint === "tv")
+    (f.typeHint === undefined || f.typeHint === "movie" || f.typeHint === "tv") &&
+    (f.forceMalId === undefined || (isString(f.forceMalId) && /^\d{1,9}$/.test(f.forceMalId))) &&
+    (f.keepTmdb === undefined || typeof f.keepTmdb === "boolean")
   );
 }
 

@@ -14,16 +14,18 @@ export interface Member {
   id: UserId;
   username: string;
   createdAt: string;
+  /** Version de sa photo de profil (null : pas de photo, son initiale). */
+  avatar: number | null;
 }
 
 /** Compte d'un pseudo (sans tenir compte des majuscules ni des accents). */
 export async function getMember(db: D1Database, username: string): Promise<Member | null> {
   const { results } = await db
-    .prepare("SELECT id, username, created_at FROM users WHERE username IS NOT NULL")
-    .all<{ id: number; username: string; created_at: string }>();
+    .prepare("SELECT id, username, created_at, avatar_version FROM users WHERE username IS NOT NULL")
+    .all<{ id: number; username: string; created_at: string; avatar_version: number | null }>();
   const key = usernameKey(username);
   const row = results.find((r) => usernameKey(r.username) === key);
-  return row ? { id: asUserId(row.id), username: row.username, createdAt: row.created_at } : null;
+  return row ? { id: asUserId(row.id), username: row.username, createdAt: row.created_at, avatar: row.avatar_version } : null;
 }
 
 /** Lien entre toi et un autre compte. */
@@ -50,18 +52,26 @@ export interface Person extends Member {
 export async function listPeople(db: D1Database, me: UserId): Promise<Person[]> {
   const { results } = await db
     .prepare(
-      `SELECT u.id, u.username, u.created_at, f.requester_id, f.status, f.accepted_at
+      `SELECT u.id, u.username, u.created_at, u.avatar_version, f.requester_id, f.status, f.accepted_at
        FROM users u
        LEFT JOIN friendships f ON (f.requester_id = ?1 AND f.addressee_id = u.id) OR (f.requester_id = u.id AND f.addressee_id = ?1)
        WHERE u.id <> ?1 AND u.username IS NOT NULL`,
     )
     .bind(me)
-    .all<{ id: number; username: string; created_at: string; requester_id: number | null; status: string | null; accepted_at: string | null }>();
+    .all<{
+      id: number;
+      username: string;
+      created_at: string;
+      avatar_version: number | null;
+      requester_id: number | null;
+      status: string | null;
+      accepted_at: string | null;
+    }>();
   const order: Record<Relation, number> = { received: 0, friend: 1, sent: 2, none: 3, self: 4 };
   return results
     .map((r) => {
       const relation: Relation = !r.status ? "none" : r.status === "accepted" ? "friend" : r.requester_id === me ? "sent" : "received";
-      return { id: asUserId(r.id), username: r.username, createdAt: r.created_at, relation, since: r.accepted_at };
+      return { id: asUserId(r.id), username: r.username, createdAt: r.created_at, avatar: r.avatar_version, relation, since: r.accepted_at };
     })
     .sort((a, b) => order[a.relation] - order[b.relation] || a.username.localeCompare(b.username, "fr"));
 }

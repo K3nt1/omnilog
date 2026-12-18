@@ -107,7 +107,11 @@ export function seasonNews(
 
 
 /** Le fil : non vues d'abord, puis les plus récentes (30 jours), éventuellement d'un seul type. */
-export async function listNews(db: D1Database, userId: UserId, options: { type?: MediaType | null; limit?: number; unseenOnly?: boolean } = {}): Promise<NewsItem[]> {
+export async function listNews(
+  db: D1Database,
+  userId: UserId,
+  options: { type?: MediaType | null; alsoType?: MediaType | null; limit?: number; unseenOnly?: boolean } = {},
+): Promise<NewsItem[]> {
   const since = new Date(Date.now() - 30 * 86400_000).toISOString();
   const { results } = await db
     .prepare(
@@ -116,11 +120,11 @@ export async function listNews(db: D1Database, userId: UserId, options: { type?:
        FROM news n JOIN library_entries l ON l.id = n.entry_id JOIN media m ON m.id = l.media_id JOIN users u ON u.id = n.user_id
        WHERE n.user_id = ? AND n.created_at >= ? AND (u.news_kinds & CASE n.kind
                WHEN 'episode' THEN 1 WHEN 'season' THEN 2 WHEN 'chapter' THEN 4 WHEN 'dlc' THEN 8 WHEN 'provider' THEN 16 ELSE 32 END) <> 0
-         AND (?3 IS NULL OR m.type = ?3) AND (?4 = 0 OR n.seen_at IS NULL)
+         AND (?3 IS NULL OR m.type IN (?3, ?6)) AND (?4 = 0 OR n.seen_at IS NULL)
        ORDER BY n.seen_at IS NOT NULL, n.created_at DESC, n.id DESC
        LIMIT ?5`,
     )
-    .bind(userId, since, options.type ?? null, options.unseenOnly ? 1 : 0, options.limit ?? 50)
+    .bind(userId, since, options.type ?? null, options.unseenOnly ? 1 : 0, options.limit ?? 50, options.alsoType ?? options.type ?? null)
     .all<{
       id: number;
       kind: NewsKind;

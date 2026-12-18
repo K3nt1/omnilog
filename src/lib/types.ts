@@ -68,6 +68,10 @@ export interface SearchResult {
   /** Interne (retiré avant la réponse) : tous les titres connus, pour repérer les doublons entre sources. */
   matchTitles?: string[];
   /** Interne : film ou série TMDB d'animation japonaise (probablement aussi sur MyAnimeList). */
+  /** Recherche « Séries » sans « Animes » : anime MyAnimeList affiché parmi les séries (badge « Animé »). */
+  asSeries?: boolean;
+  /** (Page de recherche) ajouté dans Animes au lieu de Séries / Films : c'était un anime. */
+  routedAnime?: boolean;
   animeLike?: boolean;
 }
 
@@ -75,6 +79,12 @@ export interface SearchResponse {
   results: SearchResult[];
   /** Sources qui n'ont pas répondu : les résultats sont alors partiels. */
   errors: { source: MediaSource; message: string }[];
+  /** Par type : il reste des résultats (« Voir plus »). */
+  more?: Partial<Record<MediaType, boolean>>;
+  /** Collections de films TMDB (« Collection Pokémon »), page 1 seulement. */
+  collections?: { id: number; name: string; posterUrl: string | null }[];
+  /** « Tu voulais dire… ? » : titre proche de la saisie, quand il y a peu de résultats. */
+  suggestion?: string | null;
 }
 
 export interface SeasonInfo {

@@ -54,6 +54,11 @@ const steps = (username: string): Step[] => [
     text: "Chaque page a son ambiance, en version jour et en version nuit. Ce bouton change le thème de la page où tu es.",
   },
   {
+    target: "profil",
+    title: "Ton profil",
+    text: "Ton profil tel que tes amis le voient, et ses réglages : pseudo, export de tes données, idées et réclamations, déconnexion.",
+  },
+  {
     target: "outils",
     title: "Dernière étape : ton historique",
     text: "Tu viens de Letterboxd, MyAnimeList, Backloggd, Serializd… ? Ramène tout ton historique en quelques clics.",

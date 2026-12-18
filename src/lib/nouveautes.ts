@@ -16,7 +16,30 @@ export interface ReleaseNotes {
 /** De la plus récente à la plus ancienne. */
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: "1.1.0",
+    intro: "La 1.1 fait une vraie place aux animes, muscle la recherche et te donne un profil avec ta photo.",
+    ajouts: [
+      "Un bouton Profil dans la barre du haut : ton profil tel que tes amis le voient, et ses réglages (pseudo, données, session…).",
+      "Une photo de profil : choisis une image, recadre-la dans le rond, et elle remplace ton initiale partout dans l'app.",
+      "Fiche d'un anime : la liste de ses épisodes, avec titres en français, images et résumés, plus les mentions « Filler » et « Récap ». Coche, note et critique chaque épisode comme pour une série ; les très longs animes (One Piece…) sont rangés en blocs repliables.",
+      "Import JustWatch et Letterboxd : les animes (séries et films d'animation japonais) vont directement dans Animes. Une série vue y crée toutes ses saisons, une série à voir seulement la première.",
+      "Page Import, « Ranger mes animes » : tes séries et films déjà importés qui sont des animes passent dans Animes, avec ton statut, ta note, ton ❤ et ton journal.",
+      "Page Séries : l'interrupteur « Afficher aussi mes animés » les ajoute aux compteurs, aux rangées, à la liste et à l'activité.",
+      "Recherche « Séries » : les animes y apparaissent aussi, avec le badge « Animé » (Pokémon se trouve enfin depuis les séries !).",
+      "Recherche : les collections de films (« Collection Pokémon ») se déplient, avec « Tout ajouter à voir ».",
+      "Recherche : « Autres œuvres avec le mot-clé… » sous les résultats, et « Tu voulais dire… ? » quand tu as fait une faute de frappe.",
+      "Fiches des films, séries et animes : les notes IMDb, Rotten Tomatoes et Metacritic, et un lien vers AlloCiné.",
+      "Idées et réclamations : un vrai fil de discussion sous chaque envoi. Tu peux répondre à l'admin, et tu es prévenu quand il te répond.",
+    ],
+    ameliorations: [
+      "Recherche : bien plus de résultats (20 films et 20 séries, 25 animes ou mangas, 20 jeux), et « Voir plus » en bas de chaque groupe.",
+      "Recherche : « pokémon » ou « pokemon », peu importe les accents.",
+      "Ajouter depuis la recherche une série ou un film qui est en fait un anime le range dans Animes.",
+    ],
+  },
+  {
     version: "1.0.1",
+    date: "2026-12-17",
     correctifs: [
       "Sur téléphone, la fenêtre « Affiche et image de fond » d'une fiche n'est plus coupée par la barre du bas : ses boutons sont de nouveau visibles.",
       "Page Amis : « Demande envoyée » ne chevauche plus « Membre d'Omnilog ».",

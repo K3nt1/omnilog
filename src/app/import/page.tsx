@@ -20,7 +20,8 @@ import { postBatch, postJson } from "@/lib/import/client";
 import { readZipTextFiles } from "@/lib/import/unzip";
 import { BackloggdImport } from "@/components/import/BackloggdImport";
 import { LocgImport } from "@/components/import/LocgImport";
-import { TmdbReviewItem, type TmdbPick } from "@/components/import/TmdbReviewItem";
+import { applyPick, TmdbReviewItem, type TmdbPick } from "@/components/import/TmdbReviewItem";
+import { RangerAnimes } from "@/components/import/RangerAnimes";
 import { AniListImport } from "@/components/import/AniListImport";
 import { Ext, ImportGuide, Ui } from "@/components/import/ImportGuide";
 import { JustWatchImport } from "@/components/import/JustWatchImport";
@@ -120,9 +121,7 @@ export default function ImportPage() {
   /** Choix manuel dans l'écran de validation. */
   async function resolveFilm(film: LetterboxdFilm, pick: TmdbPick) {
     const previous = results[film.key];
-    const [result] = await postBatch("letterboxd", [
-      { ...film, forceTmdbId: pick.tmdbId, forceType: pick.type, allowMerge: pick.allowMerge },
-    ]);
+    const [result] = await postBatch("letterboxd", [applyPick(film, pick)]);
     record([result]);
     if (result.status === "imported" || result.status === "updated") {
       setValidated((v) => [{ film, result, previous }, ...v.filter((x) => x.film.key !== film.key)]);
@@ -256,6 +255,8 @@ export default function ImportPage() {
         </ul>
       </nav>
 
+      <RangerAnimes />
+
       {parseError && <p className="mb-6 rounded-lg bg-red-500/10 px-4 py-2 text-sm text-red-300">{parseError}</p>}
 
       {progress && (
@@ -377,7 +378,7 @@ export default function ImportPage() {
               À la fin, quelques films peuvent être « à valider » (homonymes, titres différents) : choisis la bonne fiche, ou ignore-les.
             </>,
           ]}
-          imported="films vus et watchlist, notes, critiques, journal daté (revisionnages compris), tags, ❤, date d'ajout."
+          imported="films vus et watchlist, notes, critiques, journal daté (revisionnages compris), tags, ❤, date d'ajout. Les films d'animation japonais (Your Name, les Ghibli…) sont rangés dans Animes, d'après MyAnimeList."
           notImported="listes personnalisées, likes de critiques, abonnements."
           help={[
             <>Pas d&apos;onglet Data : tu es sur l&apos;application ; ouvre le site letterboxd.com dans un navigateur.</>,
@@ -405,7 +406,7 @@ export default function ImportPage() {
               Environ {Math.ceil(lb.films.length / IMPORT_BATCH_SIZE.letterboxd)} paquets : compte 15 à 25 minutes la
               première fois. Les films déjà reconnus sont ensuite retrouvés instantanément.
             </p>
-            <Counts counts={counts("letterboxd")} />
+            <Counts counts={counts("letterboxd")} anime={sourceResults("letterboxd").filter((r) => r.animeEntries).length} />
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -530,7 +531,7 @@ export default function ImportPage() {
   );
 }
 
-function Counts({ counts }: { counts: Partial<Record<ImportItemResult["status"], number>> }) {
+function Counts({ counts, anime = 0 }: { counts: Partial<Record<ImportItemResult["status"], number>>; anime?: number }) {
   const entries = Object.entries(counts) as [ImportItemResult["status"], number][];
   if (entries.length === 0) return null;
   return (
@@ -540,6 +541,7 @@ function Counts({ counts }: { counts: Partial<Record<ImportItemResult["status"],
           {n} {STATUS_LABELS[status]}
         </span>
       ))}
+      {anime > 0 && <span className="rounded-md bg-violet-500/15 px-2 py-1 text-violet-200">dont {anime} rangés dans Animes</span>}
     </p>
   );
 }

@@ -16,6 +16,7 @@ import { Journal } from "@/components/fiche/Journal";
 import { PublisherField } from "@/components/fiche/PublisherField";
 import { OwnershipPanel } from "@/components/fiche/OwnershipPanel";
 import { SeasonList } from "@/components/fiche/SeasonList";
+import { AnimeEpisodeList } from "@/components/fiche/AnimeEpisodeList";
 import { SeasonReviewPrompt } from "@/components/fiche/SeasonReviews";
 import { TrackingPanel } from "@/components/fiche/TrackingPanel";
 import { getLibraryStatuses, getStoredFiche, type StoredFiche, type StoredMedia } from "@/lib/entry";
@@ -596,6 +597,18 @@ export default async function FichePage({ params }: Props) {
         {f.seasons.length > 0 && !manual && (
           <Section title="Saisons et épisodes">
             <SeasonList tmdbId={id} seasons={f.seasons} entryId={entry?.id ?? null} reviews={stored.seasonReviews} />
+          </Section>
+        )}
+
+        {type === "anime" && !manual && (
+          <Section title="Épisodes">
+            <AnimeEpisodeList
+              malId={id}
+              start={f.releaseDate}
+              total={f.totalEpisodes}
+              entryId={entry?.id ?? null}
+              currentEpisode={entry && entry.status !== "completed" && entry.status !== "planned" ? (entry.currentEpisode ?? 1) : null}
+            />
           </Section>
         )}
 

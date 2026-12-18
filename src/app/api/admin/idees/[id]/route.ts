@@ -1,4 +1,5 @@
-// PATCH /api/admin/idees/12  { "status": "seen" | "done" | "declined" | "new", "reply"?: "…" | null } : suivi d'un envoi (administrateur).
+// PATCH /api/admin/idees/12  { "status": "seen" | "done" | "declined" | "new" } : état d'un envoi (administrateur).
+// Les réponses passent par le fil : POST /api/idees/12/messages.
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireUser } from "@/lib/auth";
@@ -16,11 +17,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ error: "Corps de requête JSON invalide." }, { status: 400 });
   }
   if (!isFeedbackStatus(body.status)) return NextResponse.json({ error: "État invalide." }, { status: 400 });
-  if (body.reply !== undefined && body.reply !== null && typeof body.reply !== "string") {
-    return NextResponse.json({ error: "Réponse invalide." }, { status: 400 });
-  }
   const { env } = getCloudflareContext();
-  if (!(await updateFeedback(env.DB, id, body.status, body.reply as string | null | undefined))) {
+  if (!(await updateFeedback(env.DB, id, body.status))) {
     return NextResponse.json({ error: "Envoi introuvable." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });

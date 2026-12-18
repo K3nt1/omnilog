@@ -6,7 +6,7 @@ import { Avatar, ChaleurPage, Garland, Handwritten, Label, Panel, TILTS, warmChi
 import { FriendButton } from "@/components/friends/FriendButton";
 import { getFeed } from "@/lib/activity";
 import { listPeople, type Person } from "@/lib/friends";
-import { profileHref, type Relation } from "@/lib/friends-shared";
+import type { Relation } from "@/lib/friends-shared";
 import { TYPE_LABELS, TYPE_SLUGS, typeFromSlug } from "@/lib/labels";
 import { getSettings } from "@/lib/settings";
 import { MEDIA_TYPES } from "@/lib/types";
@@ -44,7 +44,7 @@ function PersonRow({ person }: { person: Person }) {
         : "Membre d'Omnilog";
   return (
     <li className="flex flex-wrap items-center gap-3 border-b border-dashed border-white/20 py-2.5 last:border-0">
-      <Avatar username={person.username} />
+      <Avatar username={person.username} photo={person.avatar} />
       <div className="min-w-0 flex-1">
         <Handwritten username={person.username} />
         <p className="mt-0.5 text-xs text-white/60">{status}</p>
@@ -144,15 +144,12 @@ export default async function FriendsPage({ searchParams }: Props) {
             </p>
           )}
           <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold">
-            <Link href={profileHref(me.username ?? "")} className="text-accent hover:underline">
-              Mon profil, vu par mes amis
-            </Link>
             <Link href="/reglages" className="text-white/60 hover:text-white">
               Ce que je partage
             </Link>
           </p>
         </div>
-        <Garland usernames={friends.map((p) => p.username)} />
+        <Garland people={friends} />
       </div>
       {people.length === 0 && <p className="text-white/60">Personne d&apos;autre n&apos;a encore de compte.</p>}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">

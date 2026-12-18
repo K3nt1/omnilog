@@ -86,16 +86,16 @@ export type FeedItem =
 export type FeedScope = "all" | "me" | "friends";
 
 /** Activité d'un compte (`friend` : vue par un ami, sans les œuvres masquées), gardée en cache. */
-async function rawActivity(db: D1Database, userId: UserId, type: MediaType | null, friend: boolean): Promise<RawActivity[]> {
+async function rawActivity(db: D1Database, userId: UserId, type: MediaType | null, friend: boolean, alsoType: MediaType | null = null): Promise<RawActivity[]> {
   const v = await getVersions(db, userId);
-  const key = `activite:${type ?? "tout"}${friend ? ":amis" : ""}`;
+  const key = `activite:${type ?? "tout"}${alsoType ? `+${alsoType}` : ""}${friend ? ":amis" : ""}`;
   return cachedVersioned(
     db,
     userId,
     key,
     [v.library, v.journal, v.catalog],
     async () => {
-      const own = `l0.user_id = ?1 AND (?2 IS NULL OR l0.media_type = ?2)${friend ? " AND l0.hidden_from_friends = 0" : ""}`;
+      const own = `l0.user_id = ?1 AND (?2 IS NULL OR l0.media_type IN (?2, ?4))${friend ? " AND l0.hidden_from_friends = 0" : ""}`;
       // Colonnes préfixées « a_ » : celles de la carte (note de l'œuvre, saison en cours…) porteraient le même nom.
       const { results } = await db
         .prepare(
@@ -122,7 +122,7 @@ async function rawActivity(db: D1Database, userId: UserId, type: MediaType | nul
            ) x JOIN library_entries l ON l.id = x.a_entry JOIN media m ON m.id = l.media_id
            ORDER BY x.a_at DESC, x.a_id DESC`,
         )
-        .bind(userId, type, PER_USER)
+        .bind(userId, type, PER_USER, alsoType ?? type)
         .all<Record<string, unknown>>();
       return results.map((row) => ({
         id: String(row.a_id),
@@ -252,13 +252,13 @@ export function groupActivity(lines: { who: ActivityAuthor | null; item: RawActi
 export async function getFeed(
   db: D1Database,
   me: UserId,
-  options: { scope: FeedScope; type: MediaType | null; timeZone: string; limit: number; offset?: number },
+  options: { scope: FeedScope; type: MediaType | null; alsoType?: MediaType | null; timeZone: string; limit: number; offset?: number },
 ): Promise<{ items: FeedItem[]; more: boolean; friendCount: number }> {
   const friends = options.scope === "me" ? [] : await sharingFriends(db, me);
   const sources = await Promise.all([
-    options.scope === "friends" ? Promise.resolve([]) : rawActivity(db, me, options.type, false).then((items) => forMe(items).map((item) => ({ who: null, item }))),
+    options.scope === "friends" ? Promise.resolve([]) : rawActivity(db, me, options.type, false, options.alsoType ?? null).then((items) => forMe(items).map((item) => ({ who: null, item }))),
     ...friends.map((f) =>
-      rawActivity(db, f.author.id, options.type, true).then((items) => forFriend(items, f.privacy).map((item) => ({ who: f.author, item }))),
+      rawActivity(db, f.author.id, options.type, true, options.alsoType ?? null).then((items) => forFriend(items, f.privacy).map((item) => ({ who: f.author, item }))),
     ),
   ]);
   const lines = sources.flat().sort((a, b) => (a.item.at < b.item.at ? 1 : a.item.at > b.item.at ? -1 : 0));

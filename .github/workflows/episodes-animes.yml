@@ -1,0 +1,64 @@
+# Chaque lundi : recharge la correspondance des épisodes MyAnimeList → TMDB (tables anime_episode_map et anime_movie_map, migrations 0037 et 0038)
+# en staging et en production, depuis AniBridge mappings (mis à jour chaque jour). Lançable aussi à la main (Actions → Run).
+name: Épisodes des animes
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: episodes-animes
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Correspondance MAL → TMDB
+    runs-on: ubuntu-latest
+    # Pas d'« environment » : sinon la production demanderait une approbation chaque semaine.
+    # Le jeton Cloudflare doit donc être un secret du dépôt (Settings → Secrets and variables → Actions → Repository secrets).
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Jeton Cloudflare disponible
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID introuvables : ajoute-les aux secrets du dépôt (pas seulement aux environnements)."
+            exit 1
+          fi
+
+      - run: npm ci --ignore-scripts
+
+      - name: Construction du SQL
+        run: node scripts/episodes-animes/build.mjs episodes-animes.sql
+
+      - name: Staging
+        run: npx wrangler d1 execute DB --remote --env staging --file episodes-animes.sql --yes
+
+      # Avant la release qui apporte les migrations 0037 et 0038, les tables n'existent pas encore en production : on passe son tour
+      # (le workflow de release la remplit juste après les migrations).
+      - name: Table présente en production ?
+        id: prod
+        run: |
+          if npx wrangler d1 execute DB --remote --env="" --json \
+               --command "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'anime_movie_map'" | grep -q anime_movie_map; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Tables des animes absentes en production (migrations 0037 / 0038 pas encore déployées) : production ignorée."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Production
+        if: steps.prod.outputs.ready == 'true'
+        run: npx wrangler d1 execute DB --remote --env="" --file episodes-animes.sql --yes

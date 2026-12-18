@@ -82,7 +82,7 @@ const ROUTES: [RegExp, ThemePage][] = [
   [/^\/(oeuvre\/)?mangas(\/|$)/, "mangas"],
   [/^\/(oeuvre\/)?jeux(\/|$)/, "jeux"],
   [/^\/(oeuvre\/)?comics(\/|$)/, "comics"],
-  [/^\/amis(\/|$)/, "amis"],
+  [/^\/(amis|profil)(\/|$)/, "amis"],
   [/^\/bilan(\/|$)/, "bilan"],
   [/^\/(recherche|ajouter)(\/|$)/, "recherche"],
   [/^\/reglages(\/|$)/, "reglages"],

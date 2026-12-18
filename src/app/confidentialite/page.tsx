@@ -57,8 +57,8 @@ export default function PrivacyPage() {
       <Block title="Exporter ou supprimer">
         <p>
           Dans{" "}
-          <Link href="/compte" className="text-sky-300 hover:underline">
-            Mon compte
+          <Link href="/profil/reglages" className="text-sky-300 hover:underline">
+            Profil → Réglages du profil
           </Link>{" "}
           : « Exporter mes données » télécharge tout dans un fichier JSON ; « Supprimer mon compte » efface définitivement tes données et
           ton accès. Les œuvres que tu as ajoutées à la main restent pour ceux qui les ont, sans ton nom.

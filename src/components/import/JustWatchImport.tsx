@@ -5,7 +5,7 @@ import { postBatch } from "@/lib/import/client";
 import { parseJustWatchExport, type JustWatchSummary } from "@/lib/import/justwatch-parse";
 import { IMPORT_BATCH_SIZE, type ImportItemResult, type LetterboxdFilm } from "@/lib/import/types";
 import { ImportGuide, Ext, Ui } from "./ImportGuide";
-import { TmdbReviewItem, type TmdbPick } from "./TmdbReviewItem";
+import { applyPick, TmdbReviewItem, type TmdbPick } from "./TmdbReviewItem";
 
 const RESULT_LABELS: Record<ImportItemResult["status"], string> = {
   imported: "importés",
@@ -67,7 +67,7 @@ export function JustWatchImport({ disabled }: { disabled: boolean }) {
   }
 
   async function resolve(film: LetterboxdFilm, pick: TmdbPick) {
-    const [result] = await postBatch("justwatch", [{ ...film, forceTmdbId: pick.tmdbId, forceType: pick.type, allowMerge: pick.allowMerge }]);
+    const [result] = await postBatch("justwatch", [applyPick(film, pick)]);
     record([result]);
   }
 
@@ -120,7 +120,7 @@ export function JustWatchImport({ disabled }: { disabled: boolean }) {
             tes téléchargements. Choisis-le ci-dessous, vérifie le résumé, puis <Ui>Importer</Ui>.
           </>,
         ]}
-        imported="watchlist (à voir), vus, « J'aime » (vu + favori ❤), films et séries."
+        imported="watchlist (à voir), vus, « J'aime » (vu + favori ❤), films et séries. Les animes (séries et films d'animation japonais) sont rangés dans Animes, d'après MyAnimeList : une série vue y crée toutes ses saisons, une série à voir seulement la première."
         notImported="« Je n'aime pas », épisodes vus un par un, plateformes et listes personnalisées."
         help={[
           <>
@@ -159,6 +159,11 @@ export function JustWatchImport({ disabled }: { disabled: boolean }) {
                   {n} {RESULT_LABELS[status]}
                 </span>
               ))}
+              {list.some((r) => r.animeEntries) && (
+                <span className="rounded-md bg-violet-500/15 px-2 py-1 text-violet-200">
+                  dont {list.filter((r) => r.animeEntries).length} rangés dans Animes
+                </span>
+              )}
             </p>
           )}
           {progress && (

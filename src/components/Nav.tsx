@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { TYPE_LABELS, TYPE_SLUGS } from "@/lib/labels";
 import { MEDIA_TYPES, type MediaType } from "@/lib/types";
+import { toneOf } from "./ambiance/Chaleur";
+import { avatarUrl } from "@/lib/avatar";
 
 const TYPE_ICONS: Record<MediaType, string> = { movie: "🎬", tv: "📺", anime: "🌸", manga: "📖", game: "🎮", comic: "🦇" };
 const TYPE_LINKS = MEDIA_TYPES.map((t) => ({ type: t, href: `/${TYPE_SLUGS[t]}`, label: TYPE_LABELS[t], icon: TYPE_ICONS[t] }));
@@ -15,12 +17,11 @@ const TOOLS = [
   { href: "/bilan", label: "Bilan", icon: "🎁" },
   { href: "/import", label: "Importer", icon: "⬇" },
   { href: "/reglages", label: "Réglages", icon: "⚙" },
-  { href: "/compte", label: "Mon compte", icon: "👤" },
 ];
 
 /** Nouveautés pas encore vues et demandes d'amis reçues, relues à chaque changement de page et après « Vu » (événement de useAction). */
-function useNewsCount(pathname: string): { count: number; friends: number } {
-  const [count, setCount] = useState({ count: 0, friends: 0 });
+function useNewsCount(pathname: string): { count: number; friends: number; idees: number } {
+  const [count, setCount] = useState({ count: 0, friends: 0, idees: 0 });
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const onAction = () => setTick((t) => t + 1);
@@ -30,8 +31,12 @@ function useNewsCount(pathname: string): { count: number; friends: number } {
   useEffect(() => {
     let alive = true;
     fetch("/api/news/count", { cache: "no-store" })
-      .then((res) => (res.ok ? (res.json() as Promise<{ count?: number; friends?: number }>) : {}))
-      .then((json: { count?: number; friends?: number }) => alive && setCount({ count: json.count ?? 0, friends: json.friends ?? 0 }))
+      .then((res) => (res.ok ? (res.json() as Promise<{ count?: number; friends?: number; idees?: number; admin?: number }>) : {}))
+      .then(
+        (json: { count?: number; friends?: number; idees?: number; admin?: number }) =>
+          // Idées : réponses non lues à tes envois, et (administrateur) envois à traiter.
+          alive && setCount({ count: json.count ?? 0, friends: json.friends ?? 0, idees: (json.idees ?? 0) + (json.admin ?? 0) }),
+      )
       .catch(() => undefined);
     return () => {
       alive = false;
@@ -79,10 +84,45 @@ const Badge = ({ count, label = "nouveautés" }: { count: number; label?: string
  * Navigation. Ordinateur : barre en haut (Aujourd'hui, Bibliothèque ▾ avec chaque type, Calendrier, recherche, roue).
  * Téléphone : logo en haut, barre d'onglets en bas (Aujourd'hui, Bibliothèque, Rechercher, Calendrier, Plus).
  */
-export function Nav({ version }: { version: string }) {
+/** Bouton Profil : un rond à ton initiale, dans ta teinte ; il ouvre ton profil tel que tes amis le voient. */
+function ProfileButton({ username, photo, active }: { username: string | null; photo: number | null; active: boolean }) {
+  if (!username) return null;
+  const tone = toneOf(username);
+  if (photo) {
+    return (
+      <Link
+        href="/profil"
+        aria-label="Mon profil"
+        title="Mon profil"
+        data-tour="profil"
+        aria-current={active ? "page" : undefined}
+        className={`block h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 ${active ? "ring-2 ring-white/70 ring-offset-2 ring-offset-black" : "hover:opacity-85"}`}
+        style={{ borderColor: tone }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- petite image servie par l'app */}
+        <img src={avatarUrl(username, photo)} alt="" width={36} height={36} className="h-full w-full object-cover" />
+      </Link>
+    );
+  }
+  return (
+    <Link
+      href="/profil"
+      aria-label="Mon profil"
+      title="Mon profil"
+      data-tour="profil"
+      aria-current={active ? "page" : undefined}
+      className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 text-sm font-black ${active ? "ring-2 ring-white/70 ring-offset-2 ring-offset-black" : "hover:opacity-85"}`}
+      style={{ color: tone, borderColor: tone, background: `color-mix(in srgb, ${tone} 26%, var(--paper-2))` }}
+    >
+      {username.slice(0, 1).toUpperCase()}
+    </Link>
+  );
+}
+
+export function Nav({ version, username, photo = null }: { version: string; username: string | null; photo?: number | null }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { count: newsCount, friends: friendRequests } = useNewsCount(pathname);
+  const { count: newsCount, friends: friendRequests, idees } = useNewsCount(pathname);
   const [menu, toggleMenu] = useMenus(pathname);
   const [counts, setCounts] = useState<{ counts: Record<MediaType, number>; total: number } | null>(null);
   const [query, setQuery] = useState("");
@@ -185,6 +225,16 @@ export function Nav({ version }: { version: string }) {
                 className="h-10 w-56 rounded-full border border-white/20 bg-black/50 px-4 text-sm outline-none placeholder:text-white/50 focus:border-white/45 lg:w-72"
               />
             </form>
+            {/* De l'air autour du bouton Profil : son contour allumé ne touche ni la recherche ni ⚙. */}
+            <div className="mx-2">
+              <span className="relative inline-block">
+              <ProfileButton username={username} photo={photo} active={isActive("/profil")} />
+              {/* Réponse à une de tes idées (ou idée à traiter) : Profil → Réglages du profil → Idées. */}
+              {idees > 0 && username && (
+                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-sky-400 ring-2 ring-black" aria-label="Nouvelle réponse dans Idées" />
+              )}
+            </span>
+            </div>
             <div data-menu="tools" className="relative">
               <button
                 type="button"
@@ -213,7 +263,17 @@ export function Nav({ version }: { version: string }) {
               )}
             </div>
           </div>
-          <div data-tour="theme" className="ml-auto pl-2 md:ml-2">
+          {/* Téléphone : le bouton Profil, juste à gauche du thème (sur ordinateur, il est entre la recherche et ⚙). */}
+          <div className="ml-auto md:hidden">
+            <span className="relative inline-block">
+              <ProfileButton username={username} photo={photo} active={isActive("/profil")} />
+              {/* Réponse à une de tes idées (ou idée à traiter) : Profil → Réglages du profil → Idées. */}
+              {idees > 0 && username && (
+                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-sky-400 ring-2 ring-black" aria-label="Nouvelle réponse dans Idées" />
+              )}
+            </span>
+          </div>
+          <div data-tour="theme" className="pl-3 md:pl-2">
             <ThemeButton />
           </div>
         </nav>
