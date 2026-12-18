@@ -9,7 +9,8 @@ import { accessGroupConfigured } from "@/lib/access-group";
 import { requireAdmin } from "@/lib/auth";
 import { listSignupRequests } from "@/lib/signup";
 import { FeedbackAdmin } from "@/components/account/FeedbackAdmin";
-import { FEEDBACK_KINDS, FEEDBACK_STATUSES, listAllFeedback } from "@/lib/feedback";
+import { FeedbackThread } from "@/components/account/FeedbackThread";
+import { FEEDBACK_KINDS, FEEDBACK_STATUSES, listAllFeedback, markFeedbackSeen } from "@/lib/feedback";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Administration" };
@@ -44,6 +45,8 @@ export default async function AdminPage() {
     usageByMonth(env.DB),
     listAllFeedback(env.DB),
   ]);
+  // Lu : « Nouvelle réponse » s'affiche cette fois-ci, la pastille du menu disparaît.
+  if ([...feedback.open, ...feedback.closed].some((f) => f.unread)) await markFeedbackSeen(env.DB, "admin");
   return (
     <ReseauPage width="max-w-4xl">
       <PageHero kicker="Administration" title="Admin">Demandes d&apos;accès, membres, consommation des API et idées reçues.</PageHero>
@@ -97,13 +100,15 @@ export default async function AdminPage() {
           ) : (
             <ul className="space-y-3">
               {feedback.open.map((f) => (
-                <li key={f.id} className="space-y-2 rounded-lg bg-white/5 p-3 text-sm ring-1 ring-white/10">
+                <li key={f.id} id={`idee-${f.id}`} className="scroll-mt-24 space-y-2 rounded-lg bg-white/5 p-3 text-sm ring-1 ring-white/10">
                   <p className="text-xs text-white/50">
                     {FEEDBACK_KINDS[f.kind]} · {f.author ?? "compte supprimé"} · {day(f.createdAt)} · {FEEDBACK_STATUSES[f.status]}
+                    {f.unread && <span className="ml-2 rounded-full bg-sky-400 px-2 py-0.5 font-semibold text-black">Nouvelle réponse</span>}
                   </p>
                   <p className="font-medium">{f.title}</p>
                   <p className="whitespace-pre-line text-white/70">{f.message}</p>
-                  <FeedbackAdmin id={f.id} status={f.status} reply={f.reply} />
+                  <FeedbackThread id={f.id} messages={f.messages} viewer="admin" />
+                  <FeedbackAdmin id={f.id} status={f.status} />
                 </li>
               ))}
             </ul>
@@ -111,10 +116,20 @@ export default async function AdminPage() {
           {feedback.closed.length > 0 && (
             <details className="text-sm">
               <summary className="cursor-pointer text-white/60">Déjà traités</summary>
-              <ul className="mt-2 space-y-1 text-white/70">
+              <ul className="mt-2 space-y-2 text-white/70">
                 {feedback.closed.map((f) => (
-                  <li key={f.id}>
-                    {FEEDBACK_STATUSES[f.status]} · {f.title} · {f.author ?? "compte supprimé"}
+                  <li key={f.id} id={`idee-${f.id}`}>
+                    <details>
+                      <summary className="cursor-pointer">
+                        {FEEDBACK_STATUSES[f.status]} · {f.title} · {f.author ?? "compte supprimé"}
+                        {f.messages.length > 0 && ` · ${f.messages.length} réponse${f.messages.length > 1 ? "s" : ""}`}
+                      </summary>
+                      <div className="mt-2 space-y-2 rounded-lg bg-white/5 p-3 text-white">
+                        <p className="whitespace-pre-line text-white/70">{f.message}</p>
+                        <FeedbackThread id={f.id} messages={f.messages} viewer="admin" />
+                        <FeedbackAdmin id={f.id} status={f.status} />
+                      </div>
+                    </details>
                   </li>
                 ))}
               </ul>

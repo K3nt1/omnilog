@@ -1,3 +1,4 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DeleteAccount } from "@/components/account/DeleteAccount";
@@ -7,6 +8,7 @@ import { SectionCard } from "@/components/SectionCard";
 import { ChaleurPage } from "@/components/ambiance/Chaleur";
 import { ProfileTabs } from "@/components/friends/ProfileTabs";
 import { requirePageUser } from "@/lib/auth";
+import { feedbackBadges } from "@/lib/feedback";
 import { OWNER_USER_ID } from "@/lib/user";
 
 export const dynamic = "force-dynamic";
@@ -15,11 +17,12 @@ export const metadata: Metadata = { title: "Réglages du profil" };
 /** Profil → Réglages du profil : pseudo, données, idées, session, suppression ; Administration pour les admins. */
 export default async function AccountPage() {
   const user = await requirePageUser();
+  const badges = await feedbackBadges(getCloudflareContext().env.DB, user).catch(() => ({ mine: 0, admin: 0 }));
   return (
     <ChaleurPage width="max-w-5xl">
       <div className="monter space-y-4 pt-2">
         <h1 className="font-display text-5xl font-black leading-none sm:text-6xl">Profil</h1>
-        {user.username && <ProfileTabs active="reglages" />}
+        {user.username && <ProfileTabs active="reglages" badge={badges.mine + badges.admin} />}
         <p className="text-white/70">Ton pseudo, ta photo, tes données, et la porte de sortie si un jour tu veux partir.</p>
       </div>
       <div className="monter grid grid-cols-1 items-start gap-4 lg:grid-cols-2" style={{ animationDelay: "0.1s" }}>
@@ -49,12 +52,14 @@ export default async function AccountPage() {
       <SectionCard title="Une idée, un souci ?">
         <Link href="/idees" className="inline-block rounded-full border border-white/20 px-4 py-2 text-sm font-semibold hover:border-white/45">
           💬 Idées et réclamations
+          {badges.mine > 0 && <span className="ml-2 rounded-full bg-sky-400 px-1.5 text-xs font-bold text-black">{badges.mine}</span>}
         </Link>
       </SectionCard>
       {user.isAdmin && (
         <SectionCard title="Administration">
           <Link href="/admin" className="inline-block rounded-full border border-white/20 px-4 py-2 text-sm font-semibold hover:border-white/45">
             🛠 Demandes d&apos;accès et comptes
+            {badges.admin > 0 && <span className="ml-2 rounded-full bg-sky-400 px-1.5 text-xs font-bold text-black">{badges.admin}</span>}
           </Link>
         </SectionCard>
       )}
