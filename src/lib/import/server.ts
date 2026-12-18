@@ -15,7 +15,7 @@ import { allIssuesRead, nextUnreadIssue } from "../comic-progress";
 import { filterVolumeHits, getComicVineDetails, searchVolumeHits, type VolumeHit } from "../sources/comicvine";
 import { SourceError } from "../sources/http";
 import { getMalDetails, searchMal } from "../sources/mal";
-import { importAsAnime, looksAnime, malIdsForTmdb, tmdbLooksAnime } from "../anime-route";
+import { animeMalIds, importAsAnime, looksAnime, tmdbLooksAnime } from "../anime-route";
 import { getTmdbDetails, searchTmdbMovieHits, searchTmdbTvHits, tmdbPosterUrl, type TmdbMovieHit } from "../sources/tmdb";
 import { yearOf, type LibraryStatus } from "../types";
 import { letterboxdAddedDate } from "./added-date";
@@ -217,12 +217,12 @@ export async function importLetterboxdFilm(
         matchHit = outcome.match;
       }
       if (routeAnime) {
-        const malIds = await malIdsForTmdb(env.DB, type, tmdbId);
+        const malIds = await animeMalIds(env, type, tmdbId);
         if (malIds.length > 0) return await asAnime(malIds);
         // Pas dans la correspondance, mais ça y ressemble : à vérifier (anime MyAnimeList, ou garder la fiche TMDB).
         const anime = matchHit
           ? looksAnime(matchHit.genre_ids ?? [], matchHit.original_language, matchHit.origin_country ?? [])
-          : await tmdbLooksAnime(env.TMDB_API_TOKEN, type, tmdbId);
+          : await tmdbLooksAnime(env, type, tmdbId);
         if (anime) {
           const found = await searchMal(env.MAL_CLIENT_ID, "anime", film.name).catch(() => []);
           return {

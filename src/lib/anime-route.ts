@@ -3,6 +3,7 @@
 // Letterboxd) et à « Ranger mes animes » (séries et films déjà importés).
 import { upsertImportedEntry, upsertMedia } from "./library";
 import { getMalDetails } from "./sources/mal";
+import { cached } from "./source-cache";
 import { tmdbGet } from "./sources/tmdb";
 import type { LibraryStatus } from "./types";
 import type { UserId } from "./user";
@@ -29,14 +30,49 @@ export async function malIdsForTmdb(db: D1Database, type: "movie" | "tv", tmdbId
   return results.map((r) => r.mal_id);
 }
 
-/** Ça ressemble à un anime : genre Animation et langue originale japonaise (ou pays : Japon). */
-export const looksAnime = (genreIds: number[], language: string | null | undefined, countries: string[] = []) =>
-  genreIds.includes(TMDB_ANIMATION) && (language === "ja" || countries.includes("JP"));
+/** Œuvre japonaise : langue originale japonaise, ou pays d'origine Japon. */
+export const isJapanese = (language: string | null | undefined, countries: string[] = []) => language === "ja" || countries.includes("JP");
 
-/** Même test d'après la fiche TMDB complète (fiche choisie à la main, sans résultat de recherche). */
-export async function tmdbLooksAnime(token: string, type: "movie" | "tv", tmdbId: string): Promise<boolean> {
-  const d = await tmdbGet<{ genres?: { id: number }[]; original_language?: string; origin_country?: string[] }>(token, `/${type}/${Number(tmdbId)}`);
-  return looksAnime((d.genres ?? []).map((g) => g.id), d.original_language, d.origin_country ?? []);
+/** Ça ressemble à un anime : genre Animation et œuvre japonaise. */
+export const looksAnime = (genreIds: number[], language: string | null | undefined, countries: string[] = []) =>
+  genreIds.includes(TMDB_ANIMATION) && isJapanese(language, countries);
+
+interface TmdbOrigin {
+  genres: number[];
+  language: string | null;
+  countries: string[];
+}
+
+/** Genres, langue et pays d'origine d'une fiche TMDB (gardés 30 jours). */
+async function tmdbOrigin(env: CloudflareEnv, type: "movie" | "tv", tmdbId: string | number): Promise<TmdbOrigin> {
+  return cached<TmdbOrigin>(env.DB, `tmdb-origine:${type}:${Number(tmdbId)}`, 30 * 24 * 3600 * 1000, async () => {
+    const d = await tmdbGet<{ genres?: { id: number }[]; original_language?: string; origin_country?: string[]; production_countries?: { iso_3166_1: string }[] }>(
+      env.TMDB_API_TOKEN,
+      `/${type}/${Number(tmdbId)}`,
+    );
+    return {
+      genres: (d.genres ?? []).map((g) => g.id),
+      language: d.original_language ?? null,
+      countries: [...(d.origin_country ?? []), ...(d.production_countries ?? []).map((c) => c.iso_3166_1)],
+    };
+  });
+}
+
+/** Même test que looksAnime d'après la fiche TMDB complète (fiche choisie à la main, sans résultat de recherche). */
+export async function tmdbLooksAnime(env: CloudflareEnv, type: "movie" | "tv", tmdbId: string): Promise<boolean> {
+  const o = await tmdbOrigin(env, type, tmdbId);
+  return looksAnime(o.genres, o.language, o.countries);
+}
+
+/**
+ * Entrées MAL d'une fiche TMDB à ranger dans Animes : celles de la correspondance, seulement si l'œuvre est japonaise.
+ * MyAnimeList référence aussi des animations chinoises (donghua : Ne Zha…) ou coréennes, qui restent en Films / Séries.
+ */
+export async function animeMalIds(env: CloudflareEnv, type: "movie" | "tv", tmdbId: string | number): Promise<number[]> {
+  const ids = await malIdsForTmdb(env.DB, type, tmdbId);
+  if (ids.length === 0) return [];
+  const o = await tmdbOrigin(env, type, tmdbId);
+  return isJapanese(o.language, o.countries) ? ids : [];
 }
 
 export interface AnimeImport {
