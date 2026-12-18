@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.1.0](https://github.com/K3nt1/omnilog/compare/v1.0.1...v1.1.0) (2026-12-18)
+
+
+### ✨ Nouveautés
+
+* **animes:** détail des épisodes sur la fiche anime via TMDB ([#187](https://github.com/K3nt1/omnilog/issues/187)) ([f896f43](https://github.com/K3nt1/omnilog/commit/f896f43ec423a1fdc6911587a3ebbc6c949e5764))
+* **fiche:** notes IMDb, Rotten Tomatoes et Metacritic (OMDb) et lien AlloCiné ([#192](https://github.com/K3nt1/omnilog/issues/192)) ([ff32364](https://github.com/K3nt1/omnilog/commit/ff32364d6431fab38065f74ff031b6dc68e37b9b))
+* **idees:** fil de réponses entre l'auteur et l'admin, avec notifications ([#193](https://github.com/K3nt1/omnilog/issues/193)) ([c7d4858](https://github.com/K3nt1/omnilog/commit/c7d4858711e965d42acd4b12c4ff34a8fbcd26ea))
+* **import:** ranger les animes dans Animes à l'import et dans la bibliothèque ([#189](https://github.com/K3nt1/omnilog/issues/189)) ([a5ab37a](https://github.com/K3nt1/omnilog/commit/a5ab37a59e13379a9ac0c1b26f843873e525da76))
+* **profil:** bouton Profil dans la barre du haut et page Profil à onglets ([#185](https://github.com/K3nt1/omnilog/issues/185)) ([d7e4ed0](https://github.com/K3nt1/omnilog/commit/d7e4ed06a1816d2b8ab6f5f31e66fb4e7b09fab2))
+* **profil:** photo de profil et adresse /profil pour son propre profil ([#186](https://github.com/K3nt1/omnilog/issues/186)) ([87d089f](https://github.com/K3nt1/omnilog/commit/87d089f706f4c2c6cd6a28540a8ea19d9237e8d1))
+* **recherche:** plus de résultats, « Voir plus », collections, mots-clés et « Tu voulais dire » ([#191](https://github.com/K3nt1/omnilog/issues/191)) ([6303ebd](https://github.com/K3nt1/omnilog/commit/6303ebd052b11ccdd855ad9cbd6bb49e73d493c2))
+* **series:** animes dans la recherche Séries et option « Afficher aussi mes animés » ([#190](https://github.com/K3nt1/omnilog/issues/190)) ([6fa71d3](https://github.com/K3nt1/omnilog/commit/6fa71d35c7b0c6e01fc248a8cae17f50ba7c3009))
+
+
+### 🐛 Corrections
+
+* **animes:** attendre la migration 0037 en production avant de remplir la table des épisodes ([#188](https://github.com/K3nt1/omnilog/issues/188)) ([4811061](https://github.com/K3nt1/omnilog/commit/4811061df2da359334d747849652a54e7173a8d4))
+
 ## [1.0.1](https://github.com/K3nt1/omnilog/compare/v1.0.0...v1.0.1) (2026-12-17)
 
 
