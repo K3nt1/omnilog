@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/K3nt1/omnilog/compare/v1.2.0...v1.2.1) (2026-12-19)
+
+
+### 🐛 Corrections
+
+* **calendrier:** ne plus afficher la note du dernier épisode quand plusieurs sont vus le même jour ([#203](https://github.com/K3nt1/omnilog/issues/203)) ([72a3afa](https://github.com/K3nt1/omnilog/commit/72a3afac67c644c5a7044333e1ef40a4ea6827ac))
+
 ## [1.2.0](https://github.com/K3nt1/omnilog/compare/v1.1.0...v1.2.0) (2026-12-19)
 
 
