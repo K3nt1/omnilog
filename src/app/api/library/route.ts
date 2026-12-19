@@ -9,7 +9,7 @@ import { getDetails } from "@/lib/sources";
 import { SourceError } from "@/lib/sources/http";
 import { GAME_ONLY_STATUSES, isFicheId, isLibraryStatus, isManualId, isMediaType, SOURCE_FOR_TYPE, type MediaType } from "@/lib/types";
 import { addManualWorkToLibrary } from "@/lib/manual";
-import { malIdsForTmdb } from "@/lib/anime-route";
+import { animeMalIds } from "@/lib/anime-route";
 import { requireUser } from "@/lib/auth";
 import { withUsage } from "@/lib/api-usage";
 
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     try {
       let routedTo: { type: "anime"; externalId: string } | null = null;
       if (routeAnime === true && (type === "tv" || type === "movie")) {
-        const [malId] = await malIdsForTmdb(env.DB, type, externalId);
+        const [malId] = await animeMalIds(env, type, externalId, userId);
         if (malId !== undefined) {
           type = "anime";
           externalId = String(malId);

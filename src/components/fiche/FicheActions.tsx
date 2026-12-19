@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SearchResult } from "@/lib/types";
 import type { MediaType } from "@/lib/types";
+import { TYPE_SINGULAR } from "@/lib/labels";
 import { ManualForm, type ManualValues } from "../ManualForm";
 import { DaysPicker } from "../settings/RemindersEditor";
 import { useAction } from "../useAction";
@@ -70,8 +71,8 @@ export function FicheActions({ type, slug, externalId, title, entry, journalCoun
                 🖼 Affiche et fond
               </button>
             )}
-            <button type="button" onClick={() => setDialog("rematch")} className={button}>
-              Ce n&apos;est pas la bonne œuvre
+            <button type="button" onClick={() => setDialog("rematch")} className={button} title="Autre œuvre, ou autre type (anime → film…)">
+              ⇄ Mauvaise œuvre ou mauvais type
             </button>
             <button
               type="button"
@@ -358,7 +359,11 @@ function ImagesDialog({
   );
 }
 
-/** « Ce n'est pas la bonne œuvre » : chercher la bonne œuvre (même type) et y transférer le suivi. */
+/**
+ * « Mauvaise œuvre ou mauvais type » : chercher la bonne œuvre, dans le même type ou un autre (« Changer de type » :
+ * Ne Zha rangé à tort dans Animes → Films), et y transférer le suivi. Dans un autre type, la correspondance
+ * MAL ↔ TMDB propose d'abord la fiche équivalente.
+ */
 function RematchDialog({
   type,
   entryId,
@@ -375,7 +380,11 @@ function RematchDialog({
   onMoved: (href: string) => void;
 }) {
   const [query, setQuery] = useState(title);
+  const [target, setTarget] = useState<MediaType>(type);
   const [results, setResults] = useState<SearchResult[] | null>(null);
+  // Œuvres proposées dans le type choisi (gardées avec leur type : un ancien chargement ne s'affiche pas sous un autre).
+  const [proposals, setProposals] = useState<{ target: MediaType; results: SearchResult[] }>({ target: type, results: [] });
+  const suggested = proposals.target === target && target !== type ? proposals.results : [];
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
@@ -385,10 +394,13 @@ function RematchDialog({
     setSearching(true);
     setMessage(null);
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}&types=${type}`);
+      const params = new URLSearchParams({ q: query.trim(), types: target });
+      if (target === "tv") params.set("sansAnimes", "1");
+      const res = await fetch(`/api/search?${params}`);
       const json = (await res.json()) as { results?: SearchResult[]; error?: string };
       if (!res.ok) throw new Error(json.error ?? "Recherche impossible.");
-      setResults((json.results ?? []).filter((r) => r.type === type));
+      const proposed = new Set(suggested.map((r) => r.key));
+      setResults((json.results ?? []).filter((r) => r.type === target && !proposed.has(r.key)));
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Recherche impossible.");
     } finally {
@@ -403,7 +415,7 @@ function RematchDialog({
       const res = await fetch(`/api/library/${entryId}/rematch`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ externalId }),
+        body: JSON.stringify({ externalId, type: target }),
       });
       const json = (await res.json()) as { href?: string; error?: string };
       if (!res.ok || !json.href) throw new Error(json.error ?? "Changement impossible.");
@@ -414,12 +426,85 @@ function RematchDialog({
     }
   }
 
+  // Autre type : œuvres équivalentes proposées d'office (correspondance MAL ↔ TMDB), et la recherche relancée.
+  useEffect(() => {
+    let alive = true;
+    if (target === type) return;
+    fetch(`/api/library/${entryId}/rematch?type=${target}`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ results?: SearchResult[] }>) : { results: [] }))
+      .then((json) => alive && setProposals({ target, results: json.results ?? [] }))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [entryId, target, type]);
+
+  const row = (r: SearchResult, proposed: boolean) => (
+    <li key={r.key} className="flex items-center gap-3 py-2">
+      <div className="h-16 w-11 shrink-0 overflow-hidden rounded bg-white/5">
+        {r.posterUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={r.posterUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+        )}
+      </div>
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="line-clamp-1 font-medium">
+          {r.title} {r.year && <span className="font-normal text-white/50">{r.year}</span>}
+        </p>
+        {r.originalTitle && <p className="line-clamp-1 text-xs text-white/50">{r.originalTitle}</p>}
+        {proposed && <p className="text-xs text-sky-300">Proposé : la même œuvre en {TYPE_SINGULAR[target].toLowerCase()}</p>}
+        {r.libraryStatus && r.externalId !== currentId && <p className="text-xs text-amber-300">Déjà dans ta bibliothèque</p>}
+      </div>
+      {r.externalId === currentId && target === type ? (
+        <span className="text-xs text-white/50">Œuvre actuelle</span>
+      ) : (
+        <button
+          type="button"
+          disabled={moving !== null}
+          onClick={() => move(r.externalId)}
+          className="rounded-lg bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20 disabled:opacity-50"
+        >
+          {moving === r.externalId ? "…" : "C'est celle-ci"}
+        </button>
+      )}
+    </li>
+  );
+
   return (
-    <Modal title="Ce n'est pas la bonne œuvre" onClose={onClose}>
+    <Modal title="Mauvaise œuvre ou mauvais type" onClose={onClose}>
       <p className="text-sm text-white/70">
-        Choisis la bonne œuvre : ton statut, ta note, ta progression et ton journal passent dessus, et un prochain import ira directement à
-        elle.
+        Choisis la bonne œuvre, au besoin dans un autre type : ton statut, ta note, ta progression et ton journal passent dessus, et un
+        prochain import ira directement à elle.
       </p>
+      <label className="flex items-center gap-2 text-sm text-white/70">
+        Type
+        <select
+          value={target}
+          onChange={(e) => {
+            setTarget(e.target.value as MediaType);
+            setResults(null);
+          }}
+          className={field}
+          aria-label="Type de l'œuvre"
+        >
+          {(Object.keys(TYPE_SINGULAR) as MediaType[]).map((t) => (
+            <option key={t} value={t} className="bg-neutral-900">
+              {TYPE_SINGULAR[t]}
+              {t === type ? " (actuel)" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      {target !== type && (
+        <p className="text-xs text-white/50">
+          {target === "anime" || type === "anime"
+            ? "Les épisodes déjà vus sont renumérotés quand la correspondance entre séries et animes les connaît. "
+            : ""}
+          Les marque-pages, les nouveautés et ce qui n&apos;existe pas dans le nouveau type (plateformes d&apos;un jeu, critiques de saison
+          d&apos;une série) ne sont pas repris.
+        </p>
+      )}
+      {suggested.length > 0 && <ul className="divide-y divide-white/5">{suggested.map((r) => row(r, true))}</ul>}
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -435,37 +520,7 @@ function RematchDialog({
       {message && <p className="text-sm text-rose-400">{message}</p>}
       {results && results.length === 0 && <p className="text-sm text-white/50">Aucun résultat.</p>}
       {results && results.length > 0 && (
-        <ul className="max-h-96 divide-y divide-white/5 overflow-y-auto">
-          {results.map((r) => (
-            <li key={r.key} className="flex items-center gap-3 py-2">
-              <div className="h-16 w-11 shrink-0 overflow-hidden rounded bg-white/5">
-                {r.posterUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.posterUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1 text-sm">
-                <p className="line-clamp-1 font-medium">
-                  {r.title} {r.year && <span className="font-normal text-white/50">{r.year}</span>}
-                </p>
-                {r.originalTitle && <p className="line-clamp-1 text-xs text-white/50">{r.originalTitle}</p>}
-                {r.libraryStatus && r.externalId !== currentId && <p className="text-xs text-amber-300">Déjà dans ta bibliothèque</p>}
-              </div>
-              {r.externalId === currentId ? (
-                <span className="text-xs text-white/50">Œuvre actuelle</span>
-              ) : (
-                <button
-                  type="button"
-                  disabled={moving !== null}
-                  onClick={() => move(r.externalId)}
-                  className="rounded-lg bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20 disabled:opacity-50"
-                >
-                  {moving === r.externalId ? "…" : "C'est celle-ci"}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <ul className="max-h-96 divide-y divide-white/5 overflow-y-auto">{results.map((r) => row(r, false))}</ul>
       )}
     </Modal>
   );

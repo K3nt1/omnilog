@@ -16,7 +16,17 @@ export interface ReleaseNotes {
 /** De la plus récente à la plus ancienne. */
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: "1.2.0",
+    ajouts: [
+      "Fiche d'une œuvre, « ⇄ Mauvaise œuvre ou mauvais type » : déplace-la dans un autre type (un anime qui est en fait un film, une série qui est un anime…). Ton statut, ta note, ta critique, ton ❤ et ton journal suivent, et la fiche équivalente est proposée d'office quand Omnilog la connaît.",
+    ],
+    correctifs: [
+      "Seuls les animes japonais sont rangés automatiquement dans Animes : les animations chinoises (Ne Zha…) ou coréennes restent dans Films et Séries. Et si tu remets une œuvre hors d'Animes, Omnilog s'en souvient.",
+    ],
+  },
+  {
     version: "1.1.0",
+    date: "2026-12-18",
     intro: "La 1.1 fait une vraie place aux animes, muscle la recherche et te donne un profil avec ta photo.",
     ajouts: [
       "Un bouton Profil dans la barre du haut : ton profil tel que tes amis le voient, et ses réglages (pseudo, données, session…).",
