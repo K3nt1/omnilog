@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/K3nt1/omnilog/compare/v1.1.0...v1.2.0) (2026-12-19)
+
+
+### ✨ Nouveautés
+
+* **fiche:** changer une œuvre de type (anime ↔ film, série ↔ anime…) ([#199](https://github.com/K3nt1/omnilog/issues/199)) ([ff03ec5](https://github.com/K3nt1/omnilog/commit/ff03ec59214ab15fc30d6d5fe2d995aa3bf8be8b))
+
+
+### 🐛 Corrections
+
+* **animes:** ne ranger dans Animes que les œuvres japonaises ([#198](https://github.com/K3nt1/omnilog/issues/198)) ([311cc80](https://github.com/K3nt1/omnilog/commit/311cc808b47258c0219890bf48922eb2cfb602d6))
+
 ## [1.1.0](https://github.com/K3nt1/omnilog/compare/v1.0.1...v1.1.0) (2026-12-18)
 
 
