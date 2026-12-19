@@ -25,6 +25,11 @@ export interface CalendarActivity {
   note: string | null;
   rating: number | null;
   review: string | null;
+  /** Note de l'œuvre entière (série terminée ce jour-là, par exemple). */
+  entryRating?: number | null;
+  /** Épisode : note de sa saison, et nombre d'épisodes de la saison (saison terminée ce jour-là ?). */
+  seasonRating?: number | null;
+  seasonEpisodes?: number | null;
   /** Critique cachée derrière l'alerte « spoiler » pour toi (calendrier d'un ami). */
   spoiler?: boolean;
   /** Déjà vu / lu / joué avant : « revu », « relu », « rejoué ». */
@@ -156,6 +161,26 @@ export function workLines(type: MediaType, activities: CalendarActivity[]): stri
   return lines;
 }
 
+/**
+ * Note affichée pour une œuvre un jour donné. Plusieurs activités (épisodes, chapitres…) le même jour : la note du
+ * dernier épisode ne dit rien de la journée, donc on n'en montre une que si l'œuvre est terminée ce jour-là (note de
+ * l'œuvre) ou qu'une saison l'est (note de la saison). Une seule activité : sa note.
+ */
+export function dayRating(acts: CalendarActivity[]): number | null {
+  const counted = acts.filter((a) => a.kind !== "add" && a.kind !== "release");
+  const complete = counted.find((a) => a.kind === "complete" || a.kind === "movie");
+  if (complete && counted.length > 1) return complete.rating ?? complete.entryRating ?? null;
+  // Saison terminée ce jour-là (son dernier épisode vu) : la note de la saison (la dernière saison terminée).
+  const finished = [...counted]
+    .reverse()
+    .find((a) => a.kind === "episode" && a.seasonEpisodes != null && a.episode === a.seasonEpisodes && a.seasonRating != null);
+  if (counted.length > 1) return finished?.seasonRating ?? null;
+  const only = counted[0];
+  if (!only) return null;
+  if (only.kind === "complete") return only.rating ?? only.entryRating ?? null;
+  return only.rating ?? (finished ? finished.seasonRating ?? null : null);
+}
+
 /** Regroupe les activités par jour, puis par œuvre (dans l'ordre où elles sont arrivées). */
 export function groupByDay(activities: CalendarActivity[], importedAdds: Map<string, number>): Map<string, CalendarDay> {
   const days = new Map<string, CalendarDay>();
@@ -179,7 +204,6 @@ export function groupByDay(activities: CalendarActivity[], importedAdds: Map<str
     const first = acts[0];
     const counted = acts.filter((a) => a.kind !== "add" && a.kind !== "release").length;
     day.activityCount += counted;
-    const rated = [...acts].reverse().find((a) => a.rating !== null);
     const reviewed = acts.find((a) => a.review);
     day.works.push({
       entryId: first.entryId,
@@ -188,7 +212,7 @@ export function groupByDay(activities: CalendarActivity[], importedAdds: Map<str
       posterUrl: first.posterUrl,
       href: ficheHref(first.type, first.externalId),
       lines: workLines(first.type, acts),
-      rating: rated?.rating ?? null,
+      rating: dayRating(acts),
       review: reviewed?.review ?? null,
       spoiler: reviewed?.spoiler === true,
       count: counted,

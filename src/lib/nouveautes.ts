@@ -16,7 +16,14 @@ export interface ReleaseNotes {
 /** De la plus récente à la plus ancienne. */
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: "1.2.1",
+    correctifs: [
+      "Calendrier : quand tu vois plusieurs épisodes le même jour, la note du dernier ne s'affiche plus. Tu vois la note de la saison si tu l'as terminée ce jour-là, celle de la série si tu l'as finie, et la note de l'épisode s'il est seul.",
+    ],
+  },
+  {
     version: "1.2.0",
+    date: "2026-12-19",
     ajouts: [
       "Fiche d'une œuvre, « ⇄ Mauvaise œuvre ou mauvais type » : déplace-la dans un autre type (un anime qui est en fait un film, une série qui est un anime…). Ton statut, ta note, ta critique, ton ❤ et ton journal suivent, et la fiche équivalente est proposée d'office quand Omnilog la connaît.",
     ],

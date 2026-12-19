@@ -53,6 +53,10 @@ interface LogRow {
   at: string;
   rating: number | null;
   review: string | null;
+  /** Note de l'œuvre entière (série terminée), note de la saison de l'épisode, nombre d'épisodes de cette saison. */
+  entry_rating?: number | null;
+  season_rating?: number | null;
+  season_episodes?: number | null;
   /** Journal seulement : critique « spoiler » et œuvre (comparée à ta progression quand tu regardes le calendrier d'un ami). */
   review_spoiler?: number;
   media_id?: number;
@@ -64,6 +68,14 @@ interface LogRow {
 }
 
 const WORK_COLUMNS = `l.media_type, m.external_id, m.title, COALESCE(l.custom_poster_url, m.poster_url) AS poster_url`;
+/** Notes de série et de saison, et taille de la saison : la note affichée quand plusieurs épisodes sont vus le même jour. */
+const RATING_COLUMNS = `l.rating AS entry_rating,
+  CASE WHEN p.kind = 'episode' AND p.season IS NOT NULL THEN
+    (SELECT sr.rating FROM season_reviews sr WHERE sr.entry_id = l.id AND sr.season = p.season AND sr.rating IS NOT NULL ORDER BY sr.logged_at DESC LIMIT 1)
+  END AS season_rating,
+  CASE WHEN p.kind = 'episode' AND p.season IS NOT NULL THEN
+    (SELECT ms.episode_count FROM media_seasons ms WHERE ms.media_id = l.media_id AND ms.season_number = p.season)
+  END AS season_episodes`;
 
 interface ReleaseRow {
   entry_id: number;
@@ -194,7 +206,8 @@ export async function getMonth(
       db
         .prepare(
           `SELECT p.entry_id, p.kind, p.season, p.episode, p.chapter, p.volume, p.duration_minutes, p.note,
-                  p.logged_at AS at, p.rating, p.review, p.review_spoiler, l.media_id, ${AGAIN_SQL} AS again, ${WORK_COLUMNS}
+                  p.logged_at AS at, p.rating, p.review, p.review_spoiler, l.media_id, ${AGAIN_SQL} AS again, ${WORK_COLUMNS},
+                  ${RATING_COLUMNS}
            FROM progress_log p JOIN library_entries l ON l.id = p.entry_id JOIN media m ON m.id = l.media_id
            WHERE ${mine} AND p.undated = 0 AND p.kind <> 'pause' AND p.logged_at >= ? AND p.logged_at < ? ${types.sql}
            ORDER BY p.logged_at, p.id`,
@@ -204,7 +217,8 @@ export async function getMonth(
       db
         .prepare(
           `SELECT l.id AS entry_id, 'complete' AS kind, NULL AS season, NULL AS episode, NULL AS chapter, NULL AS volume,
-                  NULL AS duration_minutes, NULL AS note, l.completed_at AS at, NULL AS rating, NULL AS review, 0 AS again, ${WORK_COLUMNS}
+                  NULL AS duration_minutes, NULL AS note, l.completed_at AS at, NULL AS rating, NULL AS review, 0 AS again, ${WORK_COLUMNS},
+                  l.rating AS entry_rating, NULL AS season_rating, NULL AS season_episodes
            FROM library_entries l JOIN media m ON m.id = l.media_id
            WHERE ${mine} AND l.completed_at >= ? AND l.completed_at < ? ${types.sql}
              AND NOT (l.media_type = 'comic' AND l.follows_series = 0)
@@ -276,6 +290,9 @@ export async function getMonth(
       minutes: row.duration_minutes,
       note: row.note,
       rating: showRatings ? row.rating : null,
+      entryRating: showRatings ? (row.entry_rating ?? null) : null,
+      seasonRating: showRatings ? (row.season_rating ?? null) : null,
+      seasonEpisodes: row.season_episodes ?? null,
       review: showReviews ? row.review : null,
       spoiler: hidden.get(row) === true,
       again: row.kind !== "add" && row.again === 1,
