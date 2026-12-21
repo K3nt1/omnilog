@@ -57,10 +57,21 @@ function Poster({ card, rank, className = "w-24 sm:w-28" }: { card: LibraryCard;
 const ROTS = ["-2deg", "1.5deg", "-1deg"];
 
 /** Un polaroïd : l'affiche dans un cadre blanc, le titre écrit à la main. */
-function Polaroid({ card, index, children }: { card: LibraryCard; index: number; children?: React.ReactNode }) {
+function Polaroid({
+  card,
+  index,
+  children,
+  size = "w-[6.5rem] shrink-0 sm:w-28",
+}: {
+  card: LibraryCard;
+  index: number;
+  children?: React.ReactNode;
+  /** Largeur : fixe (rangée qui défile), ou celle de sa colonne de grille. */
+  size?: string;
+}) {
   return (
     <li
-      className="polaroid w-[6.5rem] shrink-0 bg-neutral-900 p-2 pb-2.5 shadow-[0_6px_16px_rgb(0_0_0/0.14)] sm:w-28"
+      className={`polaroid ${size} bg-neutral-900 p-2 pb-2.5 shadow-[0_6px_16px_rgb(0_0_0/0.14)]`}
       style={{ "--tilt": ROTS[index % 3] } as React.CSSProperties}
     >
       <Poster card={card} className="w-full" />
@@ -80,11 +91,12 @@ function TopsGrid({ tops, title }: { tops: Partial<Record<MediaType, TopItem[]>>
       <Label>{title}</Label>
       <div className="flex flex-wrap gap-x-8 gap-y-5">
         {types.map((t) => (
-          <div key={t} className="min-w-0">
+          <div key={t} className="w-full min-w-0 sm:w-auto">
             <h3 className={`mb-3 text-sm font-extrabold ${TYPE_TEXT[t]}`}>{TYPE_LABELS[t]}</h3>
-            <ol className="flex gap-3.5">
+            {/* Téléphone : trois colonnes à la largeur du cadre (trois polaroïds de taille fixe débordaient). */}
+            <ol className="grid grid-cols-3 gap-2.5 sm:flex sm:gap-3.5">
               {(tops[t] ?? []).map(({ rank, card }, i) => (
-                <Polaroid key={card.entryId} card={card} index={i}>
+                <Polaroid key={card.entryId} card={card} index={i} size="min-w-0 sm:w-28 sm:shrink-0">
                   <p className="mt-0.5 text-[11px] text-white/60">
                     n° {rank}
                     {card.rating !== null && <span className="ml-1.5 text-amber-300">★ {starsLabel(card.rating)}</span>}
@@ -332,9 +344,10 @@ export async function ProfileScreen({ pseudo, searchParams, own = false }: Props
           {focus.length > 0 && (
             <Panel>
               <Label>En ce moment</Label>
-              <ul className="flex gap-3.5 overflow-x-auto px-1 pb-2 pt-1">
+              {/* Ordinateur : rangées de trois ; téléphone : une rangée qui défile. */}
+              <ul className="flex gap-3.5 overflow-x-auto px-1 pb-2 pt-1 lg:grid lg:grid-cols-3 lg:overflow-visible">
                 {focus.map((card, i) => (
-                  <Polaroid key={card.entryId} card={card} index={i}>
+                  <Polaroid key={card.entryId} card={card} index={i} size="w-[6.5rem] shrink-0 sm:w-28 lg:w-auto lg:min-w-0">
                     <p className={`mt-0.5 text-[11px] ${TYPE_TEXT[card.type]}`}>{TYPE_LABELS[card.type]}</p>
                   </Polaroid>
                 ))}
@@ -349,11 +362,11 @@ export async function ProfileScreen({ pseudo, searchParams, own = false }: Props
 
       <section className="space-y-4">
         <div className="flex w-fit max-w-full rounded-full bg-white/[0.08] p-1">
-          <Link href={base} className={tabLink(tab === "bibliotheque")}>
+          <Link href={base} scroll={false} className={tabLink(tab === "bibliotheque")}>
             Bibliothèque
           </Link>
           {(privacy.ratings || privacy.reviews) && (
-            <Link href={`${base}?onglet=critiques`} className={tabLink(tab === "critiques")}>
+            <Link href={`${base}?onglet=critiques`} scroll={false} className={tabLink(tab === "critiques")}>
               {privacy.ratings && privacy.reviews ? "Notes et critiques" : privacy.ratings ? "Notes" : "Critiques"}
             </Link>
           )}

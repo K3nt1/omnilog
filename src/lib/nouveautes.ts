@@ -16,7 +16,18 @@ export interface ReleaseNotes {
 /** De la plus récente à la plus ancienne. */
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: "1.2.2",
+    correctifs: [
+      "Profil : passer de « Bibliothèque » à « Notes et critiques » ne te renvoie plus en haut de la page.",
+      "Profil sur téléphone : les tops 3 tiennent dans leur cadre.",
+      "Profil sur ordinateur : « En ce moment » s'affiche en rangées de trois, sans défilement sur le côté.",
+      "Rappels du jour : plus de bouton « Passer », seulement « ✓ Fait ». Et sur téléphone, la flèche de « Gérer les rappels » reste sur la même ligne.",
+      "Bilan : les numéros du classement sont bien centrés dans leur bulle.",
+    ],
+  },
+  {
     version: "1.2.1",
+    date: "2026-12-19",
     correctifs: [
       "Calendrier : quand tu vois plusieurs épisodes le même jour, la note du dernier ne s'affiche plus. Tu vois la note de la saison si tu l'as terminée ce jour-là, celle de la série si tu l'as finie, et la note de l'épisode s'il est seul.",
     ],
