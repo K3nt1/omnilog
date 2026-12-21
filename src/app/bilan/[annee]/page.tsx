@@ -229,7 +229,7 @@ export default async function BilanPage({ params, searchParams }: { params: Prom
                             <li key={w.entryId} className="w-24 shrink-0 pl-1.5 pt-2 sm:w-28">
                               <div className="relative">
                                 <Poster work={w} className={`w-full ${i === 0 ? "shadow-[0_0_0_2px_var(--accent),0_0_24px_color-mix(in_srgb,var(--accent)_35%,transparent)]" : ""}`} />
-                                <span className={`absolute -left-1.5 -top-2 flex h-7 w-7 items-center justify-center rounded-full font-display font-bold ${i === 0 ? "bg-accent text-black" : "bg-neutral-700 text-white"}`}>{i + 1}</span>
+                                <span className={`absolute -left-1.5 -top-2 flex h-7 w-7 items-center justify-center rounded-full font-sans text-sm font-bold leading-none tabular-nums ${i === 0 ? "bg-accent text-black" : "bg-neutral-700 text-white"}`}>{i + 1}</span>
                               </div>
                               <p className="mt-1 truncate text-xs" title={w.title}>
                                 {w.title}
@@ -248,7 +248,7 @@ export default async function BilanPage({ params, searchParams }: { params: Prom
                             <li key={`${s.work.entryId}-${s.season}`} className="w-24 shrink-0 pl-1.5 pt-2 sm:w-28">
                               <div className="relative">
                                 <Poster work={s.work} className="w-full" />
-                                <span className={`absolute -left-1.5 -top-2 flex h-7 w-7 items-center justify-center rounded-full font-display font-bold ${i === 0 ? "bg-accent text-black" : "bg-neutral-700 text-white"}`}>{i + 1}</span>
+                                <span className={`absolute -left-1.5 -top-2 flex h-7 w-7 items-center justify-center rounded-full font-sans text-sm font-bold leading-none tabular-nums ${i === 0 ? "bg-accent text-black" : "bg-neutral-700 text-white"}`}>{i + 1}</span>
                                 <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1.5 text-xs font-semibold">S{s.season}</span>
                               </div>
                               <p className="mt-1 truncate text-xs" title={`${s.work.title} · ${s.name ?? `Saison ${s.season}`}`}>
