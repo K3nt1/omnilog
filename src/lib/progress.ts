@@ -90,6 +90,8 @@ export type ProgressAction = (
   | { kind: "position"; season?: number; episode?: number; chapter?: number; volume?: number | null }
   /** Session de jeu : date, durée, où j'en suis (facultatif). */
   | { kind: "session"; date?: string; minutes?: number; note?: string }
+  /** Temps de jeu total corrigé à la main (minutes, 0 : effacé), sans créer de session. */
+  | { kind: "playtime"; minutes: number }
   /** Œuvre terminée (film vu, série / anime / manga / jeu fini). */
   | { kind: "complete"; date?: string; rating?: number | null; review?: string | null; spoiler?: boolean }
   /** Épisode précis coché dans la liste des saisons (série), avec note et critique facultatives. */
@@ -423,16 +425,25 @@ export function planAction(
       const minutes = action.minutes ?? null;
       if (minutes !== null && (minutes < 1 || minutes > 24 * 60)) throw new ProgressError("Durée de session invalide.");
       const note = action.note?.trim() || null;
+      // Jeu déjà joué / terminé : une session de plus au journal, le statut ne change pas.
+      const finished = entry.status === "completed";
       return {
         set: {
-          ...progressing,
+          ...(finished ? {} : progressing),
           sessions_count: entry.sessions_count + 1,
           playtime_minutes: minutes !== null ? (entry.playtime_minutes ?? 0) + minutes : entry.playtime_minutes,
           game_checkpoint: note ?? entry.game_checkpoint,
         },
         logs: [{ kind: "session", minutes, note, at: loggedAt(action.date) }],
-        takeFocus: autoFocus,
+        takeFocus: !finished && autoFocus,
       };
+    }
+
+    case "playtime": {
+      if (entry.media_type !== "game") throw new ProgressError("Le temps de jeu est réservé aux jeux.");
+      if (!Number.isInteger(action.minutes) || action.minutes < 0 || action.minutes > 100000 * 60) throw new ProgressError("Temps de jeu invalide.");
+      // Les sessions ajoutées ou supprimées ensuite s'ajoutent à ce total ou s'en retirent.
+      return { set: { playtime_minutes: action.minutes > 0 ? action.minutes : null }, logs: [], takeFocus: false };
     }
 
     case "complete":

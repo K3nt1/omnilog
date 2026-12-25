@@ -34,5 +34,14 @@ export function parseJournalPatch(body: Record<string, unknown>): JournalPatch |
     }
     patch.tags = [...new Set(tags.map((t: string) => t.trim()))];
   }
+  if ("minutes" in body) {
+    const m = body.minutes;
+    if (m !== null && !(typeof m === "number" && Number.isInteger(m) && m >= 1 && m <= 24 * 60)) return "Durée invalide (24 h au plus).";
+    patch.minutes = m as number | null;
+  }
+  if ("note" in body) {
+    if (body.note !== null && !(typeof body.note === "string" && body.note.length <= 500)) return "« Où j'en suis » invalide.";
+    patch.note = body.note as string | null;
+  }
   return patch;
 }
