@@ -23,6 +23,12 @@ export const RELEASE_NOTES: ReleaseNotes[] = [
       "Profil sur ordinateur : « En ce moment » s'affiche en rangées de trois, sans défilement sur le côté.",
       "Rappels du jour : plus de bouton « Passer », seulement « ✓ Fait ». Et sur téléphone, la flèche de « Gérer les rappels » reste sur la même ligne.",
       "Bilan : les numéros du classement sont bien centrés dans leur bulle.",
+      "Jeux : supprimer une session retire bien sa durée et la session du total, et « Où j'en suis » revient à la session précédente.",
+      "Jeux : tu peux ajouter une session même à un jeu joué ou terminé (son statut ne change pas).",
+    ],
+    ameliorations: [
+      "Jeux : corrige le temps de jeu total sans inventer de session (« Modifier le temps total » sur la fiche) ; les sessions suivantes s'y ajoutent.",
+      "Jeux : modifier une session ne propose plus que sa date, sa durée et « Où j'en suis ».",
     ],
   },
   {
