@@ -128,6 +128,8 @@ export interface LibraryCard {
   status: LibraryStatus;
   /** Jeux : 🏆 fini à 100 %. */
   mastered: boolean;
+  /** Jeux : aussi dans les envies, avec un autre statut. */
+  wishlisted?: boolean;
   isFocus: boolean;
   isFavorite: boolean;
   rating: number | null;

@@ -90,6 +90,18 @@ export function TrackingPanel({ entry, type }: { entry: LibraryEntry; type: Medi
             🏆
           </button>
         )}
+        {/* Jeu d'un autre statut, mais qu'on aimerait avoir (démo jouée sans l'acheter…) : aussi dans « Envies ». */}
+        {type === "game" && state.status !== "wishlist" && (
+          <button
+            type="button"
+            onClick={() => save({ wishlisted: !state.wishlisted })}
+            aria-pressed={state.wishlisted}
+            title="Aussi dans tes envies, en gardant ce statut (une démo jouée sans acheter le jeu…)"
+            className={`${field} ${state.wishlisted ? "border-fuchsia-400/60 bg-fuchsia-500/15 text-fuchsia-200" : "text-white/70"} hover:bg-white/10`}
+          >
+            {state.wishlisted ? "✓ Aussi dans mes envies" : "+ Aussi dans mes envies"}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => save({ isFavorite: !state.isFavorite })}
