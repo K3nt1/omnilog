@@ -43,6 +43,10 @@ function parsePatch(body: Record<string, unknown>): EntryPatch | string {
       patch[key] = v as string | null;
     }
   }
+  if ("wishlisted" in body) {
+    if (typeof body.wishlisted !== "boolean") return "Envie invalide.";
+    patch.wishlisted = body.wishlisted;
+  }
   if ("mastered" in body) {
     if (typeof body.mastered !== "boolean") return "Trophée invalide.";
     patch.mastered = body.mastered;

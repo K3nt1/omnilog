@@ -34,6 +34,7 @@ interface CardRow {
   poster_url: string | null;
   status: LibraryStatus;
   mastered: number;
+  wishlisted: number | null;
   is_focus: number;
   is_favorite: number;
   rating: number | null;
@@ -58,7 +59,7 @@ interface CardRow {
 const CARD_COLUMNS = `
   l.id AS entry_id, m.id AS media_id, m.type, m.external_id, m.title, m.original_title, m.release_date,
   COALESCE(l.custom_poster_url, m.poster_url) AS poster_url,
-  l.list_status AS status, l.mastered, EXISTS (SELECT 1 FROM focus f WHERE f.entry_id = l.id) AS is_focus, l.is_favorite, l.rating,
+  l.list_status AS status, l.mastered, l.wishlisted, EXISTS (SELECT 1 FROM focus f WHERE f.entry_id = l.id) AS is_focus, l.is_favorite, l.rating,
   l.current_season, l.current_episode, l.current_chapter, l.current_volume, l.pause_seconds, l.pause_page,
   m.total_episodes, m.total_chapters, m.runtime_minutes, m.is_ongoing,
   l.drawn_at, l.game_checkpoint, l.playtime_minutes, l.sessions_count, m.release_json,
@@ -82,6 +83,7 @@ function toCard(row: CardRow): LibraryCard {
     posterUrl: row.poster_url,
     status: row.status,
     mastered: row.mastered === 1,
+    wishlisted: row.wishlisted === 1,
     isFocus: row.is_focus === 1,
     isFavorite: row.is_favorite === 1,
     rating: row.rating,
@@ -155,7 +157,8 @@ function buildWhere(q: LibraryQuery, userId: UserId, skip?: FacetKey): Where {
     params.push(q.type);
   }
   if (q.status && skip !== "status") {
-    clauses.push("l.list_status = ?");
+    // « Envies » : aussi les jeux d'un autre statut cochés « aussi dans mes envies » (démo jouée, pas achetée…).
+    clauses.push(q.status === "wishlist" ? "(l.list_status = ? OR l.wishlisted = 1)" : "l.list_status = ?");
     params.push(q.status);
   }
   if (q.favorite) clauses.push("l.is_favorite = 1");
@@ -255,6 +258,9 @@ const needsJournal = (q: LibraryQuery) => Boolean(q.watchYear || q.tag || q.with
  * Gardés jusqu'au prochain changement de la bibliothèque (ou du journal si un filtre en dépend) ; sans filtre
  * sur media, ils ne lisent que l'index idx_library_user_type_status.
  */
+/** Case des compteurs : jeu d'un autre statut, « aussi dans mes envies ». */
+const ALSO_WISHLIST = "aussi_envies";
+
 async function getFilteredCounts(db: D1Database, userId: UserId, q: LibraryQuery, v: DataVersions): Promise<{ statusRows: FacetRow[]; typeRows: FacetRow[] }> {
   // Une seule requête « type × statut » avec les autres filtres : les compteurs de statut (filtre de type appliqué)
   // et de type (filtre de statut appliqué) s'en déduisent exactement. Changer de statut ou de type réutilise le cache.
@@ -265,17 +271,28 @@ async function getFilteredCounts(db: D1Database, userId: UserId, q: LibraryQuery
     // Sans filtre sur media : l'index (user_id, media_type, list_status) suffit, aucune ligne de table lue
     // pour les filtres simples.
     const from = needsMedia(q) ? "library_entries l JOIN media m ON m.id = l.media_id" : "library_entries l INDEXED BY idx_library_user_type_status";
-    const { results } = await db
-      .prepare(`SELECT l.media_type AS type, l.list_status AS status, COUNT(*) AS n FROM ${from} WHERE ${where.sql} GROUP BY l.media_type, l.list_status`)
-      .bind(...where.params)
-      .all<{ type: MediaType; status: LibraryStatus; n: number }>();
-    return results;
+    const [cells, extra] = await db.batch<{ type: MediaType; status: LibraryStatus; n: number }>([
+      db
+        .prepare(`SELECT l.media_type AS type, l.list_status AS status, COUNT(*) AS n FROM ${from} WHERE ${where.sql} GROUP BY l.media_type, l.list_status`)
+        .bind(...where.params),
+      // Jeux d'un autre statut cochés « aussi dans mes envies » : comptés en plus dans « Envies ».
+      db
+        .prepare(
+          `SELECT l.media_type AS type, '${ALSO_WISHLIST}' AS status, COUNT(*) AS n FROM ${needsMedia(q) ? from : "library_entries l"}
+           WHERE ${where.sql} AND l.wishlisted = 1 AND l.list_status <> 'wishlist' GROUP BY l.media_type`,
+        )
+        .bind(...where.params),
+    ]);
+    return [...cells.results, ...extra.results];
   });
   const byStatus = new Map<string, number>();
   const byType = new Map<string, number>();
   for (const cell of matrix) {
-    if (!q.type || cell.type === q.type || (q.withAnime && cell.type === "anime")) byStatus.set(cell.status, (byStatus.get(cell.status) ?? 0) + cell.n);
-    if (!q.status || cell.status === q.status) byType.set(cell.type, (byType.get(cell.type) ?? 0) + cell.n);
+    const also = (cell.status as string) === ALSO_WISHLIST;
+    const status = also ? "wishlist" : cell.status;
+    if (!q.type || cell.type === q.type || (q.withAnime && cell.type === "anime")) byStatus.set(status, (byStatus.get(status) ?? 0) + cell.n);
+    // Sans filtre de statut, ces jeux sont déjà comptés sous leur vrai statut.
+    if ((!q.status && !also) || status === q.status) byType.set(cell.type, (byType.get(cell.type) ?? 0) + cell.n);
   }
   const rows = (m: Map<string, number>) => [...m.entries()].map(([key, n]) => ({ key, n }));
   return { statusRows: rows(byStatus), typeRows: rows(byType) };
@@ -480,7 +497,7 @@ export async function getTypeOverview(db: D1Database, userId: UserId, type: Medi
 
 async function computeTypeOverview(db: D1Database, userId: UserId, types: string[]): Promise<TypeOverview> {
   const inTypes = `l.media_type IN (${types.map(() => "?").join(", ")})`;
-  const [counts, rows, favorites] = await db.batch<Record<string, unknown>>([
+  const [counts, rows, favorites, alsoWishlist] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT l.list_status AS key, COUNT(*) AS n, SUM(l.is_favorite) AS fav FROM library_entries l
@@ -504,6 +521,14 @@ async function computeTypeOverview(db: D1Database, userId: UserId, types: string
          ORDER BY l.rating DESC NULLS LAST, ${LAST_ACTIVITY} DESC LIMIT ?`,
       )
       .bind(userId, ...types, ROW_SIZE),
+    // Jeux d'un autre statut, « aussi dans mes envies » : en plus dans la rangée et le compteur « Envies ».
+    db
+      .prepare(
+        `SELECT ${CARD_COLUMNS}, COUNT(*) OVER () AS total FROM library_entries l JOIN media m ON m.id = l.media_id
+         WHERE l.user_id = ? AND ${inTypes} AND l.wishlisted = 1 AND l.list_status <> 'wishlist'
+         ORDER BY l.updated_at DESC, l.id DESC LIMIT ?`,
+      )
+      .bind(userId, ...types, ROW_SIZE),
   ]);
 
   const statusCounts = zeroCounts(LIBRARY_STATUSES);
@@ -518,6 +543,11 @@ async function computeTypeOverview(db: D1Database, userId: UserId, types: string
     LibraryCard[]
   >;
   for (const row of rows.results as unknown as CardRow[]) byStatus[row.status].push(toCard(row));
+  const also = alsoWishlist.results as unknown as (CardRow & { total: number })[];
+  if (also.length > 0) {
+    statusCounts.wishlist += also[0].total;
+    byStatus.wishlist = [...byStatus.wishlist, ...also.map(toCard)].slice(0, ROW_SIZE);
+  }
 
   return {
     statusCounts,

@@ -15,6 +15,7 @@ import { ProgressPanel } from "@/components/fiche/ProgressPanel";
 import { Journal } from "@/components/fiche/Journal";
 import { PublisherField } from "@/components/fiche/PublisherField";
 import { OwnershipPanel } from "@/components/fiche/OwnershipPanel";
+import { PlayedOnPanel } from "@/components/fiche/PlayedOnPanel";
 import { SeasonList } from "@/components/fiche/SeasonList";
 import { AnimeEpisodeList } from "@/components/fiche/AnimeEpisodeList";
 import { SeasonReviewPrompt } from "@/components/fiche/SeasonReviews";
@@ -588,9 +589,18 @@ export default async function FichePage({ params }: Props) {
         )}
 
         {type === "game" && entry && (
-          <Section title="Où je l'ai">
+          <Section title="Je l'ai sur">
             {/* Abréviations enregistrées (« PS5 », « PC ») : les mêmes noms que les filtres « Sorti sur » et « Possédé sur ». */}
             <OwnershipPanel entryId={entry.id} releasePlatforms={stored.media?.platforms.length ? stored.media.platforms : f.platforms} initial={stored.ownership} />
+          </Section>
+        )}
+        {type === "game" && entry && (
+          <Section title="Joué sur">
+            <PlayedOnPanel
+              entryId={entry.id}
+              suggestions={[...new Set([...(stored.media?.platforms.length ? stored.media.platforms : f.platforms), ...stored.ownership.map((o) => o.platform)])]}
+              initial={entry.playedOn}
+            />
           </Section>
         )}
 
