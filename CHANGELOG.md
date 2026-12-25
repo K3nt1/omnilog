@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.2](https://github.com/K3nt1/omnilog/compare/v1.2.1...v1.2.2) (2026-12-25)
+
+
+### 🐛 Corrections
+
+* **jeux:** sessions de jeu — suppression, modification, temps total, tous statuts ([#209](https://github.com/K3nt1/omnilog/issues/209)) ([a3aeec7](https://github.com/K3nt1/omnilog/commit/a3aeec754d5b0ab7f8bd5e781ce74ff0da039f9c))
+* retours sur la 1.2.1 (profil, rappels du jour, bilan) ([#208](https://github.com/K3nt1/omnilog/issues/208)) ([b7b2401](https://github.com/K3nt1/omnilog/commit/b7b2401d359747b871dd43ce866bb9fe492623f8))
+
 ## [1.2.1](https://github.com/K3nt1/omnilog/compare/v1.2.0...v1.2.1) (2026-12-19)
 
 
