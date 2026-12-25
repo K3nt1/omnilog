@@ -11,6 +11,9 @@ export interface JournalPatch {
   /** La critique dévoile la suite : les amis qui n'en sont pas là voient d'abord une alerte. */
   spoiler?: boolean;
   tags?: string[];
+  /** Session de jeu : durée (minutes, null : sans durée) et « Où j'en suis ». */
+  minutes?: number | null;
+  note?: string | null;
 }
 
 /**
@@ -102,6 +105,14 @@ export async function addJournalLine(db: D1Database, userId: UserId, entryId: nu
 
 /** Modifie la date (ou la retire), la note, la critique ou les tags d'une ligne. Renvoie false si elle n'existe pas. */
 export async function updateJournalLine(db: D1Database, userId: UserId, logId: number, patch: JournalPatch): Promise<boolean> {
+  const session = await db
+    .prepare(
+      `SELECT p.entry_id, p.duration_minutes, p.note FROM progress_log p JOIN library_entries l ON l.id = p.entry_id
+       WHERE p.id = ? AND l.user_id = ? AND p.kind = 'session'`,
+    )
+    .bind(logId, userId)
+    .first<{ entry_id: number; duration_minutes: number | null; note: string | null }>();
+  if (session) return updateSession(db, logId, session, patch);
   const parts: [string, unknown][] = [];
   if (patch.date === null) parts.push(["undated = ?", 1]);
   else if (patch.date !== undefined) parts.push(["logged_at = ?", atDate(patch.date)], ["undated = ?", 0]);
@@ -132,6 +143,39 @@ export async function updateJournalLine(db: D1Database, userId: UserId, logId: n
 }
 
 /**
+ * Session de jeu modifiée : seulement sa date, sa durée et « Où j'en suis » (pas de note ni de critique).
+ * Le temps total du jeu suit l'écart de durée ; « Où j'en suis » du jeu suit la session la plus récente.
+ */
+async function updateSession(
+  db: D1Database,
+  logId: number,
+  session: { entry_id: number; duration_minutes: number | null; note: string | null },
+  patch: JournalPatch,
+): Promise<boolean> {
+  const parts: [string, unknown][] = [];
+  if (patch.date === null) parts.push(["undated = ?", 1]);
+  else if (patch.date !== undefined) parts.push(["logged_at = ?", atDate(patch.date)], ["undated = ?", 0]);
+  if (patch.minutes !== undefined) parts.push(["duration_minutes = ?", patch.minutes]);
+  if (patch.note !== undefined) parts.push(["note = ?", patch.note?.trim() || null]);
+  if (parts.length === 0) return true;
+  const delta = patch.minutes !== undefined ? (patch.minutes ?? 0) - (session.duration_minutes ?? 0) : 0;
+  await db.batch([
+    db.prepare(`UPDATE progress_log SET ${parts.map(([sql]) => sql).join(", ")} WHERE id = ?`).bind(...parts.map(([, v]) => v), logId),
+    db
+      .prepare(
+        `UPDATE library_entries SET
+           playtime_minutes = NULLIF(MAX(COALESCE(playtime_minutes, 0) + ?2, 0), 0),
+           game_checkpoint = COALESCE(
+             (SELECT note FROM progress_log WHERE entry_id = ?1 AND kind = 'session' AND note IS NOT NULL ORDER BY logged_at DESC, id DESC LIMIT 1),
+             CASE WHEN game_checkpoint IS ?3 THEN NULL ELSE game_checkpoint END)
+         WHERE id = ?1`,
+      )
+      .bind(session.entry_id, delta, session.note),
+  ]);
+  return true;
+}
+
+/**
  * Supprime une ligne du journal. Pour un épisode de série, la position est recalculée : juste après le dernier
  * épisode encore coché (S01E01 s'il n'en reste aucun), et la série repasse « en cours » si elle était terminée.
  * Une ligne importée (Letterboxd…) reviendrait si on réimporte le même export : l'export reste la référence.
@@ -139,7 +183,7 @@ export async function updateJournalLine(db: D1Database, userId: UserId, logId: n
 export async function deleteJournalLine(db: D1Database, userId: UserId, logId: number): Promise<boolean> {
   const line = await db
     .prepare(
-      `SELECT p.entry_id, p.kind, p.season, p.episode, p.rating, l.media_type, l.status, l.rating AS entry_rating
+      `SELECT p.entry_id, p.kind, p.season, p.episode, p.rating, p.duration_minutes, p.note, l.media_type, l.status, l.rating AS entry_rating
        FROM progress_log p JOIN library_entries l ON l.id = p.entry_id
        WHERE p.id = ? AND l.user_id = ?`,
     )
@@ -147,6 +191,8 @@ export async function deleteJournalLine(db: D1Database, userId: UserId, logId: n
     .first<{
       entry_id: number;
       kind: string;
+      duration_minutes: number | null;
+      note: string | null;
       season: number | null;
       episode: number | null;
       rating: number | null;
@@ -156,6 +202,23 @@ export async function deleteJournalLine(db: D1Database, userId: UserId, logId: n
     }>();
   if (!line) return false;
   const statements = [db.prepare("DELETE FROM progress_log WHERE id = ?").bind(logId), syncRating(db, line.entry_id)];
+  // Session de jeu supprimée : elle sort du nombre de sessions et du temps total ; « Où j'en suis » revient à la
+  // session précédente s'il venait d'elle.
+  if (line.kind === "session") {
+    statements.push(
+      db
+        .prepare(
+          `UPDATE library_entries SET
+             sessions_count = MAX(sessions_count - 1, 0),
+             playtime_minutes = NULLIF(MAX(COALESCE(playtime_minutes, 0) - ?2, 0), 0),
+             game_checkpoint = CASE WHEN game_checkpoint IS ?3 THEN
+               (SELECT note FROM progress_log WHERE entry_id = ?1 AND kind = 'session' AND note IS NOT NULL ORDER BY logged_at DESC, id DESC LIMIT 1)
+               ELSE game_checkpoint END
+           WHERE id = ?1`,
+        )
+        .bind(line.entry_id, line.duration_minutes ?? 0, line.note),
+    );
+  }
   if (line.kind === "movie" || line.kind === "complete") {
     // C'était le dernier visionnage noté et la note de l'œuvre venait de lui : la note s'efface.
     if (line.rating !== null && line.rating === line.entry_rating) {

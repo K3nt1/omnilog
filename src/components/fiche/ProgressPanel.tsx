@@ -43,6 +43,8 @@ export function ProgressPanel({ entry, type, seasons, totalEpisodes, totalChapte
   const [page, setPage] = useState(entry.pausePage ? String(entry.pausePage) : "");
   const [minutes, setMinutes] = useState("");
   const [note, setNote] = useState("");
+  // Temps de jeu total corrigé à la main (« 2:34 » ou « 154 »).
+  const [total, setTotal] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const regular = seasons.filter((s) => s.seasonNumber > 0 && s.episodeCount > 0);
   // « Cocher un tome entier » : un tome précis (par défaut le tome en cours).
@@ -210,14 +212,53 @@ export function ProgressPanel({ entry, type, seasons, totalEpisodes, totalChapte
         </div>
       )}
 
-      {/* Jeu : session. */}
-      {type === "game" && !done && (
+      {/* Jeu : sessions (quel que soit le statut : un jeu joué ou terminé peut en avoir d'autres) et temps total. */}
+      {type === "game" && (
         <div className="space-y-2 text-sm">
-          <p className="text-white/70">
-            {entry.sessionsCount > 0
-              ? `${entry.sessionsCount} session${entry.sessionsCount > 1 ? "s" : ""}${entry.playtimeMinutes ? ` · ${durationLabel(entry.playtimeMinutes)} au total` : ""}${entry.gameCheckpoint ? ` · Où j'en suis : ${entry.gameCheckpoint}` : ""}`
-              : "Aucune session pour l'instant."}
+          <p className="flex flex-wrap items-baseline gap-x-2 text-white/70">
+            <span>
+              {entry.sessionsCount > 0 ? `${entry.sessionsCount} session${entry.sessionsCount > 1 ? "s" : ""}` : "Aucune session pour l'instant."}
+              {entry.playtimeMinutes ? ` · ${durationLabel(entry.playtimeMinutes)} au total` : ""}
+              {entry.gameCheckpoint ? ` · Où j'en suis : ${entry.gameCheckpoint}` : ""}
+            </span>
+            {total === null && (
+              <button
+                type="button"
+                onClick={() => setTotal(entry.playtimeMinutes ? `${Math.floor(entry.playtimeMinutes / 60)}:${String(entry.playtimeMinutes % 60).padStart(2, "0")}` : "")}
+                className="text-xs text-white/50 underline-offset-2 hover:text-white hover:underline"
+              >
+                {entry.playtimeMinutes ? "Modifier le temps total" : "Indiquer le temps total"}
+              </button>
+            )}
           </p>
+          {total !== null && (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={total}
+                onChange={(e) => setTotal(e.target.value)}
+                placeholder="Temps total (2:34 ou 154)"
+                className={`${field} w-48`}
+                aria-label="Temps de jeu total"
+                autoFocus
+              />
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={async () => {
+                  const seconds = total.trim() ? parseClock(total.includes(":") ? `${total}:00` : total) : 0;
+                  if (seconds === null) return;
+                  if (await act("playtime", { kind: "playtime", minutes: Math.round(seconds / 60) })) setTotal(null);
+                }}
+                className={primary}
+              >
+                {busy === "playtime" ? "…" : "Enregistrer"}
+              </button>
+              <button type="button" onClick={() => setTotal(null)} className="text-xs text-white/50 hover:text-white">
+                Annuler
+              </button>
+              <span className="w-full text-xs text-white/50">Sans créer de session : les prochaines sessions s&apos;ajouteront à ce total.</span>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             {dateField}
             <input value={minutes} onChange={(e) => setMinutes(e.target.value)} placeholder="Durée (1:30 ou 90)" className={`${field} w-40`} aria-label="Durée de la session" />

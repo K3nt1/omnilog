@@ -43,6 +43,10 @@ function parseAction(body: Record<string, unknown>): ProgressAction | null {
         minutes: int(body.minutes),
         note: typeof body.note === "string" ? body.note.slice(0, 500) : undefined,
       };
+    case "playtime": {
+      const minutes = int(body.minutes);
+      return minutes === undefined ? null : { kind: "playtime", minutes };
+    }
     case "markEpisode": {
       const season = int(body.season);
       const episode = int(body.episode);
