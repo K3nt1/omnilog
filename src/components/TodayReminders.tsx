@@ -6,7 +6,7 @@ import type { Reminder } from "@/lib/reminders";
 import type { MediaType } from "@/lib/types";
 import { useAction } from "./useAction";
 
-/** Rappels du jour à cocher : « ✓ Fait » ou « Passer » (un nouveau clic annule). */
+/** Rappels du jour à cocher : « ✓ Fait » (un nouveau clic annule). */
 export function TodayReminders({ reminders, date }: { reminders: Reminder[]; date: string }) {
   const { run, busy, error } = useAction();
   if (reminders.length === 0) {
@@ -20,7 +20,7 @@ export function TodayReminders({ reminders, date }: { reminders: Reminder[]; dat
       </p>
     );
   }
-  const mark = (r: Reminder, status: "done" | "skipped") =>
+  const mark = (r: Reminder, status: "done") =>
     run(`${r.id}-${status}`, `/api/reminders/${r.id}/today`, { date, status: r.todayStatus === status ? null : status });
   return (
     <ul className="divide-y divide-white/10 rounded-xl bg-white/5 ring-1 ring-white/10">
@@ -44,14 +44,6 @@ export function TodayReminders({ reminders, date }: { reminders: Reminder[]; dat
             className={`rounded-lg px-3 py-1.5 text-xs disabled:opacity-50 ${r.todayStatus === "done" ? "bg-emerald-500 text-black" : "bg-white/10 hover:bg-white/20"}`}
           >
             ✓ Fait
-          </button>
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={() => mark(r, "skipped")}
-            className={`rounded-lg px-3 py-1.5 text-xs disabled:opacity-50 ${r.todayStatus === "skipped" ? "bg-white/40 text-black" : "bg-white/10 hover:bg-white/20"}`}
-          >
-            Passer
           </button>
         </li>
       ))}
