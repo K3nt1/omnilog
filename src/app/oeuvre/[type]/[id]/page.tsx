@@ -598,7 +598,7 @@ export default async function FichePage({ params }: Props) {
           <Section title="Joué sur">
             <PlayedOnPanel
               entryId={entry.id}
-              suggestions={[...new Set([...(stored.media?.platforms.length ? stored.media.platforms : f.platforms), ...stored.ownership.map((o) => o.platform)])]}
+              suggestions={[...new Set([...(stored.media?.platforms.length ? stored.media.platforms : f.platforms), ...stored.ownership.filter((o) => o.format !== "emulated").map((o) => o.platform)])]}
               initial={entry.playedOn}
             />
           </Section>
