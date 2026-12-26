@@ -64,11 +64,20 @@ export default async function AnimeEpisodePage({ params }: Props) {
     if (!raw) return null;
     const [episode] = matchAnimeEpisodes([raw], animeLogs);
 
-    // Précédent / suivant : dans le bloc (avec leur titre), sinon le bloc voisin (sans titre, il n'est pas chargé).
-    const nav = (n: number): UnitNav => ({ href: animeEpisodeHref(p.id, n), code: `Épisode ${n}`, title: episodes.find((e) => e.number === n)?.name ?? null });
-    const known = (n: number) => episodes.some((e) => e.number === n) || blocks.some((b) => b.from === n);
-    const prev = p.episode > 1 && blocks.some((b) => inBlock(b, p.episode - 1)) ? nav(p.episode - 1) : null;
-    const next = known(p.episode + 1) ? nav(p.episode + 1) : null;
+    // Précédent / suivant : au bord du bloc, l'épisode voisin est dans le bloc d'à côté, chargé aussi (pour son titre).
+    const neighbour = async (n: number) => {
+      const own = episodes.find((e) => e.number === n);
+      if (own) return own;
+      const other = blocks.find((b) => b !== block && inBlock(b, n));
+      if (!other) return null;
+      const list = await blockEpisodes(env.DB, env.TMDB_API_TOKEN, malId, other).catch(() => null);
+      return list?.find((e) => e.number === n) ?? { number: n, name: null };
+    };
+    const [before, after] = await Promise.all([p.episode > 1 ? neighbour(p.episode - 1) : null, neighbour(p.episode + 1)]);
+    const nav = (e: { number: number; name: string | null } | null): UnitNav | null =>
+      e ? { href: animeEpisodeHref(p.id, e.number), code: `Épisode ${e.number}`, title: e.name } : null;
+    const prev = nav(before);
+    const next = nav(after);
     return { stored, fiche, title: fiche?.title ?? stored.media?.title ?? "Anime", episode, logs, friends, prev, next };
   });
   if (!data) notFound();
