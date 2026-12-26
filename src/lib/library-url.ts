@@ -60,6 +60,7 @@ export function parseLibraryQuery(params: RawSearchParams, fixedType: MediaType 
     tag: first(params.tag)?.slice(0, 60) || null,
     platform: type === "game" ? first(params.plateforme)?.slice(0, 40) || null : null,
     owned: type === "game" ? ownedParam(first(params.possede)) : null,
+    playedOn: type === "game" ? first(params.joue)?.trim().slice(0, 60) || null : null,
     search: (first(params.q) ?? "").slice(0, 100),
     sort,
     direction: order === "asc" || order === "desc" ? order : directionFor(sort, defaultSort),
@@ -90,6 +91,7 @@ export function libraryHref(basePath: string, q: LibraryQuery, change: Partial<L
   if (next.tag) params.set("tag", next.tag);
   if (next.platform && next.type === "game") params.set("plateforme", next.platform);
   if (next.owned && next.type === "game") params.set("possede", next.owned);
+  if (next.playedOn && next.type === "game") params.set("joue", next.playedOn);
   if (next.search.trim()) params.set("q", next.search.trim());
   if (next.sort !== fallback.sort) params.set("tri", next.sort);
   if (next.direction !== directionFor(next.sort, fallback)) params.set("ordre", next.direction);
@@ -112,6 +114,7 @@ export function hasFilters(q: LibraryQuery, fixedType = false): boolean {
       q.tag ||
       q.platform ||
       q.owned ||
+      q.playedOn ||
       q.search.trim() ||
       (!fixedType && q.type),
   );

@@ -150,6 +150,7 @@ export function LibraryBrowser({ basePath, query, data, fixedType, prefs, vitrin
         tags={data.tags}
         platforms={data.platforms}
         owned={data.owned}
+        playedOn={data.playedOn}
       />
 
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-white/60">
