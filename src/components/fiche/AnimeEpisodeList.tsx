@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AnimeEpisode } from "@/lib/fiche/anime-episodes";
 import { PROGRESS_EVENT } from "../useAction";
+import { animeEpisodeHref } from "@/lib/labels";
 import { Episode } from "./SeasonList";
 
 type Block = { from: number; to: number | null; label: string | null; source: "tmdb" | "jikan"; watched: number };
@@ -133,6 +134,7 @@ export function AnimeEpisodeList({
             e={e}
             entryId={entryId}
             onChange={() => undefined}
+            href={animeEpisodeHref(malId, e.number)}
           />
         ))}
       </ul>
