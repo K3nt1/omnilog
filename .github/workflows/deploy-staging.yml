@@ -32,10 +32,14 @@ jobs:
       - name: Migrations D1 (staging)
         run: npx wrangler d1 migrations apply DB --remote --env staging
 
+      # `opennextjs-cloudflare deploy` lit d'abord la config via une session wrangler « distante », impossible en CI
+      # avec la liaison Workers AI (toujours distante) et Cloudflare Access. Sans cache incrémental ni skew protection
+      # (open-next.config.ts), il revient à `wrangler deploy` : appelé directement (OPEN_NEXT_DEPLOY évite que wrangler
+      # ne renvoie vers opennextjs-cloudflare).
       - name: Build et déploiement
         run: |
           npx opennextjs-cloudflare build
-          npx opennextjs-cloudflare deploy -- --env=staging
+          OPEN_NEXT_DEPLOY=true npx wrangler deploy --env staging
 
       - name: Déploiement de la page « Demander un accès » (staging)
         run: npx wrangler deploy -c workers/demande/wrangler.jsonc --env staging
