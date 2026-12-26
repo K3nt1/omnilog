@@ -76,6 +76,8 @@ export interface LibraryQuery {
   platform: string | null;
   /** Jeu possédé sur… (« p:PS5 », « s:steam », « a:game_pass », « e » : voir ownership-shared.ts). */
   owned: string | null;
+  /** Jeu joué sur… (nom de plateforme de la liste « Joué sur » d'un jeu, voir played-on.ts). */
+  playedOn: string | null;
   search: string;
   sort: SortKey;
   direction: SortDirection;
@@ -128,6 +130,8 @@ export interface LibraryCard {
   status: LibraryStatus;
   /** Jeux : 🏆 fini à 100 %. */
   mastered: boolean;
+  /** Jeux : aussi dans les envies, avec un autre statut. */
+  wishlisted?: boolean;
   isFocus: boolean;
   isFavorite: boolean;
   rating: number | null;

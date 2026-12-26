@@ -177,6 +177,15 @@ export function episodeName(note: string, seriesTitles: (string | null)[]): stri
 export const ficheHref = (type: MediaType, externalId: string | null) =>
   externalId ? `/oeuvre/${TYPE_SLUGS[type]}/${externalId}` : `/${TYPE_SLUGS[type]}`;
 
+/** Page d'un épisode de série : /oeuvre/series/1399/saison/1/episode/5. */
+export const episodeHref = (tvId: string, season: number, episode: number) => `${ficheHref("tv", tvId)}/saison/${season}/episode/${episode}`;
+
+/** Page d'un épisode d'anime (numéroté comme sur MyAnimeList) : /oeuvre/animes/21/episode/5. */
+export const animeEpisodeHref = (malId: string, episode: number) => `${ficheHref("anime", malId)}/episode/${episode}`;
+
+/** Page d'un numéro de comic (tel qu'affiché par Comic Vine) : /oeuvre/comics/796/numero/742, …/numero/Annual%201. */
+export const issueHref = (comicId: string, label: string) => `${ficheHref("comic", comicId)}/numero/${encodeURIComponent(label)}`;
+
 /** Où on en est, en une ligne : « S08E05 · ⏸ 12:34 », « T. 5 · Ch. 42 · p. 12 », « 3 sessions · 4 h 30 · Velen »… */
 /** Numéro d'un comic : 42 → « #42 », 1.5 → « #1,5 ». */
 export const issueLabel = (n: number) => `#${n.toLocaleString("fr-FR")}`;

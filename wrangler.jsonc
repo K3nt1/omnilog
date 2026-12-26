@@ -24,6 +24,8 @@
 	// Page publique « Demander un accès » (Worker séparé, hors Access : workers/demande), montrée dans /admin.
 	"vars": { "SIGNUP_URL": "https://omnilog-demande.kantinus.workers.dev" },
 	"images": { "binding": "IMAGES" },
+	// Workers AI : « Tu pourrais aussi aimer » des comics (Comic Vine n'a pas de recommandations).
+	"ai": { "binding": "AI" },
 	"services": [
 		{ "binding": "WORKER_SELF_REFERENCE", "service": "omnilog" }
 	],
@@ -44,6 +46,7 @@
 			"triggers": { "crons": ["*/15 * * * *"] },
 			"vars": { "SIGNUP_URL": "https://omnilog-demande-staging.kantinus.workers.dev" },
 			"images": { "binding": "IMAGES" },
+			"ai": { "binding": "AI" },
 			"services": [
 				{ "binding": "WORKER_SELF_REFERENCE", "service": "omnilog-staging" }
 			],

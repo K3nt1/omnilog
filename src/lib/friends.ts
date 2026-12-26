@@ -230,6 +230,9 @@ export const PROFILE_PAGE_SIZE = 48;
  * Bibliothèque d'un ami (sans ses œuvres masquées) : un type, et les statuts qu'il montre.
  * `statuses` vide : rien. Gardée en cache jusqu'au prochain changement de sa bibliothèque.
  */
+/** Statuts partagés (liste JSON) ; « Envies » comprend les jeux d'un autre statut cochés « aussi dans mes envies ». */
+const SHARED_STATUS = `(l.list_status IN (SELECT value FROM json_each(?3)) OR (l.wishlisted = 1 AND EXISTS (SELECT 1 FROM json_each(?3) WHERE value = 'wishlist')))`;
+
 export async function friendLibrary(
   db: D1Database,
   friendId: UserId,
@@ -243,16 +246,16 @@ export async function friendLibrary(
       db
         .prepare(
           `SELECT ${CARD_COLUMNS_SQL} FROM library_entries l JOIN media m ON m.id = l.media_id
-           WHERE l.user_id = ? AND l.media_type = ? AND l.hidden_from_friends = 0 AND l.list_status IN (SELECT value FROM json_each(?))
+           WHERE l.user_id = ? AND l.media_type = ? AND l.hidden_from_friends = 0 AND ${SHARED_STATUS}
            ORDER BY COALESCE(l.completed_at, l.updated_at, l.created_at) DESC, l.id DESC LIMIT ? OFFSET ?`,
         )
         .bind(friendId, options.type, JSON.stringify(statuses), PROFILE_PAGE_SIZE, (options.page - 1) * PROFILE_PAGE_SIZE),
       db
         .prepare(
           `SELECT l.media_type AS type, COUNT(*) AS n FROM library_entries l
-           WHERE l.user_id = ? AND l.hidden_from_friends = 0 AND l.list_status IN (SELECT value FROM json_each(?)) GROUP BY l.media_type`,
+           WHERE l.user_id = ?1 AND l.hidden_from_friends = 0 AND ?2 IS NULL AND ${SHARED_STATUS} GROUP BY l.media_type`,
         )
-        .bind(friendId, JSON.stringify(statuses)),
+        .bind(friendId, null, JSON.stringify(statuses)),
     ]);
     const counts = Object.fromEntries((totals.results as { type: MediaType; n: number }[]).map((r) => [r.type, r.n]));
     return { cards: rows.results.map(cardFromRow), total: counts[options.type] ?? 0, counts };

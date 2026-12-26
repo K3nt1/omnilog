@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SeasonEpisodeResponse } from "@/lib/fiche/types";
-import { dateLabel, durationLabel, starsLabel } from "@/lib/labels";
+import Link from "next/link";
+import { dateLabel, durationLabel, episodeHref, starsLabel } from "@/lib/labels";
 import type { SeasonInfo } from "@/lib/types";
 import { RichText } from "../RichText";
 import { isBlankRich } from "@/lib/rich-text";
@@ -19,7 +20,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 /** Actions sur un épisode : cocher (avec note / critique), noter, écrire la critique, retirer. */
-function EpisodeActions({
+export function EpisodeActions({
   entryId,
   season,
   e,
@@ -28,27 +29,28 @@ function EpisodeActions({
   entryId: number;
   season: number;
   e: SeasonEpisodeResponse;
-  onChange: () => void;
+  onChange?: () => void;
 }) {
   const { run, busy, error } = useAction();
   const [open, setOpen] = useState(false);
-  const [rating, setRating] = useState<number | null>(e.watched?.rating ?? null);
   const [review, setReview] = useState(e.watched?.review ?? "");
   const [spoiler, setSpoiler] = useState(e.watched?.spoiler === true);
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const done = async (ok: boolean) => {
     if (ok) {
       setOpen(false);
-      onChange();
+      onChange?.();
     }
   };
-  const mark = (withDetails: boolean) =>
+  /** Coche l'épisode : avec une note (étoiles cliquées directement) ou avec la critique écrite. */
+  const mark = (details: { rating?: number; withReview?: boolean } = {}) =>
     run("mark", `/api/library/${entryId}/progress`, {
       kind: "markEpisode",
       season,
       episode: e.number,
       ...datedBody(date),
-      ...(withDetails ? { rating, review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) } : {}),
+      ...(details.rating !== undefined ? { rating: details.rating } : {}),
+      ...(details.withReview ? { review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) } : {}),
     }).then(done);
   const save = (patch: Record<string, unknown>) => run("save", `/api/journal/${e.watched!.logId}`, patch, "PATCH").then(done);
   const button = "rounded-md px-2 py-1 text-xs disabled:opacity-50";
@@ -64,7 +66,7 @@ function EpisodeActions({
           </div>
           <div className="flex justify-end gap-1">
             <button type="button" onClick={() => setOpen((v) => !v)} className={`${button} bg-white/10 hover:bg-white/20`}>
-              {e.watched.review ? "Modifier la critique" : "Critique"}
+              {e.watched.review ? "Modifier la critique" : "+ Critique"}
             </button>
             <button
               type="button"
@@ -77,20 +79,25 @@ function EpisodeActions({
           </div>
         </>
       ) : (
-        <div className="flex justify-end gap-1">
-          <button type="button" disabled={busy !== null} onClick={() => mark(false)} className={`${button} bg-white font-medium text-black hover:bg-white/90`}>
-            {busy === "mark" ? "…" : "✓ Vu"}
-          </button>
-          <button type="button" onClick={() => setOpen((v) => !v)} className={`${button} bg-white/10 hover:bg-white/20`}>
-            + note, critique
-          </button>
-        </div>
+        <>
+          {/* Étoiles vides : cliquer une note coche l'épisode avec cette note. */}
+          <div className="flex justify-end">
+            <StarRating small value={null} onChange={(r) => r !== null && void mark({ rating: r })} disabled={busy !== null} />
+          </div>
+          <div className="flex justify-end gap-1">
+            <button type="button" disabled={busy !== null} onClick={() => mark()} className={`${button} bg-white font-medium text-black hover:bg-white/90`}>
+              {busy === "mark" ? "…" : "✓ Vu"}
+            </button>
+            <button type="button" onClick={() => setOpen((v) => !v)} className={`${button} bg-white/10 hover:bg-white/20`}>
+              + Critique
+            </button>
+          </div>
+        </>
       )}
       {open && (
         <div className="editeur-ouvert space-y-2 rounded-md bg-black/30 p-2 text-left">
           {!e.watched && (
             <div className="flex flex-wrap items-center gap-2">
-              <StarRating small value={rating} onChange={setRating} />
               <DateInput value={date} onChange={setDate} />
             </div>
           )}
@@ -99,15 +106,25 @@ function EpisodeActions({
           <button
             type="button"
             disabled={busy !== null}
-            onClick={() => (e.watched ? save({ review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) }) : mark(true))}
+            onClick={() => (e.watched ? save({ review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) }) : mark({ withReview: true }))}
             className={`${button} bg-white font-medium text-black hover:bg-white/90`}
           >
-            {e.watched ? "Enregistrer" : "✓ Vu, avec note et critique"}
+            {e.watched ? "Enregistrer" : "✓ Vu, avec la critique"}
           </button>
         </div>
       )}
       {error && <p className="text-rose-400">{error}</p>}
     </div>
+  );
+}
+
+/** Image d'un épisode / d'un numéro : un lien vers sa page quand il y en a une. */
+export function Thumb({ href, className, children }: { href?: string; className: string; children: React.ReactNode }) {
+  if (!href) return <div className={className}>{children}</div>;
+  return (
+    <Link href={href} className={`${className} block transition hover:opacity-80`} tabIndex={-1} aria-hidden>
+      {children}
+    </Link>
   );
 }
 
@@ -118,21 +135,24 @@ export function Episode({
   entryId,
   onChange,
   code,
+  href,
 }: {
   season: number;
   e: SeasonEpisodeResponse & { filler?: boolean; recap?: boolean };
   entryId: number | null;
   onChange: () => void;
   code?: string;
+  /** Page de l'épisode (titre et image cliquables). */
+  href?: string;
 }) {
   return (
     <li className="flex flex-col gap-3 py-3 sm:flex-row sm:flex-wrap">
-      <div className="aspect-video w-full shrink-0 overflow-hidden rounded-md bg-white/5 sm:w-44">
+      <Thumb href={href} className="aspect-video w-full shrink-0 overflow-hidden rounded-md bg-white/5 sm:w-44">
         {e.stillUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={e.stillUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
         )}
-      </div>
+      </Thumb>
       <div className="min-w-0 flex-1 text-sm">
         <p className="text-xs text-white/50">
           {[code ?? `S${pad(season)}E${pad(e.number)}`, e.runtimeMinutes ? durationLabel(e.runtimeMinutes) : null, e.airDate ? dateLabel(e.airDate) : null]
@@ -140,7 +160,13 @@ export function Episode({
             .join(" · ")}
         </p>
         <p className="font-medium">
-          {e.name}
+          {href ? (
+            <Link href={href} className="hover:underline">
+              {e.name}
+            </Link>
+          ) : (
+            e.name
+          )}
           {e.filler && <span className="ml-2 rounded bg-amber-400/15 px-1.5 py-0.5 align-middle text-[11px] font-normal text-amber-200" title="Épisode hors de l'histoire du manga">Filler</span>}
           {e.recap && <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 align-middle text-[11px] font-normal text-white/70" title="Résumé des épisodes précédents">Récap</span>}
         </p>
@@ -293,7 +319,14 @@ export function SeasonList({
                         </li>
                       )}
                       {state.episodes.map((e) => (
-                        <Episode key={`${e.number}-${e.watched?.logId ?? "non-vu"}`} season={s.seasonNumber} e={e} entryId={entryId} onChange={() => undefined} />
+                        <Episode
+                          key={`${e.number}-${e.watched?.logId ?? "non-vu"}`}
+                          season={s.seasonNumber}
+                          e={e}
+                          entryId={entryId}
+                          onChange={() => undefined}
+                          href={episodeHref(tmdbId, s.seasonNumber, e.number)}
+                        />
                       ))}
                     </ul>
                   ))}

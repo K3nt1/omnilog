@@ -6,6 +6,7 @@ import { parseRelease, type ReleaseInfo } from "./release-shared";
 import { cachedVersioned } from "./data-version";
 import { ownershipStatement, toOwnership, type OwnershipRow } from "./ownership";
 import type { Ownership } from "./ownership-shared";
+import type { PlayedOn } from "./played-on-shared";
 import { seasonReviewsStatement, toSeasonReviewLine, type SeasonReviewLine, type SeasonReviewRow } from "./season-reviews";
 import { GAME_ONLY_STATUSES, SOURCE_FOR_TYPE, sourceOf, storedStatus, type LibraryStatus, type MediaType } from "./types";
 
@@ -73,6 +74,10 @@ export interface LibraryEntry {
   issuesRead: number;
   /** Jeux : 🏆 fini à 100 %. */
   mastered: boolean;
+  /** Jeux : « Aussi dans mes envies », quel que soit le statut (migration 0042). */
+  wishlisted: boolean;
+  /** Jeux : plateformes où il a été joué (« Joué sur »). */
+  playedOn: PlayedOn[];
 }
 
 export interface JournalLine {
@@ -132,6 +137,8 @@ interface MediaRow {
   entry_id: number | null;
   status: LibraryStatus;
   mastered: number;
+  wishlisted: number | null;
+  played_on: string | null;
   is_focus: number;
   hidden_from_friends: number;
   is_favorite: number;
@@ -213,7 +220,8 @@ export async function getStoredFiche(db: D1Database, userId: UserId, type: Media
         `SELECT m.*, (SELECT u.username FROM users u WHERE u.id = m.added_by) AS added_by_name, l.id AS entry_id, l.list_status AS status, l.mastered, EXISTS (SELECT 1 FROM focus f WHERE f.entry_id = l.id) AS is_focus, l.hidden_from_friends, l.is_favorite, l.rating, l.review,
                 l.started_at, l.completed_at, l.created_at AS added_at, l.custom_poster_url, l.custom_backdrop_url,
                 l.backdrop_position, l.current_season, l.current_episode, l.current_chapter, l.current_volume, l.pause_seconds, l.pause_page,
-                l.game_checkpoint, l.sessions_count, l.playtime_minutes, l.drawn_at, l.follows_series,
+                l.game_checkpoint, l.sessions_count, l.playtime_minutes, l.drawn_at, l.follows_series, l.wishlisted,
+                CASE WHEN m.type = 'game' THEN (SELECT json_group_array(json_object('platform', g.platform, 'emulated', g.emulated, 'device', g.device, 'emulator', g.emulator)) FROM game_played_on g WHERE g.entry_id = l.id) END AS played_on,
                 EXISTS (SELECT 1 FROM progress_log p WHERE p.entry_id = l.id AND p.undo_json IS NOT NULL) AS can_undo,
                 CASE WHEN m.type = 'comic' THEN (SELECT COUNT(DISTINCT p.chapter) FROM progress_log p
                   WHERE p.entry_id = l.id AND p.kind = 'chapter' AND p.chapter IS NOT NULL) END AS issues_read
@@ -295,6 +303,10 @@ export async function getStoredFiche(db: D1Database, userId: UserId, type: Media
           followsSeries: row.follows_series !== 0,
           issuesRead: row.issues_read ?? 0,
           mastered: row.mastered === 1,
+          wishlisted: row.wishlisted === 1,
+          playedOn: parseJson<(Omit<PlayedOn, "emulated"> & { emulated: number })[]>(row.played_on, [])
+            .map((p) => ({ ...p, emulated: p.emulated === 1 }))
+            .sort((a, b) => Number(a.emulated) - Number(b.emulated) || a.platform.localeCompare(b.platform, "fr")),
         }
       : null;
 
@@ -354,6 +366,8 @@ export interface EntryPatch {
   followsSeries?: boolean;
   /** Jeux : 🏆 fini à 100 % (indépendant du statut). */
   mastered?: boolean;
+  /** Jeux : « Aussi dans mes envies » (indépendant du statut). */
+  wishlisted?: boolean;
 }
 
 /** Morceaux du SET pour un changement de statut (dates remplies ou effacées selon le statut). */
@@ -365,6 +379,8 @@ function statusParts(patch: EntryPatch): [sql: string, params: unknown[]][] {
     ["status = ?", [stored.status]],
     ["substatus = ?", [stored.substatus]],
   ];
+  // Statut « Envies » : la case « aussi dans mes envies » ne sert plus.
+  if (patch.status === "wishlist") parts.push(["wishlisted = 0", []]);
   // Dates remplies automatiquement si elles sont vides (modifiables ensuite).
   if (patch.status === "completed" && patch.completedAt === undefined) {
     parts.push(["completed_at = COALESCE(completed_at, date('now'))", []]);
@@ -384,7 +400,8 @@ function statusParts(patch: EntryPatch): [sql: string, params: unknown[]][] {
 const leavesFocus = (status: LibraryStatus | undefined) => status === "completed" || status === "played" || status === "dropped";
 
 /** « Joué », « Envies » et 🏆 ne concernent que les jeux : la modification ne touche alors que des jeux. */
-const gameOnly = (patch: EntryPatch) => (patch.status !== undefined && GAME_ONLY_STATUSES.includes(patch.status)) || patch.mastered !== undefined;
+const gameOnly = (patch: EntryPatch) =>
+  (patch.status !== undefined && GAME_ONLY_STATUSES.includes(patch.status)) || patch.mastered !== undefined || patch.wishlisted !== undefined;
 
 /**
  * Comics : passer en série suivie ou en numéros isolés, avec le statut qui va avec.
@@ -438,6 +455,7 @@ export async function updateEntry(db: D1Database, userId: UserId, entryId: numbe
   if (patch.customBackdropUrl !== undefined) parts.push(["custom_backdrop_url = ?", [patch.customBackdropUrl]]);
   if (patch.backdropPosition !== undefined) parts.push(["backdrop_position = ?", [patch.backdropPosition]]);
   if (patch.mastered !== undefined) parts.push(["mastered = ?", [patch.mastered ? 1 : 0]]);
+  if (patch.wishlisted !== undefined) parts.push(["wishlisted = CASE WHEN list_status = 'wishlist' THEN 0 ELSE ? END", [patch.wishlisted ? 1 : 0]]);
   if (patch.followsSeries !== undefined) {
     const follow = await comicFollowParts(db, userId, entryId, patch.followsSeries);
     if (!follow) return false;

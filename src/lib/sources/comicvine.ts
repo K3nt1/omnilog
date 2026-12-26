@@ -376,6 +376,26 @@ export async function findComicVineIssue(access: ComicVineAccess, id: string, la
     .sort(byIssueNumber);
 }
 
+/** Détail d'un numéro (page d'un numéro) : résumé, auteurs, personnages. Gardé 7 jours. */
+export interface CvIssueDetail extends CvIssue {
+  deck?: string | null;
+  description?: string | null;
+  volume?: { id: number; name: string } | null;
+  person_credits?: { name: string; role?: string | null }[] | null;
+  character_credits?: { name: string }[] | null;
+}
+
+export async function getComicVineIssue(access: ComicVineAccess, issueId: number): Promise<CvIssueDetail | null> {
+  if (!Number.isInteger(issueId) || issueId <= 0) return null;
+  const data = await cv<CvIssueDetail>(
+    access,
+    `issue/4000-${issueId}/`,
+    { field_list: `${ISSUE_FIELDS},deck,description,volume,person_credits,character_credits` },
+    () => 7 * DAY,
+  );
+  return data.results && !Array.isArray(data.results) && data.results.id ? data.results : null;
+}
+
 /** Couvertures des premiers numéros, pour choisir l'affiche d'une série. */
 export async function comicCovers(access: ComicVineAccess, id: string): Promise<string[]> {
   if (!/^\d{1,12}$/.test(id)) return [];
@@ -386,6 +406,21 @@ export async function comicCovers(access: ComicVineAccess, id: string): Promise<
     field_list: "id,image",
   });
   return [...new Set(data.results.map((i) => posterOf(i.image)).filter((u): u is string => !!u))];
+}
+
+/** Personnages les plus présents d'une série (« Tu pourrais aussi aimer » des comics). Gardé 30 jours. */
+export async function volumeCharacters(access: ComicVineAccess, id: string, limit = 6): Promise<string[]> {
+  if (!/^\d{1,12}$/.test(id)) return [];
+  const data = await cv<{ characters?: { name: string; count?: string | number }[] }>(
+    access,
+    `volume/4050-${id}/`,
+    { field_list: "characters" },
+    () => 30 * DAY,
+  );
+  return [...(data.results?.characters ?? [])]
+    .sort((a, b) => Number(b.count ?? 0) - Number(a.count ?? 0))
+    .slice(0, limit)
+    .map((c) => c.name);
 }
 
 /** Série Comic Vine telle que vue pendant un import (sans fiche complète). */

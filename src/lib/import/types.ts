@@ -121,6 +121,8 @@ export interface BackloggdGame {
   status: LibraryStatus;
   rating: number | null; // 1 à 10 (demi-étoiles)
   mastered: boolean;
+  /** Aussi dans la wishlist Backloggd, avec un autre statut (joué, backlog…). Absent des anciens envois. */
+  wishlisted?: boolean;
   sessions: BackloggdSession[];
   /** Jaquette affichée par Backloggd (https), pour un jeu qu'IGDB ne fournit plus. Absente des anciens exports. */
   cover?: string | null;

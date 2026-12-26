@@ -63,10 +63,14 @@ jobs:
           node scripts/episodes-animes/build.mjs episodes-animes.sql
           npx wrangler d1 execute DB --remote --env="" --file episodes-animes.sql --yes
 
+      # `opennextjs-cloudflare deploy` lit d'abord la config via une session wrangler « distante », impossible en CI
+      # avec la liaison Workers AI (toujours distante) et Cloudflare Access. Sans cache incrémental ni skew protection
+      # (open-next.config.ts), il revient à `wrangler deploy` : appelé directement (OPEN_NEXT_DEPLOY évite que wrangler
+      # ne renvoie vers opennextjs-cloudflare).
       - name: Build et déploiement
         run: |
           npx opennextjs-cloudflare build
-          npx opennextjs-cloudflare deploy -- --env=""
+          OPEN_NEXT_DEPLOY=true npx wrangler deploy --env=""
 
       - name: Déploiement de la page « Demander un accès » (production)
         run: npx wrangler deploy -c workers/demande/wrangler.jsonc --env=""

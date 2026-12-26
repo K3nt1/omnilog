@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { ComicIssueResponse } from "@/lib/fiche/types";
-import { dateLabel } from "@/lib/labels";
+import Link from "next/link";
+import { dateLabel, issueHref } from "@/lib/labels";
+import { Thumb } from "./SeasonList";
 import { RichText } from "../RichText";
 import { isBlankRich } from "@/lib/rich-text";
 import { RichEditor, SpoilerCheckbox } from "../rich/RichEditor";
@@ -20,22 +22,23 @@ type Loaded =
   | { status: "done"; issues: ComicIssueResponse[]; page: number; pages: number; total: number };
 
 /** Actions sur un numéro : cocher (avec note / critique), noter, écrire la critique, retirer. */
-function IssueActions({ entryId, issue, number }: { entryId: number; issue: ComicIssueResponse; number: number }) {
+export function IssueActions({ entryId, issue, number }: { entryId: number; issue: ComicIssueResponse; number: number }) {
   const { run, busy, error } = useAction();
   const [open, setOpen] = useState(false);
-  const [rating, setRating] = useState<number | null>(issue.read?.rating ?? null);
   const [review, setReview] = useState(issue.read?.review ?? "");
   const [spoiler, setSpoiler] = useState(issue.read?.spoiler === true);
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const done = (ok: boolean) => {
     if (ok) setOpen(false);
   };
-  const mark = (withDetails: boolean) =>
+  /** Coche le numéro : avec une note (étoiles cliquées directement) ou avec la critique écrite. */
+  const mark = (details: { rating?: number; withReview?: boolean } = {}) =>
     run("mark", `/api/library/${entryId}/progress`, {
       kind: "markIssue",
       issue: number,
       ...datedBody(date),
-      ...(withDetails ? { rating, review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) } : {}),
+      ...(details.rating !== undefined ? { rating: details.rating } : {}),
+      ...(details.withReview ? { review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) } : {}),
     }).then(done);
   const save = (patch: Record<string, unknown>) => run("save", `/api/journal/${issue.read!.logId}`, patch, "PATCH").then(done);
   const button = "rounded-md px-2 py-1 text-xs disabled:opacity-50";
@@ -51,7 +54,7 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
           </div>
           <div className="flex justify-end gap-1">
             <button type="button" onClick={() => setOpen((v) => !v)} className={`${button} bg-white/10 hover:bg-white/20`}>
-              {issue.read.review ? "Modifier la critique" : "Critique"}
+              {issue.read.review ? "Modifier la critique" : "+ Critique"}
             </button>
             <button
               type="button"
@@ -64,20 +67,25 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
           </div>
         </>
       ) : (
-        <div className="flex justify-end gap-1">
-          <button type="button" disabled={busy !== null} onClick={() => mark(false)} className={`${button} bg-white font-medium text-black hover:bg-white/90`}>
-            {busy === "mark" ? "…" : "✓ Lu"}
-          </button>
-          <button type="button" onClick={() => setOpen((v) => !v)} className={`${button} bg-white/10 hover:bg-white/20`}>
-            + note, critique
-          </button>
-        </div>
+        <>
+          {/* Étoiles vides : cliquer une note coche le numéro avec cette note. */}
+          <div className="flex justify-end">
+            <StarRating small value={null} onChange={(r) => r !== null && void mark({ rating: r })} disabled={busy !== null} />
+          </div>
+          <div className="flex justify-end gap-1">
+            <button type="button" disabled={busy !== null} onClick={() => mark()} className={`${button} bg-white font-medium text-black hover:bg-white/90`}>
+              {busy === "mark" ? "…" : "✓ Lu"}
+            </button>
+            <button type="button" onClick={() => setOpen((v) => !v)} className={`${button} bg-white/10 hover:bg-white/20`}>
+              + Critique
+            </button>
+          </div>
+        </>
       )}
       {open && (
         <div className="editeur-ouvert space-y-2 rounded-md bg-black/30 p-2 text-left">
           {!issue.read && (
             <div className="flex flex-wrap items-center gap-2">
-              <StarRating small value={rating} onChange={setRating} />
               <DateInput value={date} onChange={setDate} />
             </div>
           )}
@@ -86,10 +94,10 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
           <button
             type="button"
             disabled={busy !== null}
-            onClick={() => (issue.read ? save({ review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) }) : mark(true))}
+            onClick={() => (issue.read ? save({ review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) }) : mark({ withReview: true }))}
             className={`${button} bg-white font-medium text-black hover:bg-white/90`}
           >
-            {issue.read ? "Enregistrer" : "✓ Lu, avec note et critique"}
+            {issue.read ? "Enregistrer" : "✓ Lu, avec la critique"}
           </button>
         </div>
       )}
@@ -98,20 +106,25 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
   );
 }
 
-function Issue({ issue, entryId, current }: { issue: ComicIssueResponse; entryId: number | null; current: boolean }) {
+function Issue({ issue, entryId, current, comicId }: { issue: ComicIssueResponse; entryId: number | null; current: boolean; comicId: string }) {
+  const href = issueHref(comicId, issue.label);
   return (
     <li data-current={current || undefined} className={`flex flex-wrap gap-3 py-3 sm:flex-nowrap sm:has-[.editeur-ouvert]:flex-wrap ${current ? "-mx-2 rounded-lg bg-sky-500/10 px-2" : ""}`}>
-      <div className="aspect-[2/3] w-14 shrink-0 overflow-hidden rounded bg-white/5">
+      <Thumb href={href} className="aspect-[2/3] w-14 shrink-0 overflow-hidden rounded bg-white/5">
         {issue.coverUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={issue.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
         )}
-      </div>
+      </Thumb>
       <div className="min-w-0 flex-1 text-sm">
         <p className="text-xs text-white/50">
           {[`#${issue.label}`, issue.date ? dateLabel(issue.date) : null, current ? "à lire ensuite" : null].filter(Boolean).join(" · ")}
         </p>
-        <p className="font-medium">{issue.name ?? `Numéro ${issue.label}`}</p>
+        <p className="font-medium">
+          <Link href={href} className="hover:underline">
+            {issue.name ?? `Numéro ${issue.label}`}
+          </Link>
+        </p>
         {issue.read?.review && <RichText text={issue.read.review} className="mt-2 border-l-2 border-sky-400/40 pl-3 text-white/80" />}
       </div>
       {/* Critique en cours d'écriture : les actions passent sous le numéro, sur toute la largeur. */}
@@ -319,7 +332,7 @@ export function IssueList({
             ) : (
               <ul className="divide-y divide-white/10 rounded-lg bg-black/20 px-3" aria-label={`Numéro ${search.label}`}>
                 {search.issues.map((issue) => (
-                  <Issue key={`${issue.id}-${issue.read?.logId ?? "non-lu"}`} issue={issue} entryId={entryId} current={false} />
+                  <Issue key={`${issue.id}-${issue.read?.logId ?? "non-lu"}`} issue={issue} entryId={entryId} current={false} comicId={comicId} />
                 ))}
               </ul>
             ))}
@@ -354,7 +367,7 @@ export function IssueList({
                 </div>
                 <ul ref={listRef} className="max-h-[36rem] divide-y divide-white/10 overflow-y-auto">
                   {shown.map((issue) => (
-                    <Issue key={`${issue.id}-${issue.read?.logId ?? "non-lu"}`} issue={issue} entryId={entryId} current={issue.id === currentId} />
+                    <Issue key={`${issue.id}-${issue.read?.logId ?? "non-lu"}`} issue={issue} entryId={entryId} current={issue.id === currentId} comicId={comicId} />
                   ))}
                 </ul>
               </>

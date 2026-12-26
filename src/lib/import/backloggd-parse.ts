@@ -106,6 +106,8 @@ export function parseBackloggdExport(text: string): BackloggdSummary {
       status,
       rating,
       mastered: raw.mastered === true,
+      // Joué (ou au backlog) et dans la wishlist Backloggd : le statut, plus « aussi dans mes envies ».
+      wishlisted: Boolean(raw.wishlist) && status !== "wishlist",
       cover: coverUrl(raw.cover),
       sessions: (sessionsBySlug.get(raw.slug) ?? []).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2000),
     });
