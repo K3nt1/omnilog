@@ -30,6 +30,8 @@ interface Props {
   platforms: Facet[];
   /** « Possédé sur » (jeux). */
   owned?: OwnedFacet[];
+  /** « Joué sur » (jeux). */
+  playedOn?: Facet[];
 }
 
 /** « Vu en », « Lu en », « Joué en » selon le type. */
@@ -65,6 +67,7 @@ export function LibraryControls({
   tags = [],
   platforms = [],
   owned = [],
+  playedOn = [],
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -210,6 +213,24 @@ export function LibraryControls({
           {owned.map((o) => (
             <option key={o.value} value={o.value}>
               Possédé sur {o.label} ({nf.format(o.count)})
+            </option>
+          ))}
+        </select>
+      )}
+      {query.type === "game" && (playedOn.length > 0 || query.playedOn) && (
+        <select
+          value={query.playedOn ?? ""}
+          onChange={(e) => go({ playedOn: e.target.value || null })}
+          aria-label="Filtrer par plateforme où le jeu a été joué"
+          className={field}
+        >
+          <option value="">Joué sur : tout</option>
+          {query.playedOn && !playedOn.some((p) => p.value.toLowerCase() === query.playedOn?.toLowerCase()) && (
+            <option value={query.playedOn}>Joué sur {query.playedOn}</option>
+          )}
+          {playedOn.map((p) => (
+            <option key={p.value} value={p.value}>
+              Joué sur {p.value} ({nf.format(p.count)})
             </option>
           ))}
         </select>

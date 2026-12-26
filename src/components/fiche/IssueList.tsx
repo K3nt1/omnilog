@@ -23,19 +23,20 @@ type Loaded =
 function IssueActions({ entryId, issue, number }: { entryId: number; issue: ComicIssueResponse; number: number }) {
   const { run, busy, error } = useAction();
   const [open, setOpen] = useState(false);
-  const [rating, setRating] = useState<number | null>(issue.read?.rating ?? null);
   const [review, setReview] = useState(issue.read?.review ?? "");
   const [spoiler, setSpoiler] = useState(issue.read?.spoiler === true);
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const done = (ok: boolean) => {
     if (ok) setOpen(false);
   };
-  const mark = (withDetails: boolean) =>
+  /** Coche le numéro : avec une note (étoiles cliquées directement) ou avec la critique écrite. */
+  const mark = (details: { rating?: number; withReview?: boolean } = {}) =>
     run("mark", `/api/library/${entryId}/progress`, {
       kind: "markIssue",
       issue: number,
       ...datedBody(date),
-      ...(withDetails ? { rating, review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) } : {}),
+      ...(details.rating !== undefined ? { rating: details.rating } : {}),
+      ...(details.withReview ? { review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) } : {}),
     }).then(done);
   const save = (patch: Record<string, unknown>) => run("save", `/api/journal/${issue.read!.logId}`, patch, "PATCH").then(done);
   const button = "rounded-md px-2 py-1 text-xs disabled:opacity-50";
@@ -51,7 +52,7 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
           </div>
           <div className="flex justify-end gap-1">
             <button type="button" onClick={() => setOpen((v) => !v)} className={`${button} bg-white/10 hover:bg-white/20`}>
-              {issue.read.review ? "Modifier la critique" : "Critique"}
+              {issue.read.review ? "Modifier la critique" : "+ Critique"}
             </button>
             <button
               type="button"
@@ -64,20 +65,25 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
           </div>
         </>
       ) : (
-        <div className="flex justify-end gap-1">
-          <button type="button" disabled={busy !== null} onClick={() => mark(false)} className={`${button} bg-white font-medium text-black hover:bg-white/90`}>
-            {busy === "mark" ? "…" : "✓ Lu"}
-          </button>
-          <button type="button" onClick={() => setOpen((v) => !v)} className={`${button} bg-white/10 hover:bg-white/20`}>
-            + note, critique
-          </button>
-        </div>
+        <>
+          {/* Étoiles vides : cliquer une note coche le numéro avec cette note. */}
+          <div className="flex justify-end">
+            <StarRating small value={null} onChange={(r) => r !== null && void mark({ rating: r })} disabled={busy !== null} />
+          </div>
+          <div className="flex justify-end gap-1">
+            <button type="button" disabled={busy !== null} onClick={() => mark()} className={`${button} bg-white font-medium text-black hover:bg-white/90`}>
+              {busy === "mark" ? "…" : "✓ Lu"}
+            </button>
+            <button type="button" onClick={() => setOpen((v) => !v)} className={`${button} bg-white/10 hover:bg-white/20`}>
+              + Critique
+            </button>
+          </div>
+        </>
       )}
       {open && (
         <div className="editeur-ouvert space-y-2 rounded-md bg-black/30 p-2 text-left">
           {!issue.read && (
             <div className="flex flex-wrap items-center gap-2">
-              <StarRating small value={rating} onChange={setRating} />
               <DateInput value={date} onChange={setDate} />
             </div>
           )}
@@ -86,10 +92,10 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
           <button
             type="button"
             disabled={busy !== null}
-            onClick={() => (issue.read ? save({ review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) }) : mark(true))}
+            onClick={() => (issue.read ? save({ review: isBlankRich(review) ? null : review, spoiler: spoiler && !isBlankRich(review) }) : mark({ withReview: true }))}
             className={`${button} bg-white font-medium text-black hover:bg-white/90`}
           >
-            {issue.read ? "Enregistrer" : "✓ Lu, avec note et critique"}
+            {issue.read ? "Enregistrer" : "✓ Lu, avec la critique"}
           </button>
         </div>
       )}

@@ -1,6 +1,7 @@
 // Lecture de la bibliothèque : grille filtrée et paginée, compteurs, pages par type.
 // Uniquement des lectures : aucune écriture D1.
 import { getOwnedFacets, ownedCondition, type OwnedFacet } from "./ownership";
+import { getPlayedOnFacets, playedOnCondition } from "./played-on";
 import { cachedVersioned, getVersions, type DataVersions } from "./data-version";
 import type { UserId } from "./user";
 import { groupGenres, rawGenresFor } from "./genres";
@@ -204,6 +205,11 @@ function buildWhere(q: LibraryQuery, userId: UserId, skip?: FacetKey): Where {
     clauses.push(owned.sql);
     params.push(...owned.params);
   }
+  if (q.playedOn) {
+    const played = playedOnCondition(q.playedOn);
+    clauses.push(played.sql);
+    params.push(...played.params);
+  }
   // Trier par nombre de visionnages n'a d'intérêt que pour les œuvres revues : on n'affiche que celles-là.
   if (q.sort === "visionnages") clauses.push(`${COMPLETIONS} >= 2`);
   if (q.rating === "aucune") clauses.push("l.rating IS NULL");
@@ -241,6 +247,8 @@ export interface LibraryPage {
   platforms: Facet[];
   /** « Possédé sur » : plateformes, launchers, abonnements, émulé (jeux uniquement). */
   owned: OwnedFacet[];
+  /** « Joué sur » : plateformes de la liste « Joué sur » de tes jeux. */
+  playedOn: Facet[];
 }
 
 const zeroCounts = <K extends string>(keys: readonly K[]) =>
@@ -416,10 +424,11 @@ export async function getLibraryPage(db: D1Database, userId: UserId, q: LibraryQ
 }
 
 async function computeLibraryPage(db: D1Database, userId: UserId, q: LibraryQuery, pageSize: number, versions: DataVersions): Promise<LibraryPage> {
-  const [counts, facets, owned] = await Promise.all([
+  const [counts, facets, owned, playedOn] = await Promise.all([
     getFilteredCounts(db, userId, q, versions),
     getTypeFacets(db, userId, q.type, versions, q.withAnime === true),
     q.type === "game" ? getOwnedFacets(db, userId, versions) : Promise.resolve([]),
+    q.type === "game" ? getPlayedOnFacets(db, userId, versions) : Promise.resolve([]),
   ]);
   const { statusRows, typeRows } = counts;
   const { genreRows, yearRows, watchRows, tagRows, platformRows } = facets;
@@ -463,6 +472,7 @@ async function computeLibraryPage(db: D1Database, userId: UserId, q: LibraryQuer
     tags: toFacets(tagRows),
     platforms: toFacets(platformRows),
     owned,
+    playedOn,
   };
 }
 
