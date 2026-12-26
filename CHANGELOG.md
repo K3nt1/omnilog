@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.3.0](https://github.com/K3nt1/omnilog/compare/v1.2.2...v1.3.0) (2026-12-26)
+
+
+### ✨ Nouveautés
+
+* **fiche:** étoiles directes sur les épisodes et numéros, filtre « joué sur » ([#214](https://github.com/K3nt1/omnilog/issues/214)) ([880b9c3](https://github.com/K3nt1/omnilog/commit/880b9c349ed9cef230be5741a0767638857d030e))
+* **fiche:** pages d'épisode et de numéro, émulateur dans « joué sur » ([#215](https://github.com/K3nt1/omnilog/issues/215)) ([fd89621](https://github.com/K3nt1/omnilog/commit/fd89621ab10d03920bead8aba753088d51762715))
+* **fiche:** section « tu pourrais aussi aimer » ([#216](https://github.com/K3nt1/omnilog/issues/216)) ([b84f730](https://github.com/K3nt1/omnilog/commit/b84f73049ae205f569dd88eaf08981ce64e2994b))
+* **jeux:** case « aussi dans mes envies » et « joué sur » ([#213](https://github.com/K3nt1/omnilog/issues/213)) ([37d1ddf](https://github.com/K3nt1/omnilog/commit/37d1ddf2568d13cdbd61ef29cb62a687480a091d))
+
+
+### 🐛 Corrections
+
+* **ci:** déployer avec wrangler deploy (liaison workers ai) ([#217](https://github.com/K3nt1/omnilog/issues/217)) ([842a1d4](https://github.com/K3nt1/omnilog/commit/842a1d44bfdbb822412a7543e6f414efa6ca6077))
+
 ## [1.2.2](https://github.com/K3nt1/omnilog/compare/v1.2.1...v1.2.2) (2026-12-25)
 
 
