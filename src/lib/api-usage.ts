@@ -14,6 +14,7 @@ export const USAGE_REASONS = {
   saisons: "Épisodes d'une saison",
   numeros: "Numéros de comics",
   tomes: "Tomes d'un manga",
+  suggestions: "« Tu pourrais aussi aimer »",
   progression: "Progression",
   correction: "« C'est celui-ci »",
   nouveautes: "Nouveautés",

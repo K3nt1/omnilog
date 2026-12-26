@@ -75,12 +75,17 @@ export default async function EpisodePage({ params }: Props) {
     const after = episodes[index + 1];
     const prevSeason = at > 0 ? seasons[at - 1] : null;
     const nextSeason = at >= 0 && at < seasons.length - 1 ? seasons[at + 1] : null;
-    const prev = before
-      ? nav(p.season, before.number, before.name)
-      : prevSeason && prevSeason.episodeCount > 0
-        ? nav(prevSeason.seasonNumber, prevSeason.episodeCount, null)
-        : null;
-    const next = after ? nav(p.season, after.number, after.name) : nextSeason && nextSeason.episodeCount > 0 ? nav(nextSeason.seasonNumber, 1, null) : null;
+    // Saison voisine : chargée aussi (gardée en cache comme les autres), pour le titre de l'épisode.
+    const edge = async (season: { seasonNumber: number } | null, pick: "first" | "last"): Promise<UnitNav | null> => {
+      if (!season) return null;
+      const list = await getTmdbSeason(env.TMDB_API_TOKEN, p.id, season.seasonNumber).catch(() => null);
+      const e = list && list.length > 0 ? (pick === "first" ? list[0] : list[list.length - 1]) : null;
+      return e ? nav(season.seasonNumber, e.number, e.name) : null;
+    };
+    const [prev, next] = await Promise.all([
+      before ? nav(p.season, before.number, before.name) : edge(prevSeason, "last"),
+      after ? nav(p.season, after.number, after.name) : edge(nextSeason, "first"),
+    ]);
 
     const title = fiche?.title ?? stored.media?.title ?? "Série";
     return { stored, fiche, title, episode, logs, friends, prev, next };

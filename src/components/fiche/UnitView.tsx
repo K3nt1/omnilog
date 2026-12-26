@@ -81,7 +81,7 @@ export function UnitView({
             <div className="min-w-0 flex-1 space-y-3">
               <div>
                 <p className="text-sm text-white/60">{[code, ...meta].join(" · ")}</p>
-                <h1 className="type-titre break-words text-3xl font-semibold leading-tight sm:text-4xl">{title}</h1>
+                <h1 className="type-titre mt-2 break-words text-3xl font-semibold leading-tight sm:text-4xl">{title}</h1>
                 {badges && <div className="mt-2 flex flex-wrap gap-2">{badges}</div>}
               </div>
               {overview ? <p className="whitespace-pre-line text-white/80">{overview}</p> : <p className="text-sm text-white/50">Pas de résumé pour l&apos;instant.</p>}

@@ -408,6 +408,21 @@ export async function comicCovers(access: ComicVineAccess, id: string): Promise<
   return [...new Set(data.results.map((i) => posterOf(i.image)).filter((u): u is string => !!u))];
 }
 
+/** Personnages les plus présents d'une série (« Tu pourrais aussi aimer » des comics). Gardé 30 jours. */
+export async function volumeCharacters(access: ComicVineAccess, id: string, limit = 6): Promise<string[]> {
+  if (!/^\d{1,12}$/.test(id)) return [];
+  const data = await cv<{ characters?: { name: string; count?: string | number }[] }>(
+    access,
+    `volume/4050-${id}/`,
+    { field_list: "characters" },
+    () => 30 * DAY,
+  );
+  return [...(data.results?.characters ?? [])]
+    .sort((a, b) => Number(b.count ?? 0) - Number(a.count ?? 0))
+    .slice(0, limit)
+    .map((c) => c.name);
+}
+
 /** Série Comic Vine telle que vue pendant un import (sans fiche complète). */
 export interface VolumeHit {
   id: number;
