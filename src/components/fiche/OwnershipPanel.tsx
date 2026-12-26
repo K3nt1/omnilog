@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   DEVICES,
   EMULATORS,
@@ -113,9 +113,9 @@ export function OwnershipPanel({ entryId, releasePlatforms, initial }: { entryId
       {adding === "emulator" && (
         <EmulatorForm
           known={known}
-          onAdd={(o) => {
+          onAdd={(e) => {
             setAdding(null);
-            void save([...list, o]);
+            void save([...list, { ...e, format: "emulated", store: null, subscription: null }]);
           }}
         />
       )}
@@ -272,8 +272,10 @@ function SubscriptionChoice({
   );
 }
 
-function OtherPlatform({ known, onAdd }: { known: string[]; onAdd: (platform: string) => void }) {
+export function OtherPlatform({ known, onAdd }: { known: string[]; onAdd: (platform: string) => void }) {
   const [value, setValue] = useState("");
+  // Identifiant propre à ce formulaire : « Je l'ai sur » et « Joué sur » peuvent être ouverts ensemble.
+  const id = useId();
   return (
     <form
       onSubmit={(e) => {
@@ -283,14 +285,14 @@ function OtherPlatform({ known, onAdd }: { known: string[]; onAdd: (platform: st
       className="flex flex-wrap items-center gap-2"
     >
       <input
-        list="omnilog-plateformes"
+        list={`${id}-plateformes`}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder="Plateforme (PS5, Switch…)"
         aria-label="Autre plateforme"
         className={field}
       />
-      <datalist id="omnilog-plateformes">
+      <datalist id={`${id}-plateformes`}>
         {known.map((p) => (
           <option key={p} value={p} />
         ))}
@@ -302,10 +304,12 @@ function OtherPlatform({ known, onAdd }: { known: string[]; onAdd: (platform: st
   );
 }
 
-function EmulatorForm({ known, onAdd }: { known: string[]; onAdd: (o: Ownership) => void }) {
+/** Console émulée, appareil, émulateur : partagé par « Je l'ai sur » et « Joué sur ». */
+export function EmulatorForm({ known, onAdd }: { known: string[]; onAdd: (e: { platform: string; device: string | null; emulator: string | null }) => void }) {
   const [platform, setPlatform] = useState("");
   const [device, setDevice] = useState("");
   const [emulator, setEmulator] = useState("");
+  const id = useId();
   return (
     <form
       onSubmit={(e) => {
@@ -313,29 +317,26 @@ function EmulatorForm({ known, onAdd }: { known: string[]; onAdd: (o: Ownership)
         if (!platform.trim()) return;
         onAdd({
           platform: platform.trim().slice(0, 60),
-          format: "emulated",
-          store: null,
-          subscription: null,
           device: device.trim().slice(0, 40) || null,
           emulator: emulator.trim().slice(0, 60) || null,
         });
       }}
       className="grid gap-2 rounded-lg bg-black/20 p-3 sm:grid-cols-4"
     >
-      <input list="omnilog-consoles" value={platform} onChange={(e) => setPlatform(e.target.value)} placeholder="Console émulée (PS1…)" aria-label="Console émulée" required className={field} />
-      <datalist id="omnilog-consoles">
+      <input list={`${id}-consoles`} value={platform} onChange={(e) => setPlatform(e.target.value)} placeholder="Console émulée (PS1…)" aria-label="Console émulée" required className={field} />
+      <datalist id={`${id}-consoles`}>
         {known.map((p) => (
           <option key={p} value={p} />
         ))}
       </datalist>
-      <input list="omnilog-appareils" value={device} onChange={(e) => setDevice(e.target.value)} placeholder="Appareil (Steam Deck…)" aria-label="Appareil" className={field} />
-      <datalist id="omnilog-appareils">
+      <input list={`${id}-appareils`} value={device} onChange={(e) => setDevice(e.target.value)} placeholder="Appareil (Steam Deck…)" aria-label="Appareil" className={field} />
+      <datalist id={`${id}-appareils`}>
         {DEVICES.map((d) => (
           <option key={d} value={d} />
         ))}
       </datalist>
-      <input list="omnilog-emulateurs" value={emulator} onChange={(e) => setEmulator(e.target.value)} placeholder="Émulateur (DuckStation…)" aria-label="Émulateur" className={field} />
-      <datalist id="omnilog-emulateurs">
+      <input list={`${id}-emulateurs`} value={emulator} onChange={(e) => setEmulator(e.target.value)} placeholder="Émulateur (DuckStation…)" aria-label="Émulateur" className={field} />
+      <datalist id={`${id}-emulateurs`}>
         {EMULATORS.map((d) => (
           <option key={d} value={d} />
         ))}

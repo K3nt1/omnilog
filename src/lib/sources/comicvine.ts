@@ -376,6 +376,26 @@ export async function findComicVineIssue(access: ComicVineAccess, id: string, la
     .sort(byIssueNumber);
 }
 
+/** Détail d'un numéro (page d'un numéro) : résumé, auteurs, personnages. Gardé 7 jours. */
+export interface CvIssueDetail extends CvIssue {
+  deck?: string | null;
+  description?: string | null;
+  volume?: { id: number; name: string } | null;
+  person_credits?: { name: string; role?: string | null }[] | null;
+  character_credits?: { name: string }[] | null;
+}
+
+export async function getComicVineIssue(access: ComicVineAccess, issueId: number): Promise<CvIssueDetail | null> {
+  if (!Number.isInteger(issueId) || issueId <= 0) return null;
+  const data = await cv<CvIssueDetail>(
+    access,
+    `issue/4000-${issueId}/`,
+    { field_list: `${ISSUE_FIELDS},deck,description,volume,person_credits,character_credits` },
+    () => 7 * DAY,
+  );
+  return data.results && !Array.isArray(data.results) && data.results.id ? data.results : null;
+}
+
 /** Couvertures des premiers numéros, pour choisir l'affiche d'une série. */
 export async function comicCovers(access: ComicVineAccess, id: string): Promise<string[]> {
   if (!/^\d{1,12}$/.test(id)) return [];

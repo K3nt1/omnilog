@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { ComicIssueResponse } from "@/lib/fiche/types";
-import { dateLabel } from "@/lib/labels";
+import Link from "next/link";
+import { dateLabel, issueHref } from "@/lib/labels";
+import { Thumb } from "./SeasonList";
 import { RichText } from "../RichText";
 import { isBlankRich } from "@/lib/rich-text";
 import { RichEditor, SpoilerCheckbox } from "../rich/RichEditor";
@@ -20,7 +22,7 @@ type Loaded =
   | { status: "done"; issues: ComicIssueResponse[]; page: number; pages: number; total: number };
 
 /** Actions sur un numéro : cocher (avec note / critique), noter, écrire la critique, retirer. */
-function IssueActions({ entryId, issue, number }: { entryId: number; issue: ComicIssueResponse; number: number }) {
+export function IssueActions({ entryId, issue, number }: { entryId: number; issue: ComicIssueResponse; number: number }) {
   const { run, busy, error } = useAction();
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState(issue.read?.review ?? "");
@@ -104,20 +106,25 @@ function IssueActions({ entryId, issue, number }: { entryId: number; issue: Comi
   );
 }
 
-function Issue({ issue, entryId, current }: { issue: ComicIssueResponse; entryId: number | null; current: boolean }) {
+function Issue({ issue, entryId, current, comicId }: { issue: ComicIssueResponse; entryId: number | null; current: boolean; comicId: string }) {
+  const href = issueHref(comicId, issue.label);
   return (
     <li data-current={current || undefined} className={`flex flex-wrap gap-3 py-3 sm:flex-nowrap sm:has-[.editeur-ouvert]:flex-wrap ${current ? "-mx-2 rounded-lg bg-sky-500/10 px-2" : ""}`}>
-      <div className="aspect-[2/3] w-14 shrink-0 overflow-hidden rounded bg-white/5">
+      <Thumb href={href} className="aspect-[2/3] w-14 shrink-0 overflow-hidden rounded bg-white/5">
         {issue.coverUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={issue.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
         )}
-      </div>
+      </Thumb>
       <div className="min-w-0 flex-1 text-sm">
         <p className="text-xs text-white/50">
           {[`#${issue.label}`, issue.date ? dateLabel(issue.date) : null, current ? "à lire ensuite" : null].filter(Boolean).join(" · ")}
         </p>
-        <p className="font-medium">{issue.name ?? `Numéro ${issue.label}`}</p>
+        <p className="font-medium">
+          <Link href={href} className="hover:underline">
+            {issue.name ?? `Numéro ${issue.label}`}
+          </Link>
+        </p>
         {issue.read?.review && <RichText text={issue.read.review} className="mt-2 border-l-2 border-sky-400/40 pl-3 text-white/80" />}
       </div>
       {/* Critique en cours d'écriture : les actions passent sous le numéro, sur toute la largeur. */}
@@ -325,7 +332,7 @@ export function IssueList({
             ) : (
               <ul className="divide-y divide-white/10 rounded-lg bg-black/20 px-3" aria-label={`Numéro ${search.label}`}>
                 {search.issues.map((issue) => (
-                  <Issue key={`${issue.id}-${issue.read?.logId ?? "non-lu"}`} issue={issue} entryId={entryId} current={false} />
+                  <Issue key={`${issue.id}-${issue.read?.logId ?? "non-lu"}`} issue={issue} entryId={entryId} current={false} comicId={comicId} />
                 ))}
               </ul>
             ))}
@@ -360,7 +367,7 @@ export function IssueList({
                 </div>
                 <ul ref={listRef} className="max-h-[36rem] divide-y divide-white/10 overflow-y-auto">
                   {shown.map((issue) => (
-                    <Issue key={`${issue.id}-${issue.read?.logId ?? "non-lu"}`} issue={issue} entryId={entryId} current={issue.id === currentId} />
+                    <Issue key={`${issue.id}-${issue.read?.logId ?? "non-lu"}`} issue={issue} entryId={entryId} current={issue.id === currentId} comicId={comicId} />
                   ))}
                 </ul>
               </>

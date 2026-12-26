@@ -1,23 +1,45 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { playedOnLabel, samePlayedOn, type PlayedOn } from "@/lib/played-on-shared";
+import { EmulatorForm, OtherPlatform } from "./OwnershipPanel";
 
 const chip = "rounded-full px-3 py-1 text-sm ring-1 transition";
 const toggle = (on: boolean) => `${chip} ${on ? "bg-emerald-500/25 text-emerald-50 ring-emerald-400/50" : "bg-white/5 text-white/70 ring-white/10 hover:bg-white/10"}`;
-const field = "rounded-lg border border-white/15 bg-neutral-950 px-3 py-1.5 text-sm outline-none focus:border-white/40";
+
+const native = (platform: string): PlayedOn => ({ platform, emulated: false, device: null, emulator: null });
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /**
- * « Joué sur » : les plateformes où tu as joué au jeu (sorties du jeu, celles où tu l'as, ou une autre), indépendamment
- * de « Je l'ai sur ». Chaque changement est enregistré aussitôt.
+ * « Joué sur » : les plateformes où tu as joué au jeu, indépendamment de « Je l'ai sur ». Mêmes propositions :
+ * les plateformes de sortie (et celles où tu l'as), une autre plateforme, ou un émulateur. Chaque changement est enregistré aussitôt.
  */
-export function PlayedOnPanel({ entryId, suggestions, initial }: { entryId: number; suggestions: string[]; initial: string[] }) {
-  const [list, setList] = useState<string[]>(initial);
-  const [other, setOther] = useState<string | null>(null);
+export function PlayedOnPanel({ entryId, suggestions, initial }: { entryId: number; suggestions: string[]; initial: PlayedOn[] }) {
+  const [list, setList] = useState<PlayedOn[]>(initial);
+  const [adding, setAdding] = useState<"platform" | "emulator" | null>(null);
+  const [known, setKnown] = useState<string[]>([]);
   const [state, setState] = useState<{ saving: boolean; error: string | null }>({ saving: false, error: null });
-  const has = (p: string) => list.some((x) => x.toLowerCase() === p.toLowerCase());
-  const shown = [...suggestions, ...list.filter((p) => !suggestions.some((s) => s.toLowerCase() === p.toLowerCase()))];
 
-  async function save(next: string[]) {
+  // Plateformes de la bibliothèque (mêmes noms que les filtres), pour « Autre plateforme » et la console émulée.
+  useEffect(() => {
+    if (!adding) return;
+    let cancelled = false;
+    fetch("/api/manuel/plateformes")
+      .then((res) => res.json() as Promise<{ platforms?: string[] }>)
+      .then((json) => {
+        if (!cancelled) setKnown(json.platforms ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [adding]);
+
+  const has = (p: string) => list.some((x) => !x.emulated && same(x.platform, p));
+  const platforms = [...suggestions, ...list.filter((x) => !x.emulated && !suggestions.some((s) => same(s, x.platform))).map((x) => x.platform)];
+  const emulated = list.filter((x) => x.emulated);
+
+  async function save(next: PlayedOn[]) {
     const previous = list;
     setList(next);
     setState({ saving: true, error: null });
@@ -36,42 +58,54 @@ export function PlayedOnPanel({ entryId, suggestions, initial }: { entryId: numb
     }
   }
 
+  const add = (line: PlayedOn) => {
+    setAdding(null);
+    if (!list.some((x) => samePlayedOn(x, line))) void save([...list, line]);
+  };
+
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        {shown.map((p) => (
-          <button
-            key={p}
-            type="button"
-            aria-pressed={has(p)}
-            onClick={() => save(has(p) ? list.filter((x) => x.toLowerCase() !== p.toLowerCase()) : [...list, p])}
-            className={toggle(has(p))}
-          >
-            {has(p) ? "✓ " : ""}
-            {p}
-          </button>
+    <div className="space-y-3">
+      <ul className="flex flex-wrap gap-2">
+        {platforms.map((p) => (
+          <li key={p}>
+            <button
+              type="button"
+              aria-pressed={has(p)}
+              onClick={() => save(has(p) ? list.filter((x) => x.emulated || !same(x.platform, p)) : [...list, native(p)])}
+              className={toggle(has(p))}
+            >
+              {has(p) ? "✓ " : ""}
+              {p}
+            </button>
+          </li>
         ))}
-        {other === null ? (
-          <button type="button" onClick={() => setOther("")} className={`${chip} bg-white/5 text-white/60 ring-white/10 hover:bg-white/10`}>
+        <li>
+          <button type="button" onClick={() => setAdding(adding === "platform" ? null : "platform")} className={`${chip} text-white/60 ring-white/10 hover:text-white`}>
             + Autre plateforme
           </button>
-        ) : (
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const name = other.trim();
-              if (name && !has(name)) void save([...list, name]);
-              setOther(null);
-            }}
-          >
-            <input value={other} onChange={(e) => setOther(e.target.value)} maxLength={60} placeholder="Ex. Wii U" className={`${field} w-40`} autoFocus aria-label="Autre plateforme" />
-            <button type="submit" className="text-sm text-white/70 hover:text-white">
-              Ajouter
-            </button>
-          </form>
-        )}
-      </div>
+        </li>
+        <li>
+          <button type="button" onClick={() => setAdding(adding === "emulator" ? null : "emulator")} className={`${chip} text-white/60 ring-white/10 hover:text-white`}>
+            + Émulateur
+          </button>
+        </li>
+      </ul>
+
+      {adding === "platform" && <OtherPlatform known={known.filter((p) => !platforms.some((x) => same(x, p)))} onAdd={(p) => add(native(p))} />}
+      {adding === "emulator" && <EmulatorForm known={known} onAdd={(e) => add({ ...e, emulated: true })} />}
+
+      {emulated.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {emulated.map((x) => (
+            <li key={playedOnLabel(x)} className="flex flex-wrap items-center gap-2">
+              <span>🕹 {playedOnLabel(x)}</span>
+              <button type="button" onClick={() => void save(list.filter((y) => y !== x))} className="text-xs text-white/50 hover:text-rose-300">
+                Retirer
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="text-xs text-white/50">
         {state.saving ? "Enregistrement…" : state.error ? <span className="text-rose-400">{state.error}</span> : "Là où tu y as joué, même sans l'avoir (une démo, chez un ami…)."}
       </p>
