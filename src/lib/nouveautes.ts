@@ -16,7 +16,21 @@ export interface ReleaseNotes {
 /** De la plus récente à la plus ancienne. */
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: "1.3.0",
+    intro: "La 1.3 donne une page à chaque épisode et à chaque numéro, et t'aide à trouver quoi voir, lire ou jouer ensuite.",
+    ajouts: [
+      "Une page pour chaque épisode (séries et animes) et chaque numéro de comic : image, résumé, date, durée (auteurs et personnages pour un comic), ta note et ta critique, celles de tes amis, et ← précédent / suivant →. Touche le titre ou l'image d'un épisode sur la fiche pour l'ouvrir.",
+      "« Tu pourrais aussi aimer », en bas de chaque fiche : 5 œuvres du même type à découvrir, dont 2 au plus que tu as déjà. Ajoute les autres d'un clic (« + Watchlist », « + Backlog »…). Pour les comics, ce sont des séries et des arcs proposés par une IA, puis vérifiés sur Comic Vine.",
+      "Jeux : « Aussi dans mes envies », à cocher quel que soit le statut (une démo jouée sans avoir acheté le jeu…). Le jeu apparaît alors aussi dans tes Envies.",
+      "Jeux : « Joué sur », à côté de « Je l'ai sur » : les plateformes où tu y as joué, même sans l'avoir (chez un ami, sur un émulateur…). Et un filtre « Joué sur » dans la bibliothèque des jeux, comme « Possédé sur ».",
+    ],
+    ameliorations: [
+      "Épisodes et numéros : des étoiles vides s'affichent directement. Touche une note pour cocher l'épisode avec cette note. « ✓ Vu » coche toujours sans noter, et « + Critique » ouvre la critique.",
+    ],
+  },
+  {
     version: "1.2.2",
+    date: "2026-12-25",
     correctifs: [
       "Profil : passer de « Bibliothèque » à « Notes et critiques » ne te renvoie plus en haut de la page.",
       "Profil sur téléphone : les tops 3 tiennent dans leur cadre.",

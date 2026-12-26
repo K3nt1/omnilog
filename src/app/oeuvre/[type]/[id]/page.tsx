@@ -17,6 +17,7 @@ import { PublisherField } from "@/components/fiche/PublisherField";
 import { OwnershipPanel } from "@/components/fiche/OwnershipPanel";
 import { PlayedOnPanel } from "@/components/fiche/PlayedOnPanel";
 import { SeasonList } from "@/components/fiche/SeasonList";
+import { Suggestions } from "@/components/fiche/Suggestions";
 import { AnimeEpisodeList } from "@/components/fiche/AnimeEpisodeList";
 import { SeasonReviewPrompt } from "@/components/fiche/SeasonReviews";
 import { TrackingPanel } from "@/components/fiche/TrackingPanel";
@@ -666,6 +667,8 @@ export default async function FichePage({ params }: Props) {
             </ul>
           </Section>
         ))}
+
+        {!manual && <Suggestions type={type} externalId={id} />}
 
         <footer className="border-t border-white/10 pt-4 text-xs text-white/40">
           Données : {SOURCE_NAME[type]}
