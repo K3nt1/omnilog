@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/K3nt1/omnilog/compare/v1.3.0...v1.3.1) (2026-12-27)
+
+
+### 🐛 Corrections
+
+* **calendrier:** pas de « où j'en suis » pour plusieurs sessions le même jour ([#222](https://github.com/K3nt1/omnilog/issues/222)) ([daca9a3](https://github.com/K3nt1/omnilog/commit/daca9a379206571650db0d1f4df36e1f820d302e))
+
 ## [1.3.0](https://github.com/K3nt1/omnilog/compare/v1.2.2...v1.3.0) (2026-12-26)
 
 
