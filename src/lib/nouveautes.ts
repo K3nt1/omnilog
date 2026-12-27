@@ -16,7 +16,14 @@ export interface ReleaseNotes {
 /** De la plus récente à la plus ancienne. */
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: "1.3.1",
+    correctifs: [
+      "Calendrier : quand tu joues plusieurs sessions au même jeu dans la journée, seuls le nombre de sessions et leur durée totale s'affichent, sans « où j'en suis ».",
+    ],
+  },
+  {
     version: "1.3.0",
+    date: "2026-12-26",
     intro: "La 1.3 donne une page à chaque épisode et à chaque numéro, et t'aide à trouver quoi voir, lire ou jouer ensuite.",
     ajouts: [
       "Une page pour chaque épisode (séries et animes) et chaque numéro de comic : image, résumé, date, durée (auteurs et personnages pour un comic), ta note et ta critique, celles de tes amis, et ← précédent / suivant →. Touche le titre ou l'image d'un épisode sur la fiche pour l'ouvrir.",

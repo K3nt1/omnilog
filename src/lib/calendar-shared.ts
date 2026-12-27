@@ -146,7 +146,8 @@ export function workLines(type: MediaType, activities: CalendarActivity[]): stri
   const sessions = activities.filter((a) => a.kind === "session");
   if (sessions.length > 0) {
     const minutes = sessions.reduce((sum, s) => sum + (s.minutes ?? 0), 0);
-    const note = [...sessions].reverse().find((s) => s.note)?.note;
+    // Plusieurs sessions le même jour : leur nombre et la durée cumulée, sans « où j'en suis » (celle d'une seule session ne dit rien de la journée).
+    const note = sessions.length === 1 ? sessions[0].note : null;
     lines.push(
       [sessions.length > 1 ? `${sessions.length} sessions` : "Session", minutes > 0 ? durationLabel(minutes) : null, note ? `« ${note} »` : null]
         .filter(Boolean)
